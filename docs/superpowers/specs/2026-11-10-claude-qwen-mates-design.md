@@ -2,6 +2,49 @@
 
 Date: 2026-11-10. Status: draft for Wai's review.
 
+## Revision 2026-11-10 (evening): two-pane mates — this section wins
+
+What Wai asked for:
+- mates opens two panes at first, Claude Code on the left and Qwen OpenCode on the right; she can talk to
+  Qwen herself if she wants to, otherwise Claude messages OpenCode as her
+- Qwen works in its own worktree, and Claude merges
+- like spire-trio: a first `mates` run starts 1 Qwen and 1 Claude; a later run restores the
+  Claude conversation with the Qwen panes that were running before
+- the Qwen-to-Claude question channel, and Qwen is told about it
+- the conventions say that Qwen has no internet, so that it does not try
+- the 20-task pilot was skipped
+
+What `mates` is now:
+
+- **Panes.** Claude Code (the lead, a normal Claude session) on the left half.
+  One or more `qwen` panes on the right: OpenCode on the local model, in the
+  same bwrap sandbox as the `qwen` command. Wai can type into any pane.
+- **Worktrees.** Each Qwen pane works in its own worktree of the repo, on
+  branch `mates/qwen-<n>`, made from the lead's committed HEAD. The two never
+  edit the same files.
+- **Delegating.** Claude types the request into a Qwen pane as Wai (tmux
+  send-keys), prefixed `[from Claude]`. Qwen's standing instructions
+  (`bin/qwen-sandbox.md`) tell it that, for such messages, it writes
+  `.mates/done.md` when finished or `.mates/question.md` when unsure, and does
+  not commit. Claude waits on either file. It answers a question in the pane,
+  or asks Wai when it is really Wai's call.
+- **Merging.** Claude reads the diff in Qwen's worktree and runs the checks
+  there. If they pass, it commits there and rebases onto its branch, then
+  fast-forwards its branch and resets Qwen's worktree to the new HEAD.
+  Otherwise it types notes back. After two failed tries, Claude does the task
+  itself. Work Wai did with Qwen directly is merged the same way, on request.
+- **Save and restore, as spire-trio does.** The first `mates` in a repo
+  starts 1 Claude and 1 Qwen. Later runs restore the same Claude conversation
+  and every Qwen pane that was open, each resuming its OpenCode session. The
+  state is saved on every change, in `~/.claude/mates/sessions/<repo>.json`.
+  `mates --fresh` starts over.
+- **Routing, audit log, retro: unchanged.** Every routed task gets a log line,
+  Claude-only tasks too, with questions and answers. The retro reads the log.
+- **Retired (code stays on the branch):** the spawn queue, the blind Qwen
+  verifier, red-on-base enforcement, and workers running as user `claude`. The
+  right panes run as Wai inside bwrap. Claude's review of the diff and its own
+  check run are the gate.
+
 ## Intent
 
 Wai is on a Claude Max subscription. The goal is to **get more work out of the
