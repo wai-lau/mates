@@ -10,7 +10,8 @@ Hand everything with a clear auditable outcome to Qwen; complex reasoning
 with divergent outcomes goes to Claude.
 
 No check, no Qwen: if you cannot write the command that proves the task done,
-do it yourself.
+do it yourself. Run that check on the untouched tree first (`mates check N`
+before the send): it must fail by its exit code, or it proves nothing.
 
 ## Briefs
 
