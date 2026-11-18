@@ -54,8 +54,11 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   3-task cap. Day 1 of the week has no Claude followers (owner rule: Qwen
   followers are always allowed all the same).
 - When Wai has snoozed the pace cap (`pace-snooze`; `mates followers` says so), work
-  through the paced limits; Claude followers still follow the switch (for pace-snooze,
-  if toggled on, work through paced limits; the no-Claude-followers rule still applies).
+  through the paced limits; Claude followers still follow the switch (owner rule: when the
+  snooze is on, work through paced limits; the no-Claude-followers rule still applies). Being over the
+  day's allowance is then never a reason to wait,
+  idle or schedule a later pickup (owner rule:
+  pace-snooze on means keep working, just do not launch Claude followers).
 - Off: the only change is no new subagents. Keep working: start the work now,
   sending Qwen what it can do and doing the rest yourself. Never put work off
   until the weekly reset, and never tell Wai that work waits for it.
