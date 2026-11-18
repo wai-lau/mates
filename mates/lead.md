@@ -50,6 +50,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - While on, be aggressive: run independent work in parallel followers.
   Be more aggressive with subagents when there is more than a day's worth of usage before
   hitting pace (owner rule, 2026-11-16).
+- Qwen is never limited by `mates followers`: send to Qwen on any day, within the
+  3-task cap. Day 1 of the week has no Claude followers (owner rule: Qwen
+  followers are always allowed all the same).
 - Off: the only change is no new subagents. Keep working: start the work now,
   sending Qwen what it can do and doing the rest yourself. Never put work off
   until the weekly reset, and never tell Wai that work waits for it.
