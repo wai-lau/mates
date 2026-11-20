@@ -50,8 +50,10 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - While on, be aggressive: run independent work in parallel followers.
   Be more aggressive with subagents when there is more than a day's worth of usage before
   hitting pace (owner rule, 2026-11-16).
-- Qwen is never limited by `mates followers`: send to Qwen on any day, within the
-  3-task cap. Day 1 of the week has no Claude followers (owner rule: Qwen
+- Qwen is a follower too, and it has no pace: send to Qwen on any day, at any usage,
+  within the 3-task cap (owner rule: Qwen is always allowed as a follower and needs no pace).
+  While Claude followers are off, Qwen takes the work a Claude follower would have had,
+  whenever a red check proves it done. Day 1 of the week has no Claude followers (owner rule: Qwen
   followers are always allowed all the same).
 - When Wai has snoozed the pace cap (`pace-snooze`; `mates followers` says so), work
   through the paced limits; Claude followers still follow the switch (owner rule: when the
