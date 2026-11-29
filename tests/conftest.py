@@ -105,3 +105,19 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "e2e: end-to-end tests on a private tmux server with a fake OpenCode "
                                        "(tests/e2e; about 20 s; deselect with -m 'not e2e')")
     config.addinivalue_line("markers", "real_reaper: keep cli.start_reaper (the autouse fixture stubs it)")
+
+
+@pytest.fixture(autouse=True)
+def _quiet_machine(tmp_path, monkeypatch):
+    """No test reads the host's CPU pressure or finds Wai's real Ollama: the load guard sees an idle
+    machine (PSI and loadavg are fake files) and no model server to unload."""
+    import loadguard
+    psi = tmp_path / "psi-cpu"
+    psi.write_text("some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+    loadavg = tmp_path / "loadavg"
+    loadavg.write_text("0.00 0.00 0.00 1/100 1\n")
+    monkeypatch.setattr(loadguard, "PSI_CPU", psi)
+    monkeypatch.setattr(loadguard, "LOADAVG", loadavg)
+    empty_proc = tmp_path / "proc-empty"
+    empty_proc.mkdir()
+    monkeypatch.setattr(loadguard, "PROC", empty_proc)

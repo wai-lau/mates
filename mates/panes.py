@@ -176,6 +176,7 @@ def remove(args):
         cli.die(f"remove failed: cannot delete {wt}: {e}", 1)
     session.drop(root, a.n)
     print(f"removed Qwen pane {a.n}: its pane, worktree and branch {q['branch']}")
+    cli.unload_if_idle(root, a.n)
     return 0
 
 
