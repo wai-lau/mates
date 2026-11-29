@@ -16,6 +16,7 @@ import pytest
 
 import cli
 import layout
+import loadguard
 import usage
 import panes
 import runtime
@@ -4872,3 +4873,115 @@ def test_notify_is_silent_when_off_or_missing(m, monkeypatch):
     cli._notify("/x/repo", 1, "done", "ok")  # no notify installed: nothing happens, nothing raises
     monkeypatch.setattr(cli.shutil, "which", lambda name: "/bin/false")
     cli._notify("/x/repo", 1, "idle")  # not a word that notifies
+
+
+# --- the load guard (Wai, 2026-11-29: "avoid qwen when system load is high") and the model unload
+
+def _set_pressure(m, avg60):
+    loadguard.PSI_CPU.write_text(f"some avg10=0.00 avg60={avg60:.2f} avg300=40.00 total=1\n")
+
+
+def test_send_refuses_while_cpu_pressure_is_high(m):
+    _set_pressure(m, 25.0)
+    code, _, err = m.run("send", 1, "--reason", "r", "do it")
+    assert code != 0 and "25.0" in err and "Claude follower" in err
+    assert m.buffers() == [] and m.task() is None
+
+
+def test_send_goes_when_cpu_pressure_is_low(m):
+    _set_pressure(m, 3.0)
+    code, _, err = m.run("send", 1, "--reason", "r", "do it")
+    assert code == 0, err
+    assert m.task() is not None
+
+
+def test_send_despite_load_goes_and_is_logged(m):
+    _set_pressure(m, 25.0)
+    code, _, err = m.run("send", 1, "--reason", "r", "--despite-load", "do it")
+    assert code == 0, err
+    assert "25.0" in err and "--despite-load" in err and m.task() is not None
+    rows = [json.loads(l) for l in cli.LOG.read_text().splitlines()]
+    assert [r["event"] for r in rows if r.get("event") == "despite-load"] == ["despite-load"]
+
+
+def test_send_falls_back_to_loadavg_when_psi_is_unreadable(m, monkeypatch):
+    loadguard.PSI_CPU.unlink()
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
+    loadguard.LOADAVG.write_text("3.50 1.00 1.00 1/1 1\n")  # over 0.75 * 4
+    code, _, err = m.run("send", 1, "--reason", "r", "do it")
+    assert code != 0 and "3.50" in err and m.task() is None
+    loadguard.LOADAVG.write_text("2.50 1.00 1.00 1/1 1\n")
+    assert m.run("send", 1, "--reason", "r", "do it")[0] == 0
+
+
+def test_answer_refuses_while_cpu_pressure_is_high(m):
+    m.send()
+    _set_pressure(m, 25.0)
+    code, _, err = m.run("answer", 1, "go on")
+    assert code != 0 and "25.0" in err
+    assert m.run("answer", 1, "--despite-load", "go on")[0] == 0
+
+
+@pytest.fixture
+def unloads(monkeypatch):
+    calls = []
+    monkeypatch.setattr(loadguard, "unload_model", lambda *a, **k: calls.append(1) or "unloaded the Qwen model")
+    return calls
+
+
+def test_discard_unloads_the_model_when_no_other_pane_has_a_task(m, unloads):
+    m.send()
+    code, out, err = m.run("discard", 1, "--share", "0")
+    assert code == 0, err
+    assert unloads == [1] and "unloaded the Qwen model" in out
+
+
+def test_discard_keeps_the_model_while_another_pane_has_a_task(m, unloads):
+    m.send()
+    session.ensure_worktree(m.root, 2)
+    st = m.state()
+    st["qwens"].append(_q(str(m.root), 2, task={"id": "other", "direct": False}))
+    session.save(str(m.root), st)
+    code, _, err = m.run("discard", 1, "--share", "0")
+    assert code == 0, err
+    assert unloads == []
+
+
+def test_discard_succeeds_when_the_unload_fails(m, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("ollama is gone")
+    monkeypatch.setattr(loadguard, "unload_model", boom)
+    m.send()
+    code, out, err = m.run("discard", 1, "--share", "0")
+    assert code == 0, err
+    assert "discarded Qwen pane 1" in out and "could not unload" in err and m.task() is None
+
+
+def test_reap_unloads_after_closing_an_idle_pane(m, unloads):
+    _idle_since(m, 1900)
+    _old_chat(m, 1900)
+    _reap(m)
+    assert "kill-pane -t %1" in m.tmux_calls() and unloads == [1]
+
+
+def test_reap_leaves_the_model_when_nothing_closed(m, unloads):
+    _idle_since(m, 300)
+    _old_chat(m, 1900)
+    _reap(m)
+    assert unloads == []
+
+
+def test_remove_unloads_the_model_when_no_other_pane_has_a_task(m, unloads):
+    code, out, err = m.run("remove", 1)
+    assert code == 0, err
+    assert unloads == [1]
+
+
+def test_remove_keeps_the_model_while_another_pane_has_a_task(m, unloads):
+    session.ensure_worktree(m.root, 2)
+    st = m.state()
+    st["qwens"].append(_q(str(m.root), 2, task={"id": "other", "direct": False}))
+    session.save(str(m.root), st)
+    code, _, err = m.run("remove", 1)
+    assert code == 0, err
+    assert unloads == []

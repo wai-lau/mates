@@ -37,6 +37,7 @@ import fsutil
 import gitsafe
 import guard
 import layout
+import loadguard
 import logrec
 import panes
 import runtime
@@ -61,6 +62,54 @@ OPEN_COMMANDS = {"launch", "list", "log", "retro", "followers"}  # the rest run 
 def die(msg, code=2):
     print(f"mates: {msg}", file=sys.stderr)
     raise SystemExit(code)
+
+
+def _log_despite_load(root, reason, command):
+    """Log, as a pane event (route "pane"), that the lead overrode the CPU-load guard."""
+    logrec.write(LOG, {"repo": str(root), "task_id": uuid.uuid4().hex[:12],
+                       "summary": f"despite-load {command}", "event": "despite-load", "route": "pane",
+                       "reason": reason, "outcome": "closed"})
+
+
+def _load_guard(root, despite, command):
+    """Refuse to start Qwen generating while the machine is loaded (Wai, 2026-11-29: "avoid qwen
+    when system load is high" and "should be a global mates thing"). `--despite-load` goes
+    ahead, says so and logs it."""
+    reason = loadguard.load_refusal()
+    if reason is None:
+        return
+    if despite:
+        print(f"mates: {reason}; going ahead (--despite-load)", file=sys.stderr)
+        _log_despite_load(root, reason, command)
+        return
+    die(f"{reason}: Qwen is skipped while the CPU is busy. Route this task to a Claude follower or do it "
+        "yourself (mates send/answer --despite-load overrides)")
+
+
+def _qwen_work_open(skip=None):
+    """True while any open Qwen pane, in any repo, holds a task: `skip` is (root, n) of the pane that
+    is ending its own. One Ollama serves every repo's panes, so the others count too."""
+    for path in sorted(session.STATE_DIR.glob("*.json")):
+        try:
+            st = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        for q in st.get("qwens", []) if isinstance(st, dict) else []:
+            if q.get("closed") or not q.get("task") or (str(st.get("root")), q.get("n")) == skip:
+                continue
+            return True
+    return False
+
+
+def unload_if_idle(root, n):
+    """When Qwen pane n's work ends and no other pane has a task, unload the model from Ollama
+    (else it stays loaded for OLLAMA_KEEP_ALIVE, 60 minutes). Best effort; one line says what happened."""
+    try:
+        if _qwen_work_open(skip=(str(root), n)):
+            return
+        print(f"mates: {loadguard.unload_model()}")
+    except Exception as e:  # never fail the command that ended the work
+        print(f"mates: could not unload the Qwen model ({e})", file=sys.stderr)
 
 
 def _claude():
@@ -1208,7 +1257,7 @@ def _cap_message(holding):
 @_reopening_panels
 def send(args):
     p = _parser("send", 'mates send N --reason "<why Qwen>" [--files a,b] [--continue] [--check "<cmd>"] '
-                        '[--summary "<line>"] [--clear-box] "<text>"')
+                        '[--summary "<line>"] [--clear-box] [--despite-load] "<text>"')
     p.add_argument("n", type=int)
     p.add_argument("--reason", required=True)
     p.add_argument("--summary", default=None)
@@ -1216,6 +1265,7 @@ def send(args):
     p.add_argument("--continue", dest="cont", action="store_true")
     p.add_argument("--check", default=None)
     p.add_argument("--clear-box", action="store_true")
+    p.add_argument("--despite-load", action="store_true", help="send although CPU pressure is high (logged)")
     p.add_argument("text", nargs="+")
     a = p.parse_args(args)
     text = " ".join(a.text)
@@ -1230,6 +1280,7 @@ def send(args):
             "pace line, so give this task to a Claude subagent instead of Qwen (and hand over any open "
             "Qwen task: mates discard N --share P, then a subagent finishes it)")
     root = _lead_root()
+    _load_guard(root, a.despite_load, "send")
     state = _load(root)
     q = _qentry(state, a.n)
     pane = _live_pane(root, state, q)
@@ -1505,11 +1556,12 @@ def wait(args):
 
 @_reopening_panels
 def answer(args):
-    p = _parser("answer", 'mates answer N [--sendback] [--clear-box] "<text>" | mates answer N --update "<text>"')
+    p = _parser("answer", 'mates answer N [--sendback] [--clear-box] [--despite-load] "<text>" | mates answer N --update "<text>"')
     p.add_argument("n", type=int)
     p.add_argument("--sendback", action="store_true")
     p.add_argument("--update", default=None)
     p.add_argument("--clear-box", action="store_true")
+    p.add_argument("--despite-load", action="store_true", help="answer although CPU pressure is high (logged)")
     p.add_argument("text", nargs="*")
     a = p.parse_intermixed_args(args)  # the text may come before or after the options
     if a.update is not None:
@@ -1526,6 +1578,7 @@ def answer(args):
     task = q.get("task")
     if not task:
         die(f"Qwen pane {a.n} has no open task (mates send starts one)")
+    _load_guard(root, a.despite_load, "answer")  # an answer sets Qwen generating again
     if a.sendback and task.get("attempts", 0) >= MAX_ATTEMPTS:
         # lead.md: "A second failed attempt ... mates discard N and do the task yourself". The log
         # store got a third one anyway (the retro for 11-18; Wai said yes to refusing it).
@@ -2081,6 +2134,7 @@ def discard(args):
     _change(root, a.n, apply)
     _clear_brief(root, a.n)
     print(f"discarded Qwen pane {a.n}'s task; its worktree is at the lead HEAD")
+    unload_if_idle(root, a.n)
     return 0
 
 
@@ -2313,6 +2367,7 @@ def reap(args):
         for e in closed:
             _log_idle_close(root, e)
             print(f"closed idle Qwen pane {n} ({hit[0]})")
+            unload_if_idle(root, n)
     return 0
 
 
