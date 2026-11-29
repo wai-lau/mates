@@ -400,6 +400,13 @@ so a task sent meanwhile survives. Each
 close is a log line with route `pane`. The worktree stays, and `mates add`
 reopens it.
 
+No Qwen starts while the CPU is busy (`mates/loadguard.py:load_refusal`: CPU
+pressure, the `some avg60` figure in `/proc/pressure/cpu`, above 10%; the
+1-minute load average only when that file cannot be read). `send`, `answer` and
+`add` refuse then (`--despite-load` goes ahead and is logged), and `launch`
+starts the lead alone: no `qwen warm`, and each pane it would have opened stays
+closed with `closed_load` set, so `mates add` reopens it later.
+
 ### The relays
 
 `bin/qwen-relay` has four modes. The unix sockets it creates are mode 600.

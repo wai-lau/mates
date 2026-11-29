@@ -83,7 +83,7 @@ def _load_guard(root, despite, command):
         _log_despite_load(root, reason, command)
         return
     die(f"{reason}: Qwen is skipped while the CPU is busy. Route this task to a Claude follower or do it "
-        "yourself (mates send/answer --despite-load overrides)")
+        f"yourself (mates {command} --despite-load overrides)")
 
 
 def _qwen_work_open(skip=None):
@@ -617,10 +617,19 @@ def launch(args):
         state = copy.deepcopy(old) if old else session.new_state(root)
         argv = _claude_argv(root, _claude_plan(state, root, old is not None and not fresh, warnings), claude_args)
     else:
-        _warm(root)
+        busy = loadguard.load_refusal()  # owner rule, 2026-11-29: no new Qwens if pressure is above 10%
+        if busy is None:
+            _warm(root)
         plan = launch_plan(old, root, fresh, claude_args, _runtime(root, warnings))
         state, argv = plan["state"], plan["claude_argv"]
         warnings += plan["warnings"]
+        if busy is not None:  # the lead starts alone; its planned panes stay closed for mates add
+            for q in plan["qwens"]:
+                e = next((x for x in state["qwens"] if x["n"] == q["n"]), None)
+                if e is not None:
+                    e.update(closed=True, closed_load=True)
+            plan["qwens"] = []
+            warnings.append(f"mates: {busy}: no Qwen pane started (mates add opens one once the CPU is free)")
         if fresh and old:
             _drop_open_tasks(root, old, warnings)
             for q in old["qwens"]:
@@ -747,6 +756,8 @@ def _live_pane(root, state, q):
     if q.get("closed"):
         if q.get("closed_idle"):
             die(f"Qwen pane {q['n']} was closed after {IDLE_CLOSE_S // 60} minutes unused (mates add opens it again)")
+        if q.get("closed_load"):
+            die(f"Qwen pane {q['n']} was not started: CPU pressure was high at launch (mates add opens it)")
         die(f"Qwen pane {q['n']} is closed (mates add opens one)")
     hit = _find(root, state, q)
     if hit is None:
