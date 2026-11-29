@@ -40,11 +40,13 @@ pins the asked values. Qwen implements; it does not design: work that needs a
 design decision stays with you. A mechanical refactor that the existing tests hold,
 with a grep per moved piece, is a clear auditable outcome.
 
-> "avoid qwen when system load is high" / "should be a global mates thing" (Wai, 2026-11-29)
+> "avoid qwen when system load is high" / "should be a global mates thing" / "don't start
+> qwens if pressure is >10%, even when running claude" (Wai, 2026-11-29)
 
-Qwen is skipped while the CPU is busy: `mates send` and `mates answer` refuse when CPU
-pressure (the `some avg60` figure in /proc/pressure/cpu) is above 10%, and say so in one
-line. Route that task to a Claude follower or do it yourself; `--despite-load` overrides
+Qwen is skipped while the CPU is busy: `mates send`, `mates answer` and `mates add` refuse
+when CPU pressure (the `some avg60` figure in /proc/pressure/cpu) is above 10%, and say so in
+one line. A launch (bare `claude` in a repo, or `mates`) then starts the lead alone, with no
+Qwen pane and no model warm-up; open one with `mates add` once the CPU is free. Route that task to a Claude follower or do it yourself; `--despite-load` overrides
 and is logged, so use it only when Wai asked for Qwen. The model is unloaded from memory
 when Qwen work ends (`mates discard`, `mates remove`, an idle pane closing) and no other
 pane has a task.

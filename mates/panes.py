@@ -55,8 +55,11 @@ def _open_panes(root, state):
 # --- add, remove -----------------------------------------------------------------------
 
 def add(args):
-    cli._parser("add", "mates add").parse_args(args)
+    p = cli._parser("add", "mates add")
+    p.add_argument("--despite-load", action="store_true", help="open it although CPU pressure is high (logged)")
+    a = p.parse_args(args)
     root = cli._lead_root()
+    cli._load_guard(root, a.despite_load, "add")  # no new Qwen while the CPU is busy (Wai, 2026-11-29)
     state = cli._load(root)
     lead = session.find_lead(root) or cli.die(
         "there is no mates lead pane for this repo (run mates start from this Claude session, or start it with mates)")
@@ -81,7 +84,7 @@ def add(args):
         subprocess.run([layout.TMUX, "kill-pane", "-t", pane], capture_output=True)
         cli.die(f"cannot open Qwen pane {q['n']}: {getattr(e, 'stderr', None) or e}", 1)
     cli.release_pane(pane)
-    q.update(closed=False, closed_idle=False, idle_since=time.time(), opencode_session=None,
+    q.update(closed=False, closed_idle=False, closed_load=False, idle_since=time.time(), opencode_session=None,
              runtime=state.get("runtime"))
     if q not in state["qwens"]:
         state["qwens"].append(q)

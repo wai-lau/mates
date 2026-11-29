@@ -4922,6 +4922,24 @@ def test_answer_refuses_while_cpu_pressure_is_high(m):
     assert m.run("answer", 1, "--despite-load", "go on")[0] == 0
 
 
+def test_add_refuses_while_cpu_pressure_is_high(m):
+    _lead_window(m, "%2", ["%0 0 100 200 0 50", "%1 101 99 200 0 50"])
+    _set_pressure(m, 25.0)
+    code, _, err = m.run("add")
+    assert code != 0 and "25.0" in err and "mates add --despite-load" in err
+    assert not any(c.startswith("split-window") for c in m.tmux_calls())
+    _set_pressure(m, 3.0)
+    assert m.run("add")[0] == 0
+
+
+def test_a_pane_skipped_at_launch_says_why(m):
+    st = m.state()
+    st["qwens"][0].update(closed=True, closed_load=True)
+    session.save(str(m.root), st)
+    code, _, err = m.run("send", 1, "--reason", "r", "do it")
+    assert code != 0 and "CPU pressure was high at launch" in err and "mates add" in err
+
+
 @pytest.fixture
 def unloads(monkeypatch):
     calls = []
