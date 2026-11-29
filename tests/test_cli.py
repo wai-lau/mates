@@ -4985,3 +4985,11 @@ def test_remove_keeps_the_model_while_another_pane_has_a_task(m, unloads):
     code, _, err = m.run("remove", 1)
     assert code == 0, err
     assert unloads == []
+
+
+def test_merge_unloads_the_model_when_no_other_pane_has_a_task(m, unloads):
+    m.send("make a.txt say b")
+    _checked_and_diffed(m)
+    code, out, err = m.run("merge", 1)
+    assert code == 0, err
+    assert unloads == [1] and "unloaded the Qwen model" in out

@@ -1960,6 +1960,7 @@ def merge(args):
     except GitError as e:
         print(f"mates: merged, but resetting Qwen worktree {a.n} failed ({e}); mates discard {a.n} tidies it",
               file=sys.stderr)
+    unload_if_idle(root, a.n)
     return 0
 
 
