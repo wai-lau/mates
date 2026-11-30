@@ -141,8 +141,10 @@ prints the output with control characters shown as `?` (`mates/cli.py:shown`).
 
 Out of the runtime build sandbox: HTTPS `CONNECT` tunnels through
 `qwen-relay egress`, only to port 443 of `pypi.org`, `files.pythonhosted.org`,
-`registry.npmjs.org`, `cdn.playwright.dev` and
-`playwright.download.prss.microsoft.com` (exact names, no subdomains). The name
+`registry.npmjs.org`, `cdn.playwright.dev`,
+`playwright.download.prss.microsoft.com`, `proxy.golang.org`, `sum.golang.org`
+and `storage.googleapis.com` (exact names, no subdomains; the last is where
+Go's proxy sends every download). The name
 is resolved outside and the tunnel goes only to a public address, so a name
 that resolves to loopback or the LAN never connects (`bin/qwen-relay:egress`,
 `REGISTRIES`, `public_addr`). Each tunnel, allowed or refused, is a line in
