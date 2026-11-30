@@ -69,6 +69,8 @@ window under CPU load. Watch for a repeat before widening the window.
 
 ### OpenCode loops on "no user query found in messages"; wait says idle
 
+Not seen since: checked 2026-11-30, Ollama's log (serve.log, from 11-12 on) has the error only on 11-13 03:47 (4 retries in 16 s). Watch only; revisit if it comes back.
+
 spire pane 2 (task b46d4ea614f6) made seven normal tool calls from a 3,199-char
 plain-text brief, then OpenCode looped "no user query found in messages
 [retrying in 19s ...]". The error is Ollama's ("chat prompt error", serve.log
