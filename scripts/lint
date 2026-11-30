@@ -1,5 +1,6 @@
 #!/bin/sh
-# Lint mates: ruff (ruff.toml) on the Python, shellcheck on the shell scripts. Exit 0 = clean.
+# Lint mates: ruff (ruff.toml) on the Python, shellcheck on the shell scripts, and the 500-line
+# limit on code files (scripts/line-limit). Exit 0 = clean.
 # Both linters always run: a ruff failure does not hide the shellcheck findings. A missing
 # linter is a loud SKIPPED line (and exit 1 with MATES_REQUIRE_LINT=1), never a silent pass.
 # Qwen's runtime has ruff and shellcheck (see .mates/runtime.sh); scripts/test puts it on PATH.
@@ -17,4 +18,5 @@ else
   echo "lint: SKIPPED shellcheck (not on PATH)" >&2
   [ -n "$MATES_REQUIRE_LINT" ] && rc=1
 fi
+python3 scripts/line-limit || rc=1
 exit $rc
