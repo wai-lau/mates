@@ -18,8 +18,10 @@ import os
 import urllib.request
 from pathlib import Path
 
-PSI_CPU = Path("/proc/pressure/cpu")
-LOADAVG = Path("/proc/loadavg")
+# MATES_PSI_CPU / MATES_LOADAVG: other files to read, so tests that run mates as a command do not
+# depend on how busy the machine running them is.
+PSI_CPU = Path(os.environ.get("MATES_PSI_CPU", "/proc/pressure/cpu"))
+LOADAVG = Path(os.environ.get("MATES_LOADAVG", "/proc/loadavg"))
 PROC = Path("/proc")
 PRESSURE_MAX = 10.0  # percent of the last 60 s some task waited for a CPU; above it Qwen is skipped
 LOADAVG_PER_CORE_MAX = 0.75  # fallback when PSI is unreadable: 1-minute loadavg over this * cores

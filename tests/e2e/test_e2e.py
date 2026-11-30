@@ -58,10 +58,12 @@ esac
         qwen.chmod(0o755)
         run = private_dir / "run"
         run.mkdir(mode=0o700)
+        psi = private_dir / "psi-cpu"  # a quiet machine, whatever the one running the tests is doing
+        psi.write_text("some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
         self.env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TMUX_PANE", "ANTHROPIC_API_KEY")}
         self.env.update(HOME=str(home), PATH=f"{wrap}:{os.environ['PATH']}", MATES_QWEN=str(qwen),
                         MATES_ROOT=str(self.root), MATES_LEAD="1", XDG_STATE_HOME=str(private_dir / "state"),
-                        XDG_RUNTIME_DIR=str(run), FAKE_OPENCODE_DB=str(dbdir / "opencode.db"),
+                        XDG_RUNTIME_DIR=str(run), MATES_PSI_CPU=str(psi), FAKE_OPENCODE_DB=str(dbdir / "opencode.db"),
                         FAKE_OPENCODE_WORK_S="0.5", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
                         GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
         # the lead pane, tagged, and a saved state, as `mates launch` would leave them

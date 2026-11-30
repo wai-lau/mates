@@ -38,7 +38,11 @@ def private_dir(path):
     UnsafeDir when it, or a folder above it, is writable by another account or not ours:
     then a file in it (a runtime, a check snapshot) could be another account's."""
     p = os.path.abspath(path)
-    os.makedirs(p, mode=0o700, exist_ok=True)
+    old = os.umask(0o077)  # makedirs gives only the last folder its mode: the parents take the umask,
+    try:                   # and a umask of 002 made them group-writable, which the check then refused
+        os.makedirs(p, mode=0o700, exist_ok=True)
+    finally:
+        os.umask(old)
     st = os.stat(p, follow_symlinks=False)
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
         raise UnsafeDir(f"{p} is not a folder of ours")
@@ -68,6 +72,9 @@ def force_rmtree(path):
 def state_dir(*parts):
     """A private folder under ${XDG_STATE_HOME:-~/.local/state}/mates/ (see private_dir)."""
     base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+    # The mates folder itself is made private first: other code may have made it already
+    # (mkdir parents=True) under a loose umask such as 002, leaving it group-writable.
+    private_dir(os.path.join(base, "mates"))
     return private_dir(os.path.join(base, "mates", *parts))
 
 
