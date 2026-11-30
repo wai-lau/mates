@@ -122,6 +122,7 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Log at launch: `mates log-route claude-subagent "<task, model>" "<why>" --outcome started`
   (it prints the row's id); when it returns, close that row:
   `mates log-route claude-subagent "<what came back>" "<why>" --for <id>`
+  `--model <model> --worker-tokens <N>` (N from the follower's completion notice)
   (with `--outcome` if it was not accepted). A follower done within one turn needs one plain row.
 
 ## Briefs

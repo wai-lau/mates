@@ -82,9 +82,10 @@ def ollama_hosts(proc=None, uid=None):
 
 
 def _http(url, body=None):
-    req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(),
+    # url is always http://<host:port of Qwen's own Ollama>/api/..., built in unload_model
+    req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(),  # noqa: S310
                                  headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=5) as r:
+    with urllib.request.urlopen(req, timeout=5) as r:  # noqa: S310
         return json.loads(r.read() or b"{}")
 
 

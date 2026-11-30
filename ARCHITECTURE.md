@@ -848,11 +848,16 @@ Each finished Qwen attempt is one line (`cli.py:log_attempt`):
 Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`,
 `pane` (`event: idle-close`), and `claude-self` or `claude-subagent` from
 `mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model NAME]
-[--for TASK_ID]`. A log-route line adds `model` (the follower's model) and
-`for_task` (the Qwen task a takeover finishes, or the `started` row this one
-closes) when given, and the lead's cost fields counted over every assistant
-message since this repo's last log line (`logrec.py:last_ts`; null when the
-repo has no earlier line). A takeover's window starts before its Qwen task's
+[--worker-tokens N] [--for TASK_ID]`. A log-route line adds `model` (the
+follower's model), `worker_tokens` (the follower's own tokens, from its
+completion notice) and `for_task` (the Qwen task a takeover finishes, or the
+`started` row this one closes) when given, and the lead's cost fields counted
+over every assistant message since this repo's last log line
+(`logrec.py:last_ts`), or since the session began when there is none. The
+transcript is this lead's own session, named by `CLAUDE_CODE_SESSION_ID`
+(`panes.py:lead_transcript`), else the title lookup. `lead_measure` says which
+window was used: `since the previous row`, `since the session began`, or
+`unmeasured` (no transcript found; the cost fields are then null). A takeover's window starts before its Qwen task's
 closing line, since the lead fixes Qwen's diff before it discards. That
 window can include tokens a Qwen row already counted, so compare rows, do not
 sum them. A `claude-subagent` line also records `followers`: the `mates
