@@ -184,7 +184,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   `mates answer N --sendback` with the goal, files and check restated whole (that
   counts as an attempt). To start clean, `mates discard N` and send the brief from
   its file. A task that crashes twice: discard it and do it yourself.
-- Every discard of a task gives `--share P`, or `--failed` when nothing of it is usable.
+- Every discard of a task gives `--share P`, or `--failed` when nothing of it is usable, or
+  `--withdrawn --cause "<why>"` when something outside Qwen ended it (CPU load, a restart, a
+  change of plan): that is not a Qwen failure.
 - Work you do yourself: `mates log-route claude-self "<summary>" "<reason>"`.
 - Qwen's work that you finish and merge yourself (its diff applied, then fixed): close
   the task with `mates discard N --fixed --share P` (logged `accepted-with-fixes`, not

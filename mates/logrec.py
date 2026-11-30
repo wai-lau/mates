@@ -16,7 +16,8 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "lead_input", "lead_cache_write", "lead_output",  # lead_tokens = their sum
           "followers",  # a follower row: the `mates followers` switch and the usage day when it was logged
           "cause",  # a short reason for a close (escalated/failed/accepted-with-fixes)
-          "lead_measure")  # how lead_tokens was measured: since the previous row, since the session began, unmeasured
+          "lead_measure",  # how lead_tokens was measured: since the previous row, since the session began, unmeasured
+          "base", "lead_moved")  # a Qwen row: the commit it was sent on; whether the lead's HEAD moved since
 PILOT_FIELDS = ("arm", "full_diff_read", "lead_cache_read", "detail", "commit", "tree")
 REQUIRED = ("repo", "task_id", "summary", "route", "reason", "outcome")
 # runtime: a `mates runtime` build; pane: a pane event (idle close); parallel: toggle `mates parallel on|off`
@@ -25,7 +26,7 @@ ROUTES = {"qwen", "claude-subagent", "claude-self", "runtime", "pane", "parallel
 # 2026-11-18: "YES"); not an escalation, which the retro counts against routing to Qwen.
 # started: a follower at launch; the row that closes it names it with for_task
 OUTCOMES = {"accepted", "accepted-with-fixes", "sent-back", "escalated", "failed", "closed", "started",
-            "unsent"}  # closed: a pane event; unsent: a task discarded before Qwen got it
+            "unsent", "withdrawn"}  # closed: a pane event; unsent: a task discarded before Qwen got it
 
 
 def validate(rec: dict) -> dict:
