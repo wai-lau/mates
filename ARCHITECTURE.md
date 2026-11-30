@@ -910,7 +910,7 @@ again and writes the task under one machine-wide `flock`
 (`cli.py:cap_lock_path`), so two leads sending at once cannot both take the last
 slot. The code comment gives the reason: the server
 has one model slot, and with 5 panes each reply waited about 7.5 minutes. Wai
-chose the cap of 3 on 2026-11-13 ([`docs/answered-questions.md`](docs/answered-questions.md)).
+chose the cap of 3 on 2026-11-13 ([`docs/archaeology.md`](docs/archaeology.md)).
 
 ### Parallel
 
@@ -1093,7 +1093,7 @@ claude".
 - [`mates/prompts/retro.md`](mates/prompts/retro.md): the retro's instructions.
 - [`bin/qwen-sandbox.md`](bin/qwen-sandbox.md): Qwen's standing instructions.
 - [`docs/qwen.md`](docs/qwen.md): the `qwen` command and its sandbox, in depth.
-- [`docs/answered-questions.md`](docs/answered-questions.md): Wai's decisions,
+- [`docs/archaeology.md`](docs/archaeology.md): the owner's decisions,
   newest first.
 - [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md): the security,
   structure and test review, with its open items.
