@@ -38,3 +38,4 @@
 ### Claude followers
 
 - When a follower writes its tests after its code, treat them as a claim: break each key guard by hand and see a test go red before merging.
+- Close a follower's row only after your own check of what it returned. Its report of tests and mutations is a claim, and a close logged accepted while the lead's own check is still pending hides whether anything was read.
