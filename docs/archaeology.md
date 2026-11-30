@@ -6,6 +6,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 |---|---|---|
 | 2026-11-30 | The RAM stays at DDR4-2133; the RAM test passed, so no sticks are pulled. | 7 days with no kernel panic (the last was 11-23 00:54, the boot before the change); the restarts on 11-29 were the owner's own |
 | 2026-11-29 | No Qwen starts while CPU pressure is above 10%: a launch opens the lead pane alone with no model warm-up, and opening a Qwen pane by hand is refused unless overridden. Sending and answering were already refused under load. | A loaded model on a busy machine made the desktop lag |
+| 2026-11-27 | Qwen panes with no task close after 10 minutes unused, not 30. | To save resources: a closed pane frees its OpenCode process and the GPU lock, and the model stays loaded, so reopening is quick |
 | 2026-11-27 | Qwen takes the RTX 5070 Ti from Charlie (hosaka's quality voice) only. It never stops hosaka-server: while Qwen runs, hosaka serves nicole on the GTX 1660 and refuses homo. | The old GPU lock kept nicole down whenever any Qwen pane was open, and nicole fits beside Qwen (tested: 0.5 s per line, the 1660 at 4.1 of 6.1 GB) |
 | 2026-11-27 | The hosaka repo's failed Qwen pane is not reopened by hand. | Dropped by the owner |
 | 2026-11-27 | Every repo gets a mates setup (a Claude lead with Qwen panes), hosaka included. | Qwen work was going only to the mates repo; the GPU sharing that hosaka needs was decided separately |
