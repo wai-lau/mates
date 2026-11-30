@@ -362,7 +362,7 @@ def _chat_prompt(day, chats):
     for repo, lines in chats.items():
         for line in lines:
             l = dict(line)
-            if len(l.get("text") or "") > CHAT_PER_LINE:  # cut the text, so each line stays JSON
+            if l.get("from") != "lead" and len(l.get("text") or "") > CHAT_PER_LINE:  # briefs stay whole; others cut
                 l["text"] = l["text"][:CHAT_PER_LINE] + " [cut]"
             rows.append((l.get("time") or "", repo, json.dumps(l, sort_keys=True)))
     total = sum(len(r[2]) + 1 for r in rows)

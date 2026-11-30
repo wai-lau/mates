@@ -48,11 +48,10 @@ from gitsafe import GitError, git_lead, git_safe
 IDLE_CLOSE_S = 600  # Wai, 2026-11-27: "we should be more aggressive with closing them to save resources" (was 30 min)
 REAP_POLL_S = 300
 
-# {worktree}: the pane's worktree, the same path inside the sandbox. OpenCode's write tool takes
-# an absolute path, and Qwen once turned `.mates/question.md` into /mates/question.md, which
-# mates never sees (spire 11-12).
+# {worktree}: the pane's worktree, the same path inside the sandbox. OpenCode's write tool takes an absolute
+# path, and Qwen once turned `.mates/question.md` into /mates/question.md, which mates never sees (spire 11-12).
 ASK_SUFFIX = ("(If any name, file or expected result above is not stated exactly, write your question "
-              "to {worktree}/.mates/question.md and stop before editing. Do not edit tests unless told.)")
+              "to {worktree}/.mates/question.md and stop before editing. Do not edit tests unless told. " + panes.NO_CREDIT + ")")
 HERE = Path(__file__).resolve().parent
 LEAD_PROMPT = (HERE / "lead.md", HERE / "lead-lessons.md")
 QWEN_LIVE = "@mates-qwen-live"  # set on a Qwen pane while its qwen runs (qwen_cmd)
@@ -1300,6 +1299,7 @@ def send(args):
     _send_guards(a, root, state, q, db, pane, cap=True)
     lead = _lead_head(root)
     if a.check:
+        panes.warn_missing_check_files(root, lead, a.check)
         try:
             tree = git_lead(root, "rev-parse", f"{lead}^{{tree}}").stdout.strip()  # the lead's files: the worktree may be behind
             code, err = run_check(root, state, a.n, tree, lead, a.check)
@@ -1319,15 +1319,15 @@ def send(args):
             die(f"the check cannot run on the base: it names a test that is not there ({err[-2000:]}); "
                 "the test file must be committed first; with no red check, do it yourself")
         print(f"check {a.check} failed on the base (exit {code}) — red on base; sending anyway")
-        # Minutes passed: the pane may be gone, busy or typed in, and the worktree edited. Look
-        # again, on the state as it is now, before anything is reset or pasted.
+        # Minutes passed: the pane may be gone, busy or typed in, and the worktree edited. Look again,
+        # on the state as it is now, before anything is reset or pasted.
         state = _load(root)
         q = _qentry(state, a.n)
         pane = _live_pane(root, state, q)
         _stamp_idle(root, a.n)
         _send_guards(a, root, state, q, db, pane, cap=False)
-    # Qwen cannot commit, so mates/qwen-N holds no work of its own: moving it to the lead
-    # HEAD is the rebase. Anything on it the lead lacks is kept on a ref first.
+    # Qwen cannot commit, so mates/qwen-N holds no work of its own: moving it to the lead HEAD is
+    # the rebase. Anything on it the lead lacks is kept on a ref first.
     head = git_safe(root, a.n, "rev-parse", "HEAD").stdout.strip()
     if git_lead(root, "merge-base", "--is-ancestor", head, lead, check=False).returncode != 0:
         print(f"mates: {q['branch']} had commits the lead lacks; kept on {_keep(root, a.n, head)}", file=sys.stderr)
@@ -1340,9 +1340,7 @@ def send(args):
     if not a.cont:
         paste(pane, "/new")  # a clean context per task (Task 0: works; the row comes with the message)
     _patch_task(root, a.n, task["id"], paste_ts=time.time())
-    sent_text = text
-    if a.check:
-        sent_text = text + "\n\nCheck: " + a.check
+    sent_text = panes.with_check(text, a.check)
     paste(pane, _message(sent_text, q["worktree"]))
     _write_brief(root, a.n, sent_text)  # shown at the top of OpenCode's side panel
     sid = task["opencode_session"]
@@ -2151,6 +2149,8 @@ def discard(args):
     _change(root, a.n, apply)
     _clear_brief(root, a.n)
     print(f"discarded Qwen pane {a.n}'s task; its worktree is at the lead HEAD")
+    if task and a.fixed:
+        print(f"now log your own part: mates log-route claude-self --for {task['id']} ...")
     unload_if_idle(root, a.n)
     return 0
 

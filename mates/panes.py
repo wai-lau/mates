@@ -259,6 +259,27 @@ def _followers_now():
     return rec
 
 
+NO_CREDIT = 'Add no author, credit or attribution lines: no Co-Authored-By, no "written by", no README credit.'
+
+
+def with_check(text, check):
+    """The brief with a `Check:` line for `check`, unless there is none or the brief already ends with one."""
+    if not check or (text.strip().splitlines() or [""])[-1].startswith("Check:"):
+        return text
+    return text + "\n\nCheck: " + check
+
+
+def warn_missing_check_files(root, base, cmd):
+    """Warn (stderr) about each file path in a send's --check that is not on the base commit: a check
+    red only because its file is missing is red for the wrong reason."""
+    for tok in cmd.split():
+        if tok[0] in "-$" or not ("/" in tok or tok.endswith((".py", ".sh", ".js", ".mjs", ".ts"))):
+            continue
+        if cli.git_lead(root, "cat-file", "-e", f"{base}:{tok}", check=False).returncode != 0:
+            print(f"mates: the check names {tok}, which is not on the base commit; it may be red only "
+                  f"because that file is missing", file=sys.stderr)
+
+
 def log_route(args):
     p = argparse.ArgumentParser(prog="mates log-route",
                                 usage='mates log-route <route> "<summary>" "<reason>" [--outcome accepted|started|...] '
@@ -289,6 +310,8 @@ def log_route(args):
         if rows and rows[-1].get("outcome") == "escalated":
             print(f"mates: task {a.for_task} was logged escalated. When you finish Qwen's diff yourself, close it "
                   f"with mates discard N --fixed --share P instead (accepted-with-fixes)", file=sys.stderr)
+    if a.outcome == "accepted" and "pending" in a.summary.lower():
+        print("mates: an accepted close says pending; finish the review, then log it", file=sys.stderr)
     rec = {"repo": root, "task_id": task_id, "summary": a.summary, "route": a.route,
            "reason": a.reason, "outcome": a.outcome}
     if a.model:
