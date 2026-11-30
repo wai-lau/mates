@@ -37,6 +37,7 @@ import fsutil
 import gitsafe
 import guard
 import layout
+import leadprice
 import loadguard
 import landing
 import logrec
@@ -133,7 +134,7 @@ def brief_dir(root, n):
     """The private folder (made if missing) holding pane n's brief for OpenCode's side panel
     (Wai, 2026-11-18: "show the overall plan and/or the instigating prompt in that Qwen panel").
     bin/qwen mounts it read-only for that pane only, never for a check."""
-    return Path(fsutil.state_dir("brief", session.repo_key(str(root)), str(n)))
+    return leadprice.stamp(Path(fsutil.state_dir("brief", session.repo_key(str(root)), str(n))), root)
 
 
 def _write_brief(root, n, text):
@@ -904,8 +905,7 @@ def input_text(pane):
     if any(INPUT_EMPTY.search(line) for line in lines):
         return ""
     border = _box_border(lines)
-    # Only the box's own columns: a wide pane prints a side column (path, branch) past the
-    # end of the border.
+    # Only the box's own columns: a wide pane prints a side column (path, branch) past the end of the border.
     end = len(lines[border].rstrip()) if border is not None else 0
     if border is None or border < 1 or not lines[border - 1][:end].lstrip().startswith("┃"):
         return None
