@@ -344,7 +344,7 @@ if [ -x /usr/bin/rg ]; then want="None None"; else want="False False"; fi
 check "OpenCode grep and glob tools follow the host's /usr/bin/rg ($want)" '[ "$tl" = "$want" ]'
 # Wai, 2026-11-12: no big OpenCode logo on a fresh pane. A TUI plugin empties the logo slot.
 tp=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["plugin"])' "$T/repo/oc-tui.json" 2>/dev/null)
-check "the TUI config loads the no-logo and brief plugins" '[ "$tp" = "['\''file:///opt/qwen-tui/no-logo.js'\'', '\''file:///opt/qwen-tui/brief.js'\'']" ]'
+check "the TUI config loads the no-logo, brief and context plugins" '[ "$tp" = "['\''file:///opt/qwen-tui/no-logo.js'\'', '\''file:///opt/qwen-tui/brief.js'\'', '\''file:///opt/qwen-tui/context.js'\'']" ]'
 check "the no-logo plugin is readable in the sandbox" 'grep -q home_logo "$T/repo/oc-nologo.js"'
 # No OpenCode prompt may wait on Wai (2026-11-11: "should ask claude instead of me"): every "ask"
 # becomes "deny", and Qwen asks the lead. The real OpenCode resolves the rules (last match wins).
