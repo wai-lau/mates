@@ -671,8 +671,8 @@ take_lock  # before the server starts, so hosaka cannot come back in between
 host=$(start_server)
 # Offline OpenCode: no update check, no model-catalog fetch (it ships a bundled copy), no plugin or
 # LSP downloads, no Claude Code auto-discovery (the two CLAUDE.md files are listed explicitly).
-# headerTimeout: every pane shares one server slot, so a request can wait behind another pane's
-# reply (6-11 minutes at ~5 tokens/s); OpenCode's default of 5 minutes dropped those requests.
+# header/chunkTimeout (first byte / between bytes): a request waits behind other panes' replies on the one
+# slot, and thinking can be silent for minutes; OpenCode's 5-min defaults dropped both (11-11, 11-30).
 # tools: grep and glob run the host's ripgrep (/usr/bin/rg, which the sandbox sees; Wai installed
 # it 2026-11-12). With none, OpenCode downloads ripgrep from GitHub on first use, which fails with
 # no network, so every call was a wasted turn (~22 across three repos, 2026-11-11/12): then they
@@ -691,7 +691,7 @@ cfg='{
     "ollama": {
       "npm": "@ai-sdk/openai-compatible",
       "name": "local",
-      "options": { "baseURL": "http://127.0.0.1:11434/v1", "headerTimeout": 3600000 },
+      "options": { "baseURL": "http://127.0.0.1:11434/v1", "headerTimeout": 3600000, "chunkTimeout": 3600000 },
       "models": { "MODEL_": { "name": "LABEL_", "tool_call": true, "reasoning": true,
                               "limit": { "context": CTX_, "output": 16384 } } }
     }
