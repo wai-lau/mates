@@ -2108,7 +2108,10 @@ def discard(args):
     state = _load(root)
     q = _qentry(state, a.n)
     task = q.get("task")
-    if task and a.share is None and not a.failed:
+    # A task never sent (no attempt: a probe, or opened and dropped) is logged `unsent`, not a Qwen
+    # failure (the retro for 11-23: 7 such rows read as failures, with 0 attempts and 0 tokens).
+    unsent = bool(task) and not task.get("attempts")
+    if task and a.share is None and not a.failed and not unsent:
         # The retro for 11-18: an escalation logged no share, and it was really Qwen's diff the lead
         # finished. Wai said yes to asking for the share on every discard.
         die(f"mates discard {a.n} needs --share P: the share (0-100) of the task Qwen completed, weighed by "
@@ -2133,6 +2136,8 @@ def discard(args):
     if task and a.fixed:  # logged once the work is kept, so a failed discard logs nothing
         log_attempt(root, q, "accepted-with-fixes", qwen_share=a.share, tree=current,
                     full_diff_read=True, cause=a.cause)
+    elif unsent:
+        log_attempt(root, q, "unsent", cause=a.cause)
     elif task:
         log_attempt(root, q, "failed" if a.failed else "escalated",
                     qwen_share=0 if a.failed else a.share, cause=a.cause)

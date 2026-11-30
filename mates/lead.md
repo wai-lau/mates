@@ -26,6 +26,25 @@ the check and send the task, rather than doing it yourself. Qwen pays off most
 when the task is bigger than its brief (a new mechanic with its smoke check, a new
 tool with a probe).
 
+Owner rule, 2026-11-30: look into Qwen failures, and encourage more use of Qwen.
+
+Qwen is better than its log made it look: of its 9 real tasks 11-22 to 11-29, 8
+merged (4 as sent, 4 after lead fixes) and 1 failed (its diff spread into files the
+brief never named). Yet from 11-23 to 11-29 it got 1 task while leads did 48
+themselves, mostly as "few-line edits, faster than a brief" or "no check defines
+done". So:
+
+- Weigh the hand-off against your time, not against Qwen's. Qwen works while you do
+  something else: a few-line edit with a cheap check goes to Qwen whenever you have
+  other work to carry on with meanwhile. Keep it only when your next step waits on it.
+- Split a mixed task. "Visual" or "judgement" work usually has a checkable core (the
+  parser, the data, the endpoint, the script): send that with its check, keep the part
+  only you can judge (the screen, the threshold, the design).
+- A closed Qwen pane is no reason to skip: `mates add` opens one in seconds (unless CPU
+  pressure is high).
+- Name the files in the brief and say "change only these": the one real failure
+  touched files nobody asked for.
+
 For each task, in this order: Qwen if a red check proves it and the hand-off
 costs less; else a Claude follower on the cheapest model that can do it; else
 yourself. Log the choice (`mates log-route`; put the model in a follower's summary).

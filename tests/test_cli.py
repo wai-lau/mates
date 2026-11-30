@@ -1451,6 +1451,15 @@ def test_discard_failed_logs_failed(m):
     assert m.git("for-each-ref", "refs/mates/discarded/") == ""  # nothing to keep
 
 
+def test_discard_of_a_task_never_sent_logs_unsent_not_failed(m):
+    m.send()
+    st = m.state()
+    st["qwens"][0]["task"]["attempts"] = 0  # opened, never sent to Qwen (a probe)
+    session.save(str(m.root), st)
+    assert m.run("discard", 1)[0] == 0   # no --share asked: Qwen did nothing
+    assert [r["outcome"] for r in m.log()] == ["unsent"]
+
+
 def test_diff_ignores_qwen_attributes(m):
     """A Qwen `.gitattributes` cannot hide a change from the lead or from the guard flags."""
     m.send()

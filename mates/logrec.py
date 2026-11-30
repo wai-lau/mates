@@ -23,7 +23,8 @@ ROUTES = {"qwen", "claude-subagent", "claude-self", "runtime", "pane", "parallel
 # accepted-with-fixes: Qwen did most of the task and the lead finished it and merged it (owner
 # decision, 2026-11-18); not an escalation, which the retro counts against routing to Qwen.
 # started: a follower at launch; the row that closes it names it with for_task
-OUTCOMES = {"accepted", "accepted-with-fixes", "sent-back", "escalated", "failed", "closed", "started"}  # closed: a pane event
+OUTCOMES = {"accepted", "accepted-with-fixes", "sent-back", "escalated", "failed", "closed", "started",
+            "unsent"}  # closed: a pane event; unsent: a task discarded before Qwen got it
 
 
 def validate(rec: dict) -> dict:
