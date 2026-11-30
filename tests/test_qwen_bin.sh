@@ -335,8 +335,8 @@ ed=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["permission
 # Some leads keep proofs in the runtime (spire, 2026-11-12): OpenCode's read tool and its bash
 # both refused them until the read-only runtime got an allow rule.
 check "OpenCode tools may read the runtime folder" '[ "$ed" = allow ]'
-ht=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["provider"]["ollama"]["options"].get("headerTimeout"))' "$T/repo/oc-config.json" 2>/dev/null)
-check "OpenCode waits up to an hour for a queued reply (headerTimeout 3600000)" '[ "$ht" = 3600000 ]'
+ht=$(python3 -c 'import json,sys; o=json.load(open(sys.argv[1]))["provider"]["ollama"]["options"]; print(o.get("headerTimeout"), o.get("chunkTimeout"))' "$T/repo/oc-config.json" 2>/dev/null)
+check "OpenCode waits up to an hour for a queued reply and between chunks (header/chunkTimeout 3600000)" '[ "$ht" = "3600000 3600000" ]'
 # grep and glob run the system ripgrep; without one OpenCode downloads it, which fails with no
 # network (every call a wasted turn), so they are off on a host with no /usr/bin/rg.
 tl=$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["tools"]; print(t.get("grep"), t.get("glob"))' "$T/repo/oc-config.json" 2>/dev/null)

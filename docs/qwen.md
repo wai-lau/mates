@@ -89,8 +89,10 @@ out through a request.
 
 All panes share the private server's one slot, so a request can wait behind
 another pane's reply, which takes 6 to 11 minutes at about 5 tokens/s. OpenCode
-waits up to an hour for the reply to start (`headerTimeout`). Its default of
-5 minutes dropped queued requests (2026-11-11).
+waits up to an hour for the reply to start (`headerTimeout`) and up to an hour
+between streamed chunks (`chunkTimeout`). Its 5-minute defaults dropped queued
+requests (2026-11-11) and a long stretch of thinking on a shared GPU ("SSE read
+timed out", 2026-11-30).
 
 Limits worth knowing:
 - **The repo itself is writable.** Bad code planted in a test or script runs as
