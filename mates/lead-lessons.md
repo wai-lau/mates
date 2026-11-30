@@ -19,21 +19,23 @@
 ### Writing briefs
 
 - Keep briefs for small checkable fixes lean: behaviour and check. Name every file the task may edit; allowing edits by pattern floods the flag for unnamed files, so it says nothing.
-- Size each task to fit Qwen's 64K context: one plan task, a few functions, pointers (plan sections, line ranges, grep patterns) into big files; compactions lose detail. A new module plus its wiring returns with only the checked part done: give each step a check case or split the send.
 - Keep each brief in a file that survives a restart and send it once, whole, into a fresh chat; leftover context from the last task or a second paste leaves Qwen re-reading.
 - When Qwen writes docs or history, write the quotes, dates and numbers yourself and read those diffs line by line. Any brief that lets Qwen touch code, commits, a README or a doc line forbids author or credit lines; three code briefs that allowed a README line drew authorship flags.
 - Keep owner names and attributed decisions out of the text Qwen builds from unless the code must carry them; Qwen copies them into comments and READMEs, which fires owner-quote flags that then need reading against the brief.
+- Size each task to fit Qwen's 96K context: one plan task, a few functions, pointers (plan sections, line ranges, grep patterns) into big files; compactions lose detail. A new module plus its wiring returns with only the checked part done: give each step a check case or split the send.
 
 ### Review, merge and logging
 
 - Probe every accept against the spec; if the check fails, send it back or finish it yourself and log that.
 - Read Qwen's whole change before finishing it yourself and closing it as fixed: its text merges under your commit either way, and two fixed closes were logged as not fully read.
 - Log each task you do yourself when it ends, not in a batch at the end of the session: a batch puts the whole window's tokens on the first row and zero on the rest, so the cost of self work cannot be compared with a hand-off.
+- When you pull a Qwen task for an outside cause (CPU load, a crash), read its partial change before discarding it, pass what is usable to whoever finishes, and give the share it reached; a share-0 failure on unread work blames Qwen for the machine.
 
 ### Running the panes
 
 - Before sending, confirm the pane has the runtime at the version the check needs and can open the proof files it reads; a missing runtime or mount looks like a worker stall. After a pane restart, confirm the task resumed before waiting on it.
 - Wait on Qwen with long blocking waits, not frequent polls: lead cache reads grow with every turn spent checking a slow pane and were most of the lead's cost.
+- While a Qwen task is open in a repo, keep your own commits there off the files and tests its check reads, or sync the pane after them; a base that moves mid-task mixes your work into its change and its flags.
 
 ### Claude followers
 
