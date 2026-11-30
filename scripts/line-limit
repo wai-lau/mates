@@ -26,17 +26,33 @@ def is_code(path):
 
 def baseline():
     out = {}
-    for line in BASELINE.read_text().splitlines() if BASELINE.exists() else []:
-        line = line.split("#", 1)[0].strip()
+    for raw in BASELINE.read_text().splitlines() if BASELINE.exists() else []:
+        line = raw.split("#", 1)[0].strip()
         if line:
             n, path = line.split(None, 1)
             out[path] = int(n)
     return out
 
 
+SKIP_DIRS = {".git", ".venv", "node_modules", "graphify-out", ".claude", ".archaeology", "__pycache__",
+             ".pytest_cache", ".ruff_cache", ".mates"}
+
+
+def tracked():
+    """The repo's tracked files; in a copy with no git (`mates check` runs on one), every file outside
+    the usual untracked folders."""
+    r = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True)
+    if r.returncode == 0:
+        return r.stdout.split()
+    out = []
+    for dirpath, dirs, names in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        out += [str((Path(dirpath) / n).relative_to(ROOT)) for n in names]
+    return out
+
+
 def main():
-    files = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True,
-                           check=True).stdout.split()
+    files = tracked()
     allowed, problems = baseline(), []
     for f in files:
         if not is_code(f) or not (ROOT / f).is_file():

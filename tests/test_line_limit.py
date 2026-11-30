@@ -43,3 +43,14 @@ def test_a_baseline_file_under_the_limit_must_leave_the_list(tmp_path):
 
 def test_the_repo_itself_is_clean():
     assert run(SCRIPT.parent.parent).returncode == 0
+
+
+def test_a_copy_with_no_git_is_walked(tmp_path):
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "line-limit.baseline").write_text("")
+    (tmp_path / "mates").mkdir()
+    (tmp_path / "mates" / "a.py").write_text("x\n" * 501)
+    (tmp_path / ".venv").mkdir()
+    (tmp_path / ".venv" / "big.py").write_text("x\n" * 900)  # skipped
+    r = run(tmp_path)
+    assert r.returncode == 1 and "mates/a.py: 501 lines" in r.stderr and ".venv" not in r.stderr
