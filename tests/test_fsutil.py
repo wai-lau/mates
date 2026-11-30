@@ -21,6 +21,6 @@ def test_private_dir_makes_private_parents_whatever_the_umask(private_dir):
 def test_state_dir_tightens_a_mates_folder_made_loose_by_other_code(private_dir, monkeypatch):
     monkeypatch.setenv("XDG_STATE_HOME", str(private_dir))
     (private_dir / "mates").mkdir()
-    os.chmod(private_dir / "mates", 0o775)  # as a mkdir(parents=True) under umask 002 leaves it
+    os.chmod(private_dir / "mates", 0o775)  # noqa: S103 - as a mkdir(parents=True) under umask 002 leaves it
     p = fsutil.state_dir("checks")
     assert not os.stat(private_dir / "mates").st_mode & stat.S_IWGRP and p.endswith("/mates/checks")

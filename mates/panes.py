@@ -6,6 +6,7 @@
 """
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -280,20 +281,35 @@ def warn_missing_check_files(root, base, cmd):
                   f"because that file is missing", file=sys.stderr)
 
 
+def lead_transcript(root):
+    """This lead's own transcript: the session Claude Code names in CLAUDE_CODE_SESSION_ID, found under
+    ~/.claude/projects/; else the title lookup (session.transcript_path); None when neither is there."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if sid and all(c.isalnum() or c == "-" for c in sid):
+        hits = sorted(session.PROJECTS_DIR.glob(f"*/{sid}.jsonl"))
+        if hits:
+            return hits[0]
+    return session.transcript_path(root, session.load(root) or {})
+
+
 def log_route(args):
     p = argparse.ArgumentParser(prog="mates log-route",
                                 usage='mates log-route <route> "<summary>" "<reason>" [--outcome accepted|started|...] '
-                                      '[--model NAME] [--for TASK_ID]')
+                                      '[--model NAME] [--worker-tokens N] [--for TASK_ID]')
     p.add_argument("route", choices=sorted(logrec.ROUTES - {"qwen", "runtime", "pane"}))  # those come from their commands
     p.add_argument("summary")
     p.add_argument("reason")
     p.add_argument("--outcome", choices=sorted(logrec.OUTCOMES), default="accepted")
     p.add_argument("--model", help="the follower's model")
+    p.add_argument("--worker-tokens", type=int, help="the follower's own tokens (from its completion notice)")
     p.add_argument("--for", dest="for_task",
                    help="the Qwen task id this takeover finishes, or the started row this one closes")
     a = p.parse_args(args)
     task_id = uuid.uuid4().hex[:12]
     root = cli._lead_root()
+    if Path(root) == Path.home().resolve():  # the retro for 11-25: a hosaka row logged as the home folder
+        print("mates: this row's repo is your home folder (the dotfiles repo): the lead runs outside its project; "
+              "run log-route from the project's repo (or set MATES_ROOT)", file=sys.stderr)
     recs = _records() or []
     mine = [r for r in recs if r.get("repo") == root]
     if a.outcome != "started" and not a.for_task:
@@ -318,6 +334,8 @@ def log_route(args):
         rec["model"] = a.model
     if a.for_task:
         rec["for_task"] = a.for_task
+    if a.worker_tokens is not None:
+        rec["worker_tokens"] = a.worker_tokens
     if a.route == "claude-subagent":
         rec["followers"] = _followers_now()
     # the lead's work since this repo's last log line; a takeover's since the line before its Qwen
@@ -326,8 +344,12 @@ def log_route(args):
     if since is not None and time.time() - since < 30:
         print("mates: this row comes under 30 s after the previous one; log each task when it ends, "
               "not in a batch (the lead's tokens are measured since the previous row)", file=sys.stderr)
-    transcript = session.transcript_path(root, session.load(root) or {}) if since is not None else None
+    transcript = lead_transcript(root)
     rec.update(session.lead_cost_fields(transcript, None, since or 0))
+    # Say how the lead's tokens were measured (the retros for 11-25 to 11-27: null, 0 and a
+    # whole-session count all looked alike): since the previous row, since the session began, or not.
+    rec["lead_measure"] = "unmeasured" if transcript is None else \
+        "since the previous row" if since is not None else "since the session began"
     logrec.write(cli.LOG, rec)
     print(f"logged task {task_id}: {a.route} {a.outcome}")
     return 0

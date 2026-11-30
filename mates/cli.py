@@ -1565,7 +1565,7 @@ def wait(args):
 
 @_reopening_panels
 def answer(args):
-    p = _parser("answer", 'mates answer N [--sendback] [--clear-box] [--despite-load] "<text>" | mates answer N --update "<text>"')
+    p = _parser("answer", 'mates answer N [--sendback] [--clear-box] [--despite-load] "<text>" | N --update "<text>"')
     p.add_argument("n", type=int)
     p.add_argument("--sendback", action="store_true")
     p.add_argument("--update", default=None)

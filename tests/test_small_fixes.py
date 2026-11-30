@@ -2,7 +2,7 @@
 log-route's warnings, and the retro keeping the lead's briefs whole."""
 import pytest
 
-from test_cli import Mates, Retro, _env, _sent  # noqa: F401  (_env is an autouse fixture)
+from test_cli import Mates, Retro, _asst, _env, _lead_transcript, _sent, _usage  # noqa: F401  (_env is an autouse fixture)
 
 
 @pytest.fixture
@@ -68,3 +68,37 @@ def test_retro_keeps_the_leads_brief_whole(rt):
     assert rt.run("--date", "2026-11-09")[0] == 0
     s = rt.calls()[0]["stdin"]
     assert "BRIEF-END" in s and "[cut]" not in s
+
+
+def test_log_route_warns_when_the_repo_is_the_home_folder(m, monkeypatch):
+    import os
+    monkeypatch.setenv("MATES_ROOT", os.path.expanduser("~"))
+    code, _, err = m.run("log-route", "claude-self", "s", "r")
+    assert code == 0 and "home folder" in err
+
+
+def test_log_route_reads_this_session_s_own_transcript(m, monkeypatch):
+    import json
+    import time
+
+    import session
+    now = time.time()
+    d = session.PROJECTS_DIR / "some-other-key"  # wherever Claude Code keeps it: found by the session id
+    d.mkdir(parents=True)
+    (d / "sid-123.jsonl").write_text(json.dumps(_asst(now - 5, "a", None, _usage(7, 0, 3, 0))) + "\n")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "sid-123")
+    assert m.run("log-route", "claude-self", "s", "r")[0] == 0
+    rec = m.log()[-1]
+    assert rec["lead_tokens"] == 10 and rec["lead_measure"] == "since the session began"
+
+
+def test_log_route_says_unmeasured_without_a_transcript(m, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "no-such-session")
+    assert m.run("log-route", "claude-self", "s", "r")[0] == 0
+    assert m.log()[-1]["lead_measure"] == "unmeasured"
+
+
+def test_log_route_records_a_follower_s_own_tokens(m):
+    assert m.run("log-route", "claude-subagent", "s", "r", "--model", "sonnet", "--worker-tokens", "94210")[0] == 0
+    rec = m.log()[-1]
+    assert (rec["model"], rec["worker_tokens"]) == ("sonnet", 94210)
