@@ -384,7 +384,7 @@ def _chat_prompt(day, chats):
     return "\n\n".join(parts)
 
 
-ANSWERED_REL = "docs/answered-questions.md"
+ANSWERED_REL = "docs/archaeology.md"
 QUESTIONS_REL = "OPEN-QUESTIONS.md"
 NONE_LINE = re.compile(r"^[ \t]*none\.?[ \t]*$", re.I | re.M)
 

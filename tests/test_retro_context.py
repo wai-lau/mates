@@ -16,7 +16,7 @@ def rt(tmp_path, monkeypatch, capsys):
 
 def _answers(rt):
     (rt.src / "docs").mkdir()
-    (rt.src / "docs" / "answered-questions.md").write_text(
+    (rt.src / "docs" / "archaeology.md").write_text(
         "# Answered questions\n\nProse that is not a row.\n\n| When | Question | Wai's answer | Reading taken |\n"
         "|---|---|---|---|\n| 2026-11-16 | Cap panes? | \"A\" | ROW-CAP-THREE |\n")
 
