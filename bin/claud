@@ -35,7 +35,12 @@ done
 case "$(pwd -P)/" in */.claude/worktrees/mates-qwen-*/*) die "refusing to run inside a Qwen worktree; cd to the lead repo first" ;; esac
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || die "not in a git repo"
 ROOT=$(dirname "$common")  # the main checkout, also when run from a follower's worktree
-[ -d "$ROOT/.git" ] || die "cannot find the main checkout of this repo ($common)"
+# A submodule keeps its git dir under the parent repo's .git/modules/, so the main checkout is the
+# one its core.worktree names (relative to that git dir), and its .git is a file, not a folder.
+if [ ! -e "$ROOT/.git" ] && wt=$(git --git-dir="$common" config core.worktree 2>/dev/null); then
+  ROOT=$(cd "$common" && cd "$wt" 2>/dev/null && pwd -P) || ROOT=""
+fi
+if [ -z "$ROOT" ] || [ ! -e "$ROOT/.git" ]; then die "cannot find the main checkout of this repo ($common)"; fi
 
 n=1
 while [ -e "$ROOT/.claude/worktrees/claude-$n" ]; do n=$((n + 1)); done
