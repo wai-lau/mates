@@ -14,7 +14,7 @@ Ollama 0.40.16, 8-bit KV cache, model spread across both GPUs, one worker.
 
 ## Current pick
 
-**`qwen3.8-27b-turbo-heretic:mtp-iq4xs`**, 64K context.
+**`qwen3.8-27b-turbo-heretic:mtp-iq4xs`**, 96K context with a 4-bit context cache (was 64K, 8-bit, until 2026-11-30; test below).
 
 - Source: DavidAU's merge "Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX", quant `MTP-IQ4_XS` (17.03 GB).
 - Uncensored (abliterated with Heretic) and partly trained on Claude Opus outputs, so it may claim to be Claude. It isn't: every request goes to local Ollama, and its sandbox has no network.
@@ -78,3 +78,24 @@ Vendor-reported unless noted.
 | Qwen3.6-27B | SWE-bench Verified 77.2 |
 | gpt-oss-20b (the old default) | LiveCodeBench 77.7 (Artificial Analysis) |
 | TURBO merge | ARC-C 735, ARC-E 882 (fine-tuner's own claims; not a coding benchmark) |
+
+## Context cache precision (2026-11-30)
+
+43% of Qwen tasks (17 of 40) had run out of context and been compressed. The owner asked
+whether lower precision could buy a bigger context; the rule was to switch only if recall held.
+Probe: 12 facts ("the access code for NAME is NNNN") spread through a long filler prompt, all
+asked back; same seed each run. Runs back to back on a quiet CPU unless marked.
+
+| Cache, context | Prompt | Recalled | Prompt tokens/s | Generation tokens/s | Layers on GPU |
+|---|---|---|---|---|---|
+| 8-bit, 64K (old) | 41.5K | 12/12 | 717 | 10.8 | 56 of 66 |
+| 4-bit, 96K (new) | 41.5K | 12/12 | 746 | 11.8 | 57 of 66 |
+| 4-bit, 128K (busy CPU) | 41.5K | 12/12 | 419 | 4.5 | 54 of 66 |
+| 4-bit, 128K (busy CPU) | 82.8K | 12/12 | 366 | 5.7 | 54 of 66 |
+
+For comparison, 8-bit at 64K on the same busy CPU generated 6.7 tokens/s. Recall held
+everywhere. 128K pushes 2 more layers onto the CPU and generates 15-33% slower; 96K keeps one
+more layer on the GPU than before and is no slower, so 96K it is. The model's own `num_ctx` was
+updated through the system Ollama (`/api/create` from the same model with `num_ctx` 98304),
+since OpenCode's OpenAI-style requests use the model's value.
+
