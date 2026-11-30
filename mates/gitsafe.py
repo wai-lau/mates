@@ -64,6 +64,18 @@ def lossy(text):
     return text.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
 
 
+def lead_moved(root, base):
+    """True when the lead's HEAD is no longer the task's base commit (the lead committed after the
+    send, so flags for files Qwen never named may be the lead's changes, not Qwen's spreading);
+    None when it cannot be told. The retro for 11-29: a close with 12 unnamed-file flags."""
+    if not base:
+        return None
+    try:
+        return git_lead(root, "rev-parse", "HEAD").stdout.strip() != base
+    except Exception:  # never fails the log line
+        return None
+
+
 def git_lead(root, *args, check=True, input=None, attrs=None):
     """Git in the lead's own checkout `root` (normal discovery), with the same flags.
     `attrs`: read attributes from that tree-ish, not the checkout (merge's fast-forward

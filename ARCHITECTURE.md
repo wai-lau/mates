@@ -825,7 +825,11 @@ or an unknown route or outcome. `ts` is UTC.
   `parallel`.
 - Outcomes: `accepted`, `accepted-with-fixes`, `sent-back`, `escalated`,
   `failed`, `closed`, `started` (a follower at launch), `unsent` (a task
-  discarded before Qwen got it).
+  discarded before Qwen got it), `withdrawn` (`discard --withdrawn --cause`: pulled
+  for a cause outside Qwen, such as CPU load or a restart; not a Qwen failure).
+- Every Qwen row also records `base` (the commit the task was sent on) and
+  `lead_moved` (whether the lead's HEAD moved since, so unnamed-file flags from
+  the lead's own commits can be told apart from Qwen spreading).
 
 Each finished Qwen attempt is one line (`cli.py:log_attempt`):
 

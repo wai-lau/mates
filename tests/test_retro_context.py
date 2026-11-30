@@ -61,8 +61,8 @@ def test_retro_fixes_go_under_offers(rt):
     assert rt.run("--date", "2026-11-09")[0] == 0
     q = (rt.src / "OPEN-QUESTIONS.md").read_text()
     offers = q.split("## Offers", 1)[1].split("## Status", 1)[0]
-    assert "- Log the model on follower rows (found by the daily retro for 2026-11-09" in offers
-    assert "- Show stalls (found" in offers and "None." not in offers
+    assert "**2.** Log the model on follower rows (found by the daily retro for 2026-11-09" in offers  # after item 1
+    assert "**3.** Show stalls (found" in offers and "None." not in offers
     assert q.split("## Open", 1)[1].split("## Offers", 1)[0].strip() == "**1. Old?**"
     assert "## Status that bears on the questions\n\nS" in q
     assert "Log the model on follower rows" in rt.retro_file("2026-11-09").read_text()
@@ -73,13 +73,13 @@ def test_retro_fixes_make_the_file_and_the_offers_section(rt):
     rt.reply(fixes=["Show stalls"])
     assert rt.run("--date", "2026-11-09")[0] == 0
     q = (rt.src / "OPEN-QUESTIONS.md").read_text()
-    assert "## Offers\n\n- Show stalls" in q
+    assert "## Offers\n\n**1.** Show stalls" in q
     (rt.src / "OPEN-QUESTIONS.md").write_text("# Q\n\nUpdated x\n\n## Open\n\nNone.\n")
     rt.line("2026-11-10")
     rt.reply(fixes=["Another"])
     assert rt.run("--date", "2026-11-10")[0] == 0
     q = (rt.src / "OPEN-QUESTIONS.md").read_text()
-    assert q.rstrip().endswith("## Offers\n\n- Another (found by the daily retro for 2026-11-10; nothing was applied)")
+    assert q.rstrip().endswith("## Offers\n\n**1.** Another (found by the daily retro for 2026-11-10; nothing was applied)")
 
 
 def test_retro_fixes_must_be_a_list(rt):

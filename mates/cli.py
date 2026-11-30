@@ -1184,7 +1184,7 @@ def log_attempt(root, entry, outcome, qwen_share=None, tree=None, full_diff_read
            "tree": tree if tree is not None else checked, "flags": t.get("flags") or [],
             "full_diff_read": full_diff_read if full_diff_read is not None
                               else (checked is not None and t.get("diffed_tree") == checked),
-            "red_on_base": t.get("red_on_base"),
+            "red_on_base": t.get("red_on_base"), "base": t.get("base"), "lead_moved": gitsafe.lead_moved(root, t.get("base")),
             "questions": t.get("questions") or [], "updates": t.get("updates") or [], **_costs(root, entry, t)}
     if qwen_share is not None:
         rec["qwen_share"] = qwen_share

@@ -102,3 +102,25 @@ def test_log_route_records_a_follower_s_own_tokens(m):
     assert m.run("log-route", "claude-subagent", "s", "r", "--model", "sonnet", "--worker-tokens", "94210")[0] == 0
     rec = m.log()[-1]
     assert (rec["model"], rec["worker_tokens"]) == ("sonnet", 94210)
+
+
+def test_discard_withdrawn_is_not_a_qwen_failure(m):
+    m.send()
+    code, _, err = m.run("discard", 1, "--withdrawn")
+    assert code != 0 and "--cause" in err
+    assert m.run("discard", 1, "--withdrawn", "--cause", "CPU pressure 28%: Spire sims")[0] == 0
+    rec = m.log()[-1]
+    assert (rec["outcome"], rec["cause"]) == ("withdrawn", "CPU pressure 28%: Spire sims")
+
+
+def test_a_qwen_row_records_its_base_and_whether_the_lead_moved(m):
+    m.send()
+    base = m.task()["base"]
+    assert m.run("discard", 1, "--failed")[0] == 0
+    rec = m.log()[-1]
+    assert rec["base"] == base and rec["lead_moved"] is False
+    m.send()
+    (m.root / "lead.txt").write_text("x")
+    m.git("add", "lead.txt"); m.git("commit", "-qm", "lead work after the send")
+    assert m.run("discard", 1, "--failed")[0] == 0
+    assert m.log()[-1]["lead_moved"] is True

@@ -544,8 +544,7 @@ def commit_lessons(day, changed):
 
 
 def append_proposals(day, proposals, fixes=()):
-    """Each proposal becomes a numbered question under `## Open` in OPEN-QUESTIONS.md; each fix a
-    bullet under `## Offers`. A placeholder `None.` in either section goes."""
+    """Proposals become numbered questions under `## Open`, fixes numbered offers under `## Offers` (one running count)."""
     if not proposals and not fixes:
         return
     path = SRC / QUESTIONS_REL
@@ -558,7 +557,8 @@ def append_proposals(day, proposals, fixes=()):
         entries += (f"**{n}. Should mates take this retro proposal: {p.rstrip('.?')}?**\n\n"
                     f"Proposed by the daily retro for {day}; nothing was applied.\n\n")
     text = _add_to(text, "Open", entries, before="Offers")
-    offers = "".join(f"- {f.rstrip('.')} (found by the daily retro for {day}; nothing was applied)\n" for f in fixes)
+    found = f"(found by the daily retro for {day}; nothing was applied)"
+    offers = "".join(f"**{n + i}.** {f.rstrip('.')} {found}\n\n" for i, f in enumerate(fixes, 1))
     text = _add_to(text, "Offers", offers, before="Status that bears on the questions")
     stamp = time.strftime("Updated %Y-%m-%d %H:%M")
     text = re.sub(r"^Updated .*$", stamp, text, count=1, flags=re.M)

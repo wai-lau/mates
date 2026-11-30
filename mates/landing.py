@@ -239,11 +239,16 @@ def discard(args):
                    help="you finished Qwen's work and merged it yourself: logged accepted-with-fixes")
     p.add_argument("--share", type=int, metavar="P",
                    help="the share (0-100) of the task Qwen completed, each part weighed by difficulty")
+    p.add_argument("--withdrawn", action="store_true",
+                   help="pulled for a cause outside Qwen (CPU load, a restart, a change of plan): needs --cause; "
+                        "logged withdrawn, not a Qwen failure")
     p.add_argument("--cause", metavar="TEXT",
                    help="a short reason for the close (at most 120 characters)")
     a = p.parse_args(args)
-    if a.failed and a.fixed:
-        cli.die("--failed and --fixed say opposite things: pick one")
+    if sum((a.failed, a.fixed, a.withdrawn)) > 1:
+        cli.die("--failed, --fixed and --withdrawn say different things: pick one")
+    if a.withdrawn and not a.cause:  # the retro for 11-29: a task pulled for CPU load logged failed
+        cli.die("--withdrawn needs --cause: what outside Qwen ended the task (CPU load, a restart, ...)")
     if a.fixed and a.share is None:
         cli.die("--fixed needs --share P: the share (0-100) of the task Qwen completed, weighed by difficulty")
     if a.share is not None and not 0 <= a.share <= 100:
@@ -257,7 +262,7 @@ def discard(args):
     # A task never sent (no attempt: a probe, or opened and dropped) is logged `unsent`, not a Qwen
     # failure (the retro for 11-23: 7 such rows read as failures, with 0 attempts and 0 tokens).
     unsent = bool(task) and not task.get("attempts")
-    if task and a.share is None and not a.failed and not unsent:
+    if task and a.share is None and not a.failed and not unsent and not a.withdrawn:
         # The retro for 11-18: an escalation logged no share, and it was really Qwen's diff the lead
         # finished. Wai said yes to asking for the share on every discard.
         cli.die(f"mates discard {a.n} needs --share P: the share (0-100) of the task Qwen completed, weighed by "
@@ -284,6 +289,8 @@ def discard(args):
                         full_diff_read=True, cause=a.cause)
     elif unsent:
         cli.log_attempt(root, q, "unsent", cause=a.cause)
+    elif task and a.withdrawn:
+        cli.log_attempt(root, q, "withdrawn", cause=a.cause)
     elif task:
         cli.log_attempt(root, q, "failed" if a.failed else "escalated",
                         qwen_share=0 if a.failed else a.share, cause=a.cause)
