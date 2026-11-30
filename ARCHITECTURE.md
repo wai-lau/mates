@@ -722,7 +722,8 @@ nothing. (A Qwen once kept editing a reset worktree for hours; see
 [`docs/bugs.md`](docs/bugs.md).) Then it keeps the work on
 `refs/mates/discarded/<n>-<time>` (`keep_work`), resets the worktree to the
 lead's HEAD, and logs the task as `escalated`, `accepted-with-fixes` with
-`--fixed`, or `failed` (share 0) with `--failed`.
+`--fixed`, or `failed` (share 0) with `--failed`. A task never sent (no attempt)
+is logged `unsent` and needs no `--share`, so probes do not count as Qwen failures.
 
 `mates remove N --force` also closes an open task, logged as `failed`, after
 keeping a snapshot on a ref (`panes.py:remove`).
@@ -824,7 +825,8 @@ or an unknown route or outcome. `ts` is UTC.
 - Routes: `qwen`, `claude-self`, `claude-subagent`, `runtime`, `pane`,
   `parallel`.
 - Outcomes: `accepted`, `accepted-with-fixes`, `sent-back`, `escalated`,
-  `failed`, `closed`, `started` (a follower at launch).
+  `failed`, `closed`, `started` (a follower at launch), `unsent` (a task
+  discarded before Qwen got it).
 
 Each finished Qwen attempt is one line (`cli.py:log_attempt`):
 
