@@ -2616,12 +2616,12 @@ def test_retro_runs_on_a_day_with_only_messages(rt):
     assert "ONLY-MSG" in c["stdin"]
 
 
-def test_retro_cuts_long_messages(rt):
+def test_retro_keeps_long_lead_messages_whole(rt):
     rt.line("2026-11-09")
     _sent(rt, "2026-11-09T10:00:00", "x" * 5000)
     assert rt.run("--date", "2026-11-09")[0] == 0
     s = rt.calls()[0]["stdin"]
-    assert "x" * 1900 in s and "x" * 2001 not in s  # each message: at most 2000 characters
+    assert "x" * 5000 in s and "[cut]" not in s  # the lead's briefs are never cut
 
 
 def test_retro_chat_cap_drops_oldest_first(rt, monkeypatch):
