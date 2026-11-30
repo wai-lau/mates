@@ -62,8 +62,14 @@ EGRESS_PORT = 443
 # Adding one is a code change here, which Wai sees; the lead cannot widen it on its own.
 # The two Playwright hosts serve its browsers (PLAYWRIGHT_CDN_MIRRORS in Playwright 1.60);
 # Wai, 2026-11-12, picked this option so browser checks build in the sandbox.
+# The Go hosts (owner decision, 2026-11-30): proxy.golang.org serves Go modules and the Go toolchain
+# itself (module golang.org/toolchain), sum.golang.org their checksums, and storage.googleapis.com
+# is where the proxy redirects every download (any public Google Cloud bucket; the build sandbox
+# holds no personal data). No Go is on the host, so a Go repo's runtime.sh fetches a pinned
+# toolchain from the proxy (docs/runtime.md).
 REGISTRIES = frozenset({"pypi.org", "files.pythonhosted.org", "registry.npmjs.org",
-                        "cdn.playwright.dev", "playwright.download.prss.microsoft.com"})
+                        "cdn.playwright.dev", "playwright.download.prss.microsoft.com",
+                        "proxy.golang.org", "sum.golang.org", "storage.googleapis.com"})
 _LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 HOST_RE = re.compile(rf"^{_LABEL}(?:\.{_LABEL})*$")
 

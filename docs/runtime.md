@@ -7,9 +7,11 @@ needs, before a send or when Qwen asks.
 1. Write `.mates/runtime.sh`. It runs in a build sandbox whose folder holds only
    the files on its `# lockfiles:` line (taken from HEAD). `$MATES_RUNTIME` is the
    folder to fill, and `uv` is on PATH. The only network is HTTPS to pypi.org,
-   files.pythonhosted.org, registry.npmjs.org and Playwright's two browser hosts
+   files.pythonhosted.org, registry.npmjs.org, Playwright's two browser hosts
    (cdn.playwright.dev and playwright.download.prss.microsoft.com), so
-   `playwright install` works there. `KEY=VALUE` lines in `$MATES_RUNTIME/env`
+   `playwright install` works there, and Go's module proxy (proxy.golang.org,
+   sum.golang.org, and storage.googleapis.com, where the proxy sends every
+   download), so a Go toolchain and modules can be fetched (example below). `KEY=VALUE` lines in `$MATES_RUNTIME/env`
    reach Qwen's panes and checks; a `PATH=` line goes first.
 2. Run `git add -f .mates/runtime.sh` (`.mates/` is excluded), then commit.
 3. Run `mates runtime --reason "<what the check needs; who asked>"`. It builds the
@@ -48,3 +50,19 @@ With uv: write `# lockfiles: pyproject.toml uv.lock`, then
 Proof files a check reads (probes, browser tests, golden files) go in
 `.mates/proofs/` of the lead repo, never in the worktree, so Qwen cannot edit
 them. Panes and checks read them at `$MATES_PROOFS`, mounted read-only.
+
+A Go toolchain and the repo's modules (no Go is installed on the host, so the proxy
+supplies the toolchain itself; pin the version, and checks then run offline):
+
+```
+# lockfiles: go.mod go.sum
+set -euo pipefail
+v=go1.24.4
+curl -fsSL -o /tmp/go.zip "https://proxy.golang.org/golang.org/toolchain/@v/v0.0.1-$v.linux-amd64.zip"
+cd "$MATES_RUNTIME" && unzip -q /tmp/go.zip && mv "golang.org/toolchain@v0.0.1-$v.linux-amd64" go && rm -rf golang.org
+export GOMODCACHE="$MATES_RUNTIME/gomod" GOTOOLCHAIN=local GOFLAGS=-modcacherw
+cd /work/src && "$MATES_RUNTIME/go/bin/go" mod download
+printf 'PATH=%s/go/bin\nGOMODCACHE=%s/gomod\nGOTOOLCHAIN=local\nGOPROXY=off\nGOFLAGS=-mod=mod\n' \
+  "$MATES_RUNTIME" "$MATES_RUNTIME" > "$MATES_RUNTIME/env"
+```
+

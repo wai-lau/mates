@@ -88,13 +88,16 @@ def test_egress_refuses_local_targets(egress, target):
 
 
 @pytest.mark.parametrize("host", ["pypi.org", "files.pythonhosted.org", "registry.npmjs.org",
-                                  "cdn.playwright.dev", "playwright.download.prss.microsoft.com"])
+                                  "cdn.playwright.dev", "playwright.download.prss.microsoft.com",
+                                  "proxy.golang.org", "sum.golang.org", "storage.googleapis.com"])
 def test_registries_allowed(host):
     assert relay.allowed_host(host)
 
 
 @pytest.mark.parametrize("host", ["github.com", "evil.example", "pypi.org.evil.example", "8.8.8.8", "xpypi.org",
-                                  "playwright.dev", "evil.cdn.playwright.dev", "download.prss.microsoft.com"])
+                                  "playwright.dev", "evil.cdn.playwright.dev", "download.prss.microsoft.com",
+                                  "golang.org", "go.dev", "dl.google.com", "evil.proxy.golang.org",
+                                  "googleapis.com", "evil.storage.googleapis.com"])
 def test_other_hosts_refused(host):
     assert not relay.allowed_host(host)
 
