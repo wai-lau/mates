@@ -99,3 +99,25 @@ more layer on the GPU than before and is no slower, so 96K it is. The model's ow
 updated through the system Ollama (`/api/create` from the same model with `num_ctx` 98304),
 since OpenCode's OpenAI-style requests use the model's value.
 
+## Leaving the desktop room (2026-12-01)
+
+The owner asked for Qwen not to lag the computer: keep 1 GB free on the RTX 5070 Ti (it drives the
+screens), use the GTX 1660 fully, and leave CPU for the desktop. A 20K-token prompt and 300 generated
+tokens per run; "free" is the display card's free memory at its peak while generating.
+
+| Margin left free (5070 Ti, 1660) | Threads | Generation tokens/s | Prompt tokens/s | Layers on GPU | Display card free |
+|---|---|---|---|---|---|
+| 1 GB, 1 GB (old default) | 6 | 6.6 | 783 | 57 of 66 | about 0.6 GB |
+| 1 GB, 0 | 6 | 7.5 | 410 | 60 | about 0.5 GB |
+| 1.5 GB, 0 (new) | 6 / 3 | 7.4 / 5.8 | 396 | 58 | 1.4 GB |
+| 1.5 GB, 1 GB | 4 / 6 | 5.1 / 5.7 | 761 | 55 | 1.3 GB |
+| 2 GB, 0 | 4 / 3 / 2 | 5.2 / 4.8 / 3.9 | 375 | 56 | 1.8 GB |
+
+The margin is counted when the model loads; Windows' own use grows after that, so a 1 GB margin
+left only about 0.5 GB free. 1.5 GB keeps about 1.4 GB. Filling the 1660 halves prompt reading (a
+slow card, and prompt reading is compute-bound) but speeds generation, about even on a typical
+turn. 4 threads keep about 95% of 6's speed (5.8 at 3) and leave 2 of the 6 physical cores free;
+11 threads, first considered, would have taken nearly all of them. CPU pressure stayed under 2% in
+every run. Settings: `LLAMA_ARG_FIT_TARGET=1536,0` in `bin/qwen`, the model's `num_thread` 4.
+Checked on the live server after the switch: 4 threads, 58 layers, 1,387 MB free on the display card.
+
