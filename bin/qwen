@@ -40,8 +40,7 @@
 #     huge). Claude writes each digest once per change of its source (one small
 #     `claude -p` call, prompt in bin/qwen-digest-prompt.md); they are cached in
 #     ~/.config/qwen/digests/<hash>.md and never written into the repo;
-#   - keeps OpenCode sessions per repo ($STATE/opencode/<repo key>), so no other
-#     repo's sessions are visible;
+#   - keeps OpenCode sessions per repo ($STATE/opencode/<repo key>), so no other repo's sessions are visible;
 #   - OpenCode runs with every tool allowed (no approval prompts): the sandbox
 #     is what bounds it.
 #
@@ -113,7 +112,8 @@ find_server() {
   return 1
 }
 
-free_port() { python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
+# The last server's port if free (an open pane's relay keeps its --to address), else any; kept in $STATE/server.port.
+free_port() { local o; o=$(cat "$STATE/server.port" 2>/dev/null); python3 -I -c 'import socket,sys; o=int(sys.argv[1]) if sys.argv[1].isdigit() else 0; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", o if o and socket.socket().connect_ex(("127.0.0.1", o)) else 0)); print(s.getsockname()[1])' "$o" | tee "$STATE/server.port"; }
 
 # Find-or-start runs under flock on $STATE/server.lock, so `qwen warm` and a pane's qwen
 # starting together wait for one server instead of each starting their own.
