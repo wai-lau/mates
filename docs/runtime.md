@@ -13,7 +13,12 @@ needs, before a send or when Qwen asks.
    sum.golang.org, and storage.googleapis.com, where the proxy sends every
    download), so a Go toolchain and modules can be fetched (example below). `KEY=VALUE` lines in `$MATES_RUNTIME/env`
    reach Qwen's panes and checks; a `PATH=` line goes first.
-2. Run `git add -f .mates/runtime.sh` (`.mates/` is excluded), then commit.
+2. Run `git add -f .mates/runtime.sh` (`.mates/` is excluded), then commit. In a
+   public repo, keep `.mates/` out of git: write the recipe instead to
+   `~/.config/mates/runtime/<key>.sh`, where `<key>` is the main checkout's path
+   with every character outside `[A-Za-z0-9]` made `-` (`mates runtime` prints
+   the path when no recipe is found). Its lockfiles are still read from the
+   commit, and no other account may be able to write it or a folder above it.
 3. Run `mates runtime --reason "<what the check needs; who asked>"`. It builds the
    runtime, logs it, and restarts the idle Qwen panes with their chat kept. Then
    `mates answer N`.

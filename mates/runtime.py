@@ -1,5 +1,6 @@
 """The runtime a Qwen pane and a check need inside the sandbox: a tracked
-`.mates/runtime.sh` read from the BASE commit (never Qwen's tree), cached under
+`.mates/runtime.sh` read from the BASE commit (never Qwen's tree), or for a public repo a
+local recipe outside it (LOCAL_DIR), cached under
 ${XDG_STATE_HOME:-~/.local/state}/mates/runtimes/<repo>/<hash>/ (Wai-only
 folders; hash = script + the lockfiles named on its `# lockfiles:` line). Env
 additions go in $MATES_RUNTIME/env as KEY=VALUE lines.
@@ -12,9 +13,11 @@ folder at its final path; an empty home; no tokens. The one way out is
 `qwen-relay egress`: HTTPS to the package registries on its list, nothing local.
 """
 import fcntl
+import grp
 import hashlib
 import os
 import pathlib
+import pwd
 import re
 import shutil
 import stat
@@ -26,6 +29,10 @@ import time
 import fsutil
 
 SCRIPT = ".mates/runtime.sh"
+# A public repo keeps .mates/ out of git (Wai's rule for public repos), so its recipe may live here
+# instead, as <repo key>.sh (the main checkout's path, every character outside [A-Za-z0-9] made
+# `-`). Only Wai's account can write it; the committed .mates/runtime.sh wins when both exist.
+LOCAL_DIR = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config") / "mates" / "runtime"
 RELAY = pathlib.Path(__file__).resolve().parent.parent / "bin" / "qwen-relay"
 PROXY = "127.0.0.1:3128"  # inside the build sandbox only
 BUILD_TIMEOUT_S = 1800
@@ -48,6 +55,51 @@ def _show(repo, base, path):
     return r.stdout if r.returncode == 0 else None
 
 
+def local_script(repo) -> pathlib.Path:
+    """Where this repo's recipe lives when it is not committed: LOCAL_DIR/<main checkout key>.sh."""
+    common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                            capture_output=True, text=True).stdout.strip()
+    main = pathlib.Path(common).parent if pathlib.Path(common).name == ".git" else pathlib.Path(common)
+    return LOCAL_DIR / (re.sub(r"[^A-Za-z0-9]", "-", str(main)) + ".sh")
+
+
+def _script(repo, base):
+    """(the recipe's bytes, where it came from), or (None, None): the committed .mates/runtime.sh
+    at `base`, else this repo's local recipe if it is a plain file only we can write."""
+    committed = _show(repo, base, SCRIPT)
+    if committed is not None:
+        return committed, SCRIPT
+    p = local_script(repo)
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return None, None
+    if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or not _only_we_write(p):
+        raise RuntimeError(f"{p}: refusing a local recipe another account could have written")
+    return p.read_bytes(), str(p)
+
+
+def _private_group(gid):
+    """True for our own group with no other account in it (umask 002 makes Wai's files group-writable)."""
+    try:
+        return gid == os.getgid() and not grp.getgrgid(gid).gr_mem \
+            and all(u.pw_uid == os.getuid() for u in pwd.getpwall() if u.pw_gid == gid)
+    except KeyError:
+        return False
+
+
+def _only_we_write(path):
+    """True when no other account can write `path` or a folder above it: owned by us or root, never
+    world-writable, group-writable only by our private group."""
+    p = pathlib.Path(os.path.realpath(path))
+    for q in (p, *p.parents):
+        st = os.stat(q)
+        if st.st_uid not in (0, os.getuid()) or st.st_mode & stat.S_IWOTH \
+                or (st.st_mode & stat.S_IWGRP and not _private_group(st.st_gid)):
+            return False
+    return True
+
+
 def lockfiles(script: bytes) -> list[str]:
     """The names on the script's `# lockfiles:` line."""
     m = re.search(rb"^# lockfiles:(.*)$", script, re.M)
@@ -56,12 +108,12 @@ def lockfiles(script: bytes) -> list[str]:
 
 def runtime_files(repo, base) -> list[str]:
     """Every file `runtime_hash` covers at `base`: the script and its lockfiles ([] without a script)."""
-    script = _show(repo, base, SCRIPT)
-    return [] if script is None else [SCRIPT, *lockfiles(script)]
+    script, where = _script(repo, base)
+    return [] if script is None else [where, *lockfiles(script)]
 
 
 def runtime_hash(repo, base) -> str | None:
-    script = _show(repo, base, SCRIPT)
+    script, _ = _script(repo, base)
     if script is None:
         return None
     h = hashlib.sha256(script)
@@ -221,7 +273,7 @@ def ensure_runtime(repo, base, root=None) -> pathlib.Path | None:
                 dest.unlink()
         dest.mkdir(mode=0o700)
         try:
-            _build(repo, base, _show(repo, base, SCRIPT), dest, parent / f"{dest.name}.log")
+            _build(repo, base, _script(repo, base)[0], dest, parent / f"{dest.name}.log")
             _seal(dest)
             try:  # the host reads it: a link (to ~/.secrets), fifo or huge file is refused
                 runtime_env(dest)

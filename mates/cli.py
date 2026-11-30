@@ -2233,8 +2233,8 @@ def runtime_cmd(args):
     base = git_lead(root, "rev-parse", "HEAD").stdout.strip()  # one commit for every read below
     h = runtime.runtime_hash(root, base)
     if h is None:
-        die(f"no {runtime.SCRIPT} committed at HEAD: write it, `git add -f {runtime.SCRIPT}` "
-            "(.mates/ is excluded), commit, then run mates runtime again")
+        die(f"no {runtime.SCRIPT} at HEAD: commit it (`git add -f`), or in a public repo write {runtime.local_script(root)}"
+            "; then run mates runtime again")
     db = _db(root)
     old = state.get("runtime")
     open_ = []

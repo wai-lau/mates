@@ -225,7 +225,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
 | Diff flags | `mates/guard.py` | flags on a Qwen diff |
-| Runtimes | `mates/runtime.py` | builds `.mates/runtime.sh` in its own sandbox |
+| Runtimes | `mates/runtime.py` | builds `.mates/runtime.sh` (or, for a public repo that keeps `.mates/` out of git, `~/.config/mates/runtime/<key>.sh`, `runtime.py:local_script`) in its own sandbox |
 | Retro | `mates/retro.py`, `mates/prompts/retro.md` | the daily review that writes lessons |
 | Followers switch | `mates/usage.py` | whether Claude subagents may run now |
 | Audit log | `mates/logrec.py` | validated JSON lines |
