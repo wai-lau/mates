@@ -179,6 +179,7 @@ def remove(args):
     except OSError as e:
         cli.die(f"remove failed: cannot delete {wt}: {e}", 1)
     session.drop(root, a.n)
+    cli._clear_brief(root, a.n)  # else a later pane n shows this one's old task (an 11-18 brief, seen 12-01)
     print(f"removed Qwen pane {a.n}: its pane, worktree and branch {q['branch']}")
     cli.unload_if_idle(root, a.n)
     return 0
