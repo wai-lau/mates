@@ -1,2 +1,2 @@
-{ "plugin": ["file:///opt/qwen-tui/no-logo.js", "file:///opt/qwen-tui/brief.js"],
-  "plugin_enabled": { "internal:sidebar-todo": false } }
+{ "plugin": ["file:///opt/qwen-tui/no-logo.js", "file:///opt/qwen-tui/brief.js", "file:///opt/qwen-tui/context.js"],
+  "plugin_enabled": { "internal:sidebar-todo": false, "internal:sidebar-context": false, "internal:sidebar-lsp": false } }
