@@ -1,14 +1,13 @@
 // mates: the Context section of OpenCode's side panel, with "$X saved" in place of OpenCode's
-// "$0.00 spent" (a local model has no price, so that line was always $0.00). Owner rule,
-// 2026-12-01: replace it with the estimated cost per token of the leader, and change the label to
-// $X saved.
-// Saved = this session's tokens priced at the lead's model, Claude Opus 5.5 (per million tokens:
-// $4 input, $0.20 cache read, $20 output). Ollama reports no caching, so each request's input is
+// "$0.00 spent" (a local model has no price, so that line was always $0.00). Owner rule, 2026-12-01:
+// replace it with the estimated cost per token of the leader, and change the label to $X saved.
+// Saved = this session's tokens priced at the lead's model (the rate is whatever model the
+// leader is using; saved.js, mates/leadprice.py). Ollama reports no caching, so each request's input is
 // split the way a cached Claude request would bill it: what the previous request already held
 // (its input and output) at the cache-read price, the rest at the input price. tui.json turns
 // OpenCode's own section off. Anything unexpected leaves the panel without this section.
 import { BoxRenderable, TextRenderable } from "@opentui/core"
-import { saved } from "./saved.js"
+import { leadPrice, saved } from "./saved.js"
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 
@@ -23,7 +22,7 @@ export function contextFigures(api, sessionID) {
     const model = api.state.provider.find((p) => p.id === last.providerID)?.models?.[last.modelID]
     percent = model?.limit?.context ? Math.round((tokens / model.limit.context) * 100) : null
   }
-  return { tokens, percent: percent ?? 0, saved: saved(messages) }
+  return { tokens, percent: percent ?? 0, saved: saved(messages, leadPrice()) }
 }
 
 export default {
