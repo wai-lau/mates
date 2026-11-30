@@ -40,6 +40,8 @@ import layout
 import loadguard
 import logrec
 import panes
+import reaper
+import restarts
 import runtime
 import session
 import usage
@@ -582,7 +584,7 @@ def start(args):
         if r.returncode != 0:
             die(f"tmux {' '.join(argv[:2])} {argv[4]} failed: {r.stderr.strip()}", 1)
     save_state(root, state)
-    start_reaper(root)
+    start_reaper(root)  # cli's name, so tests can patch it
     print(_lead_prompt())
     print(f"\nmates: this session is now the mates lead for {root}. Open a Qwen pane with `mates add`; "
           "the rules above apply from here on.")
@@ -2155,266 +2157,12 @@ def discard(args):
     return 0
 
 
-# --- runtime: the lead installs what Qwen's checks need ----------------------------------------
-# Owner rules, 2026-11-11: the leader may install things so that Qwen can run (the sandboxed-install
-# option), and Claude must not just install whatever Qwen tells it to. The lead commits
-# .mates/runtime.sh; this builds it in the build sandbox (runtime.py: only its lockfiles go in,
-# only package registries come out), logs why, and restarts the Qwen panes on it.
 
-def _restart_pane(root, pane, q, sid, dest):
-    """Restart Qwen pane `pane` on runtime `dest`, in OpenCode session `sid` (its chat kept)."""
-    _tmux_out("set-option", "-p", "-u", "-t", pane, QWEN_LIVE)  # -k kills the wrapper before it unsets it
-    _tmux_out("respawn-pane", "-k", "-t", pane, "-c", str(root), qwen_cmd(q["worktree"], sid, dest, root))
-    session.tag_pane(pane, root, q["n"])  # also clears a failed mark
-    release_pane(pane)
-
-
-def restart_cmd(args):
-    """Restart one idle Qwen pane on the current bin/qwen and relays, its chat kept: a pane runs
-    the code it started with (2026-11-18: panes started before Wai's own qwen got priority on the
-    model kept the old relay)."""
-    p = _parser("restart", "mates restart N")
-    p.add_argument("n", type=int)
-    a = p.parse_args(args)
-    root = _lead_root()
-    state = _load(root)
-    q = next((x for x in state["qwens"] if x["n"] == a.n and not x.get("closed")), None)
-    hit = None if q is None else _find(root, state, q)
-    if hit is None:
-        die(f"no open Qwen pane {a.n}")
-    db = _db(root)
-    why = _not_restartable(q, hit[0], db)
-    if why:
-        die(f"Qwen pane {a.n} is {why}; run mates restart {a.n} again when it is idle", 3)
-    sid = session.opencode_session(q["worktree"], db)
-    _restart_pane(root, hit[0], q, sid, q.get("runtime") or state.get("runtime"))
-    print(f"restarted Qwen pane {a.n} ({hit[0]})" + (" with its chat" if sid else ", new chat"))
-    return 0
-
-
-def _log_runtime(root, base, reason, h, outcome, restarted):
-    logrec.write(LOG, {"repo": str(root), "task_id": uuid.uuid4().hex[:12], "route": "runtime",
-                       "summary": f"runtime {h}: {', '.join(runtime.runtime_files(root, base))}",
-                       "reason": reason, "outcome": outcome, "runtime": h, "restarted": restarted})
-
-
-def _refuse_narrow(n, pane):
-    """A pane under layout.MIN_COLS wide or layout.MIN_ROWS tall cannot draw OpenCode, so its
-    input box is unreadable and the typing guard would misreport it (human-music, 2026-11-16:
-    a 1-column pane)."""
-    try:
-        width, height = map(int, _tmux_out("display", "-p", "-t", pane, "#{pane_width} #{pane_height}").split())
-    except (RuntimeError, ValueError):
-        return  # size unknown: the input-box guard still fails closed
-    if width < layout.MIN_COLS:
-        die(f"Qwen pane {n} is {width} columns wide, too narrow for OpenCode (needs {layout.MIN_COLS}); "
-            f"widen it (tmux resize-pane -t {pane} -x 60) or close another pane")
-    if height < layout.MIN_ROWS:
-        die(f"Qwen pane {n} is {height} rows tall, too short for OpenCode (needs {layout.MIN_ROWS}); "
-            f"heighten it (tmux resize-pane -t {pane} -y 20) or close another pane with `mates remove N`")
-
-
-def _not_restartable(q, pane, db):
-    """Why Qwen pane q must not be restarted now, or None."""
-    if busy(q, db, pane):
-        return "busy (OpenCode is replying)"
-    live = _tmux_out("display", "-p", "-t", pane, "#{" + QWEN_LIVE + "}").strip() == "1"
-    if live and not input_empty(pane):
-        return "holding text in its input box (Wai may be typing)"
-    return None
-
-
-def runtime_cmd(args):
-    p = _parser("runtime", 'mates runtime --reason "<what the checks need, and who asked>"')
-    p.add_argument("--reason", required=True)
-    a = p.parse_args(args)
-    root = _lead_root()
-    state = _load(root)
-    base = git_lead(root, "rev-parse", "HEAD").stdout.strip()  # one commit for every read below
-    h = runtime.runtime_hash(root, base)
-    if h is None:
-        die(f"no {runtime.SCRIPT} at HEAD: commit it (`git add -f`), or in a public repo write {runtime.local_script(root)}"
-            "; then run mates runtime again")
-    db = _db(root)
-    old = state.get("runtime")
-    open_ = []
-    for q in state["qwens"]:
-        hit = None if q.get("closed") else _find(root, state, q)
-        if hit is None:
-            continue
-        why = _not_restartable(q, hit[0], db)
-        if why:
-            die(f"Qwen pane {q['n']} is {why}; wait, then run mates runtime again")
-        q.setdefault("runtime", old)
-        open_.append((q, hit[0]))
-    print(f"runtime {h} from {base[:12]}: {', '.join(runtime.runtime_files(root, base))}")
-    try:
-        dest = str(runtime.ensure_runtime(root, base))
-    except (RuntimeError, OSError, fsutil.UnsafeDir) as e:
-        _log_runtime(root, base, a.reason, h, "failed", [])
-        die(f"runtime build failed, panes left as they were: {e}", 1)
-    def built(st):  # the top-level runtime, and the old one on entries that had none
-        st["runtime"] = dest
-        for q, _ in open_:
-            e = next((x for x in st["qwens"] if x["n"] == q["n"]), None)
-            if e is not None:
-                e.setdefault("runtime", old)
-    session.update(root, built)
-    restarted = []
-    for q, pane in open_:
-        if q.get("runtime") == dest:
-            continue
-        why = _not_restartable(q, pane, db)  # again: the build can take minutes
-        if why:
-            print(f"skipped Qwen pane {q['n']} ({pane}): {why}; run mates runtime again when it is idle")
-            continue
-        sid = session.opencode_session(q["worktree"], db)
-        _restart_pane(root, pane, q, sid, dest)
-        q["runtime"] = dest
-        _change(root, q["n"], lambda e: e.update(runtime=dest))
-        restarted.append(q["n"])
-        print(f"restarted Qwen pane {q['n']} ({pane}) on runtime {h}" + (" with its chat" if sid else ", new chat"))
-    if not restarted and dest == old and all(q.get("runtime") == dest for q, _ in open_):
-        print(f"runtime {h} unchanged; no pane restarted")
-        return 0
-    _log_runtime(root, base, a.reason, h, "accepted", restarted)
-    print(f"runtime {h} ready at {dest}: checks and new panes use it")
-    return 0
-
-
-def parallel_cmd(args):
-    p = _parser("parallel", 'mates parallel on|off --reason "<why>"')
-    p.add_argument("mode", choices=["on", "off"])
-    p.add_argument("--reason", required=True)
-    a = p.parse_args(args)
-    root = _lead_root()
-    _load(root)  # refuses with no state
-    session.update(root, lambda st: st.update(parallel=a.mode == "on"))
-    logrec.write(LOG, {"repo": str(root), "task_id": uuid.uuid4().hex[:12],
-                       "route": "parallel", "summary": f"parallel {a.mode}", "reason": a.reason,
-                       "outcome": "accepted"})
-    print(f"parallel {a.mode}: {a.reason}")
-    return 0
-
-
-def retro(args):
-    import retro as r  # imported here: retro reads cli's constants at import
-    return r.main(args)
-
-
-def _newest_message_time(q, db):
-    """Epoch seconds of the newest OpenCode reply in entry q's worktree, 0 with none, or
-    None when the database can't be read (the reaper then leaves the pane alone)."""
-    try:
-        _, _, last_reply = session.opencode_usage(q["worktree"], db, 0)
-    except (OSError, sqlite3.Error) as e:
-        print(f"mates reap: cannot read Qwen pane {q['n']}'s sessions: {e}", file=sys.stderr)
-        return None
-    return last_reply or 0
-
-
-def reap(args):
-    """Close Qwen panes unused for IDLE_CLOSE_S seconds."""
-    p = _parser("reap", "mates reap [--watch]")
-    p.add_argument("--watch", action="store_true")
-    a = p.parse_args(args)
-
-    if a.watch:
-        root = _lead_root()
-        lock = reaper_lock(root)
-        lock.parent.mkdir(parents=True, exist_ok=True)
-        with open(lock, "a") as f:
-            try:  # one watcher per repo: a relaunch finds the first one running and leaves
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                return 0
-            while session.find_lead(root):
-                reap([])
-                time.sleep(REAP_POLL_S)
-        return 0
-
-    root = _lead_root()
-    state = _load(root)
-    db = _db(root)
-    now = time.time()
-
-    def change(n, fn):
-        """Change entry n under the state lock, only while it still has no task and is
-        open: reap looks for seconds, and a send may attach a task meanwhile. Writing
-        reap's own copy of the state back would drop that task."""
-        def apply(st):
-            e = next((x for x in st.get("qwens", []) if x["n"] == n), None)
-            if e is not None and not e.get("task") and not e.get("closed"):
-                fn(e)
-        session.update(root, apply)
-
-    for q in state["qwens"]:
-        if q.get("closed") or q.get("task"):
-            continue
-        n, hit = q["n"], session.find_pane(root, q["n"])  # not _find: that saves; change() writes the one entry
-        if hit is None:
-            change(n, lambda e: e.update(closed=True))
-            continue
-        if q.get("idle_since") is None:  # the first look at this entry starts its clock
-            change(n, lambda e: e.update(idle_since=e.get("idle_since") or now))
-            continue
-        newest = _newest_message_time(q, db)
-        if newest is None or now - max(q["idle_since"], newest) < IDLE_CLOSE_S:
-            continue
-        try:
-            if busy(q, db, hit[0]) or not input_empty(hit[0]):
-                continue
-        except (RuntimeError, OSError, sqlite3.Error) as e:
-            print(f"mates reap: left Qwen pane {n} open: {e}", file=sys.stderr)
-            continue
-        closed = []
-
-        def close(e, pane=hit[0], closed=closed, newest=newest):
-            # On the entry as it is now: a send or answer that stamped idle_since while reap looked
-            # means the pane is in use (it closed a pane during send's base check, 2026-11-17).
-            if time.time() - max(e.get("idle_since") or 0, newest) < IDLE_CLOSE_S:
-                return
-            r = subprocess.run([layout.TMUX, "kill-pane", "-t", pane], capture_output=True, text=True)
-            if r.returncode != 0:
-                print(f"mates reap: cannot close {pane}: {r.stderr.strip()}", file=sys.stderr)
-                return
-            e.update(closed=True, closed_idle=True, idle_since=now)
-            closed.append(dict(e))
-        change(n, close)
-        for e in closed:
-            _log_idle_close(root, e)
-            print(f"closed idle Qwen pane {n} ({hit[0]})")
-            unload_if_idle(root, n)
-    return 0
-
-
-def _log_idle_close(root, q):
-    """Log an idle close as a pane event (route "pane"), never as a Qwen task."""
-    logrec.write(LOG, {"repo": str(root), "task_id": uuid.uuid4().hex[:12],
-                       "summary": f"idle-close qwen-{q['n']}", "event": "idle-close", "n": q["n"],
-                       "route": "pane", "reason": f"unused for {IDLE_CLOSE_S // 60} minutes",
-                       "outcome": "closed", "pane": q["n"]})
-
-
-def reaper_lock(root):
-    """The lock that keeps one `mates reap --watch` per repo."""
-    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
-    return base / "mates" / f"reap-{session.repo_key(str(root))}.lock"
-
-
-def start_reaper(root):
-    """Start `mates reap --watch` for this repo, detached: it ends with the lead pane."""
-    env = {**os.environ, "MATES_LEAD": "1", "MATES_ROOT": str(root)}
-    subprocess.Popen([sys.executable, str(HERE / "cli.py"), "reap", "--watch"], env=env, cwd=str(root),
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
-
-
-COMMANDS = {"launch": launch, "retro": retro, "send": send, "wait": wait, "answer": answer, "check": check, "diff": diff,
+COMMANDS = {"launch": launch, "retro": restarts.retro, "send": send, "wait": wait, "answer": answer, "check": check, "diff": diff,
             "merge": merge, "sync": sync, "discard": discard, "add": panes.add, "remove": panes.remove,
-            "list": panes.list_, "log": panes.log, "log-route": panes.log_route, "runtime": runtime_cmd, "restart": restart_cmd,
-            "parallel": parallel_cmd, "reap": reap, "start": start,
-            "followers": followers}
+            "list": panes.list_, "log": panes.log, "log-route": panes.log_route, "runtime": restarts.runtime_cmd,
+            "restart": restarts.restart_cmd, "parallel": restarts.parallel_cmd,
+            "reap": reaper.reap, "start": start, "followers": followers}
 
 
 def main(argv=None):
@@ -2435,6 +2183,12 @@ def main(argv=None):
     except sqlite3.Error as e:  # a safety net: Qwen controls OpenCode's database; readers handle it themselves
         die(f"cannot read OpenCode's database: {e}", 3)
 
+
+# Moved to restarts.py and reaper.py; kept reachable as cli.<name> (tests patch some of them here).
+restart_cmd, runtime_cmd, parallel_cmd, retro = restarts.restart_cmd, restarts.runtime_cmd, restarts.parallel_cmd, restarts.retro
+_refuse_narrow = restarts._refuse_narrow  # send and answer use it
+reap, start_reaper, reaper_lock = reaper.reap, reaper.start_reaper, reaper.reaper_lock
+_newest_message_time = reaper._newest_message_time  # a test reads it
 
 if __name__ == "__main__":
     sys.exit(main())
