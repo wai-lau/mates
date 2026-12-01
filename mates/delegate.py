@@ -425,6 +425,7 @@ def answer(args):
             t["attempt_ts"] = now
             cli._clear_review(t)
             e["lead_since"] = now
+            t.pop("restarted_at", None)  # the brief went again in full: no more reminders
         t["paste_ts"] = now
     apply(q)
     cli._change(root, a.n, apply, task_id=task["id"])
@@ -434,4 +435,7 @@ def answer(args):
     print(f"answered Qwen pane {a.n}" + (f" (sent back: attempt {task['attempts']})" if a.sendback else ""))
     if a.sendback:
         cli._remind(a.n, task)
+    elif task.get("restarted_at"):
+        print(f"mates: Qwen pane {a.n} was restarted during this task, so its chat may have lost the brief; lead.md "
+              f"asks for mates answer {a.n} --sendback with the goal, files and check restated whole", file=sys.stderr)
     return 0
