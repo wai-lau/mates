@@ -251,6 +251,9 @@ def log(args):
     return 0
 
 
+LONG_WINDOW_S = 3600  # a self row measuring more than this likely holds other, unlogged work
+
+
 def _followers_now():
     """The `mates followers` switch as a follower row records it: on, off or endgame, and the day
     (1-7) of the usage week (the retro for 11-18 could not tell whether two followers were allowed)."""
@@ -347,6 +350,11 @@ def log_route(args):
     if since is not None and time.time() - since < 30:
         print("mates: this row comes under 30 s after the previous one; log each task when it ends, "
               "not in a batch (the lead's tokens are measured since the previous row)", file=sys.stderr)
+    if a.route == "claude-self" and since is not None and time.time() - since > LONG_WINDOW_S:
+        # the retro for 11-30: two rows each took 1.1M tokens of hours of unrelated, unlogged work
+        print(f"mates: this row measures {(time.time() - since) / 3600:.1f} h of the lead's work since the previous "
+              "row; if other work happened in between, log it first so this row counts only its own task",
+              file=sys.stderr)
     transcript = lead_transcript(root)
     rec.update(session.lead_cost_fields(transcript, None, since or 0))
     # Say how the lead's tokens were measured (the retros for 11-25 to 11-27: null, 0 and a
