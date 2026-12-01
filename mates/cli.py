@@ -42,6 +42,7 @@ import reaper
 import restarts
 import review
 import runtime
+import screen
 import session
 import usage
 from gitsafe import GitError, git_lead, git_safe
@@ -676,18 +677,8 @@ def shown(text):
     """Text Qwen wrote, safe to print for the lead: control characters (escape sequences,
     carriage returns, bells) become "?", so nothing rewrites the terminal or hides text."""
     return _CONTROL.sub("?", text)
-# Task 0's input-box rule, read from OpenCode 1.19.5's TUI: an empty prompt shows the
-# placeholder `Ask anything… "<example>"` (`Run a command… "…"` in shell mode, which is
-# not empty input); typed text replaces it. Looked for on every visible line: a fresh
-# session draws the box mid-pane, under the logo (seen in Wai's first real run). The
-# opening quote of the example is part of the rule, so chat text that merely says
-# "Ask anything..." does not count as an empty box.
-INPUT_EMPTY = re.compile(r'Ask anything(…|\.\.\.) "')
-# The footer while a reply runs: "esc interrupt", then "esc again to interrupt" once one Escape
-# has armed the interrupt (the reply goes on until a second press).
-ESCAPE_INTERRUPT = re.compile(r'esc\s+(?:again\s+to\s+)?interrupt')
-SPIN_GLYPHS = re.compile(r"[⬝■]{4,}")
-ESCAPE_AGAIN = re.compile(r'esc\s+again\s+to\s+interrupt')
+
+
 PROTOCOL = ("done.md", "question.md")
 
 
@@ -799,218 +790,6 @@ def _open_qwen_tasks():
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return out
-
-
-def _box_border(lines):
-    """Index of the input box's bottom border (`╹▀▀▀`, the last one on screen), or None."""
-    return max((i for i, line in enumerate(lines) if line.lstrip().startswith("╹▀")), default=None)
-
-
-def _footer(lines, border):
-    """The footer under the input box, its lines joined: in a narrow pane the spinner wraps
-    across two. Only the footer counts, so chat text that quotes the words does not."""
-    return " ".join(lines[border + 1:] if border is not None else lines[-3:])
-
-
-# OpenCode's side panel (session title, context, cost) stays open (Wai, 2026-11-18: "always have
-# the right pane open for Qwen like now, it should take priority over the chat window / ctrl+x b,
-# is the shortcut to open the panel if the pane is ever resized too small to have both"). With the
-# panel hidden, OpenCode 1.19.5 moves the context figure ("37.9K (5%)") into the footer. But a
-# wide, short pane (168x26, 2026-11-18) shows the figure there with the panel open too, and then
-# the panel's own last line, "• OpenCode 1.19.5", sits at the end of the same row: reading that
-# as hidden pressed Ctrl+X B on every poll, and the panel flickered open and shut.
-PANEL_HIDDEN = re.compile(r"\d+(?:\.\d+)?K \(\d")
-PANEL_OPEN = re.compile(r"• OpenCode \d")
-
-
-def _panel_hidden(footer):
-    return bool(PANEL_HIDDEN.search(footer)) and not PANEL_OPEN.search(footer)
-
-
-def ensure_panel(pane, lines):
-    """Press Ctrl+X B when a chat shows with its side panel hidden; True if it pressed. The
-    start screen (no chat yet) has no panel and is left alone."""
-    border = _box_border(lines)
-    if border is None or not _panel_hidden(_footer(lines, border)):
-        return False
-    _tmux_out("send-keys", "-t", pane, "C-x", "b")
-    return True
-
-
-def _spinner(lines, border):
-    """OpenCode's spinner footer: its progress glyphs (a run of ⬝ and ■; the idle footer shows
-    the folder there), or the words "esc interrupt" / "esc again to interrupt". The glyphs
-    count on their own because a narrow pane wraps the words mid-word beside other columns
-    (2026-11-17, 63 columns: "esc" / "interr" / "upt")."""
-    footer = _footer(lines, border)
-    return bool(SPIN_GLYPHS.search(footer) or ESCAPE_INTERRUPT.search(footer))
-
-
-def _screen(pane):
-    return _tmux_out("capture-pane", "-p", "-t", pane).splitlines()
-
-
-def screen_busy(pane):
-    """True when the spinner shows: OpenCode is working whatever the database says."""
-    lines = _screen(pane)
-    return _spinner(lines, _box_border(lines))
-
-
-def _pane_started(pane):
-    """When the process now in `pane` started (epoch s), or 0 when that cannot be read."""
-    try:
-        pid = int(_tmux_out("display", "-p", "-t", pane, "#{pane_pid}").strip())
-        fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
-        boot = next(int(line.split()[1]) for line in Path("/proc/stat").read_text().splitlines()
-                    if line.startswith("btime "))
-        return boot + int(fields[19]) / os.sysconf("SC_CLK_TCK")  # field 22, starttime
-    except (RuntimeError, ValueError, OSError, IndexError, StopIteration):
-        return 0
-
-
-def busy(q, db, pane, since=0, sid=None, lines=None):
-    """The one busy rule (send, answer, check, wait). The spinner on screen means busy.
-    Without it, with the input box on screen and mates' last paste over PASTE_GRACE_S old,
-    busy means the chat is mid-reply in the database (session.opencode_mid_reply) by the
-    OpenCode now in the pane and within MID_REPLY_S: a screen read can miss the spinner
-    (human-music, 2026-11-16: wait said idle mid-reply), while a killed pane's unfinished
-    reply or a stray write to an old session must not read busy. Right after a paste, or
-    with no box on screen, the database rule decides (messages since `since`). `lines`: a
-    capture of the pane just taken."""
-    lines = _screen(pane) if lines is None else lines
-    border = _box_border(lines)
-    if _spinner(lines, border):
-        return True
-    paste = (q.get("task") or {}).get("paste_ts")
-    if sid is None:
-        sid = session.opencode_session(q["worktree"], db)
-    if border is not None and not (paste and time.time() - paste < PASTE_GRACE_S):
-        last = session.opencode_mid_reply(sid, db)
-        return last is not None and time.time() - last < MID_REPLY_S and last >= _pane_started(pane)
-    if sid is None and not since:
-        return False  # no session yet and no paste to wait for
-    return session.opencode_state(sid, db, since) == "busy"
-
-
-def input_text(pane):
-    """The text in the OpenCode input box of `pane`: "" when empty, else the ┃ rows above
-    the box's status row (which sits on the box's bottom border), stripped and joined by
-    newlines; None when the screen cannot be read as a box. A fresh session shows the
-    placeholder (empty). A used one shows only blank rows. Past user messages higher up
-    share the ┃ gutter but end at a blank line."""
-    lines = _tmux_out("capture-pane", "-p", "-t", pane).splitlines()
-    if any(INPUT_EMPTY.search(line) for line in lines):
-        return ""
-    border = _box_border(lines)
-    # Only the box's own columns: a wide pane prints a side column (path, branch) past the end of the border.
-    end = len(lines[border].rstrip()) if border is not None else 0
-    if border is None or border < 1 or not lines[border - 1][:end].lstrip().startswith("┃"):
-        return None
-    rows = []
-    for line in reversed(lines[:border - 1]):  # up from the status row
-        s = line[:end].lstrip()
-        if not s.startswith("┃"):
-            break
-        rows.append(s[1:].strip())
-    if not rows:
-        return None
-    return "\n".join(reversed(rows)).strip()
-
-
-def input_empty(pane):
-    """True when the OpenCode input box in `pane` holds no typed text. An unreadable screen
-    reads as not empty (fail closed: never paste over what Wai is typing)."""
-    return input_text(pane) == ""
-
-
-BOX_TEXT_SHOWN = 2000  # characters of the box's text a refusal prints
-BSPACE_MARGIN = 20  # extra Backspaces past the text: the rows may hide spaces and newlines
-BSPACE_CHUNK = 200  # keys per tmux send-keys call
-
-
-# A chat squeezed by OpenCode's side panel (Wai, 2026-11-18: "close pane, send work, then reopen
-# pane"): the panel keeps about 44 columns and the chat shrinks, and under CHAT_MIN columns the
-# input box cannot be read (its placeholder is cut and reads as typed text). _box_guard then
-# closes the panel (Ctrl+X B) for this command; send and answer reopen it when they finish.
-CHAT_MIN = 30
-PANEL_REDRAW_S = 0.6
-_PANELS_CLOSED = set()
-
-
-def _chat_squeezed(lines):
-    border = _box_border(lines)
-    if border is None or _panel_hidden(_footer(lines, border)):
-        return False  # no chat on screen, or its panel is already hidden
-    return len(lines[border].strip()) < CHAT_MIN
-
-
-def _focus_lead():
-    """Make the lead the active pane of its window: the tmux tab shows the active pane's title
-    (Wai, 2026-11-18: "after using Qwen pane, always refocus Leader pane so that the tmux titles
-    are accurate"). It never switches the window Wai is looking at."""
-    with contextlib.suppress(Exception):
-        lead = session.find_lead(_lead_root())
-        if lead:
-            _tmux_out("select-pane", "-t", lead)
-
-
-def _reopening_panels(fn):
-    """send and answer: reopen any panel _box_guard closed, then refocus the lead, however the
-    command ends."""
-    def run(args):
-        try:
-            return fn(args)
-        finally:
-            for pane in sorted(_PANELS_CLOSED):
-                with contextlib.suppress(RuntimeError):
-                    _tmux_out("send-keys", "-t", pane, "C-x", "b")
-            _PANELS_CLOSED.clear()
-            _focus_lead()
-    run.__name__, run.__doc__ = fn.__name__, fn.__doc__
-    return run
-
-
-def _box_guard(n, pane, clear):
-    """Die unless the input box of Qwen pane n is empty. With `clear`, delete its text first
-    (Backspace presses, as a typist would: OpenCode's kill-line and select-all keys are
-    version-dependent and Ctrl-C quits an empty prompt, while Backspace works the same on
-    every version and the e2e fake) and refuse if it is still not empty. Without, refuse
-    with the text, so the lead can carry what matters and run again with --clear-box.
-    A chat squeezed by the side panel gets the panel closed first (send and answer reopen it)."""
-    if pane not in _PANELS_CLOSED and _chat_squeezed(_screen(pane)):
-        _tmux_out("send-keys", "-t", pane, "C-x", "b")
-        _PANELS_CLOSED.add(pane)
-        time.sleep(PANEL_REDRAW_S)
-    text = input_text(pane)
-    if text == "":
-        return
-    if text is not None and clear:
-        left = len(text) + BSPACE_MARGIN
-        while left > 0:
-            k = min(left, BSPACE_CHUNK)
-            _tmux_out("send-keys", "-t", pane, *["BSpace"] * k)
-            left -= k
-        if input_empty(pane):
-            return
-        die(f"Qwen pane {n} still has text in its input box after --clear-box; not pasting over it")
-    if text is None:
-        die(f"Qwen pane {n}: the input box cannot be read (not pasting over what may be typed); try again")
-    die(f"Qwen pane {n} has text in its input box (Wai may be typing); not pasting over it. "
-        f"Its text:\n{shown(text)[:BOX_TEXT_SHOWN]}\n"
-        "Carry anything that matters into your own message, then run the same command again "
-        "with --clear-box to delete the text and send. Do not wait on it.")
-
-
-def paste(pane, text):
-    """Deliver `text` to `pane` as one message: load a buffer, paste it bracketed
-    (and delete it), then Enter (Task 0's measured recipe)."""
-    buf = f"mates-{pane.lstrip('%')}"
-    for args, inp in ((("load-buffer", "-b", buf, "-"), text),
-                      (("paste-buffer", "-p", "-d", "-b", buf, "-t", pane), None),
-                      (("send-keys", "-t", pane, "Enter"), None)):
-        r = subprocess.run([layout.TMUX, *args], input=inp, capture_output=True, text=True)
-        if r.returncode != 0:
-            raise RuntimeError(f"tmux {args[0]} failed: {r.stderr.strip()}")
 
 
 def _message(text, worktree):
@@ -1218,6 +997,34 @@ _rmtree, _unpacked, _check_args, _sweep_checks, run_check, check = (review._rmtr
 _diff_parts, _binary_paths, _snapshot_diff, diff = (review._diff_parts, review._binary_paths,
         review._snapshot_diff, review.diff)
 DIFF_PART_CHARS = review.DIFF_PART_CHARS
+
+# Moved to screen.py; kept reachable as cli.<name> (tests patch busy and input_empty here).
+INPUT_EMPTY = screen.INPUT_EMPTY
+ESCAPE_INTERRUPT = screen.ESCAPE_INTERRUPT
+SPIN_GLYPHS = screen.SPIN_GLYPHS
+ESCAPE_AGAIN = screen.ESCAPE_AGAIN
+_box_border = screen._box_border
+_footer = screen._footer
+_PANELS_CLOSED = screen._PANELS_CLOSED
+_panel_hidden = screen._panel_hidden
+ensure_panel = screen.ensure_panel
+_spinner = screen._spinner
+_screen = screen._screen
+screen_busy = screen.screen_busy
+_pane_started = screen._pane_started
+busy = screen.busy
+input_text = screen.input_text
+input_empty = screen.input_empty
+PANEL_REDRAW_S = screen.PANEL_REDRAW_S
+BOX_TEXT_SHOWN = screen.BOX_TEXT_SHOWN
+BSPACE_MARGIN = screen.BSPACE_MARGIN
+BSPACE_CHUNK = screen.BSPACE_CHUNK
+CHAT_MIN = screen.CHAT_MIN
+_chat_squeezed = screen._chat_squeezed
+_focus_lead = screen._focus_lead
+_reopening_panels = screen._reopening_panels
+_box_guard = screen._box_guard
+paste = screen.paste
 
 COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels(delegate.send), "wait": delegate.wait,
             "answer": _reopening_panels(delegate.answer),
