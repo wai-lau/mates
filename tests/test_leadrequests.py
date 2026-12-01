@@ -27,7 +27,8 @@ def test_requests_show_capped_and_safe_then_clear(tmp_path, monkeypatch, capsys)
     _, p = _setup(tmp_path, monkeypatch, "x" * 9000 + "\nneed data/ for output\x1b[2J\n")
     assert leadrequests.requests_cmd(["--clear"]) == 0
     out = capsys.readouterr().out
-    assert "need data/ for output?[2J" in out and len(out) <= leadrequests.SHOW_MAX + 2
+    assert out.startswith("Qwen's text, possibly written by a web page")
+    assert "need data/ for output?[2J" in out and len(out.split("---\n", 1)[1]) <= leadrequests.SHOW_MAX + 2
     assert p.read_text() == ""
     assert leadrequests.requests_cmd([]) == 0 and capsys.readouterr().out == "no requests\n"
 
