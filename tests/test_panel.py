@@ -17,6 +17,13 @@ def m(tmp_path, monkeypatch, capsys, private_dir):
 TUI = Path(__file__).resolve().parent.parent / "bin" / "qwen-tui"
 
 
+def saved_mjs(tmp_path):
+    """saved.js as an .mjs copy: node 18 (Qwen's sandbox has it) reads a .js file as CommonJS."""
+    dest = tmp_path / "saved.mjs"
+    shutil.copy(TUI / "saved.js", dest)
+    return dest
+
+
 def test_tui_config_swaps_opencode_s_context_and_lsp_sections_for_mates_context():
     tui = json.loads((TUI / "tui.json").read_text())
     assert "file:///opt/qwen-tui/context.js" in tui["plugin"]
@@ -27,11 +34,11 @@ def test_tui_config_swaps_opencode_s_context_and_lsp_sections_for_mates_context(
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_saved_prices_tokens_at_the_lead_s_rates_with_the_previous_context_as_cache():
+def test_saved_prices_tokens_at_the_lead_s_rates_with_the_previous_context_as_cache(tmp_path):
     msgs = [{"role": "user"},
             {"role": "assistant", "tokens": {"input": 10000, "output": 1000, "reasoning": 0, "cache": {"read": 0, "write": 0}}},
             {"role": "assistant", "tokens": {"input": 12000, "output": 500, "reasoning": 500, "cache": {"read": 0, "write": 0}}}]
-    code = (f"import {{ saved, FALLBACK }} from '{TUI / 'saved.js'}'; "
+    code = (f"import {{ saved, FALLBACK }} from '{saved_mjs(tmp_path)}'; "
             f"console.log(saved({json.dumps(msgs)}, FALLBACK).toFixed(6))")
     out = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, check=True).stdout
     # 10K in at $4/M + 1K out at $20/M; then 11K held at $0.20/M + 1K new in + 1K out (incl. reasoning)
@@ -52,7 +59,7 @@ def test_the_panel_prices_at_the_lead_s_model_from_price_json(tmp_path):
     f = tmp_path / "price.json"
     f.write_text(json.dumps({"model": "claude-sonnet-5-5", "input": 2, "output": 10, "cache_read": 0.1}))
     msgs = [{"role": "assistant", "tokens": {"input": 1000000, "output": 0, "reasoning": 0, "cache": {"read": 0, "write": 0}}}]
-    code = (f"import {{ saved, leadPrice }} from '{TUI / 'saved.js'}'; "
+    code = (f"import {{ saved, leadPrice }} from '{saved_mjs(tmp_path)}'; "
             f"console.log(saved({json.dumps(msgs)}, leadPrice('{f}')), saved({json.dumps(msgs)}, leadPrice('{tmp_path / 'none'}')))")
     out = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, check=True).stdout
     assert out.split() == ["2", "4"]  # $2/M at Sonnet 5.5; Opus 5.5's $4/M when no price file is there
