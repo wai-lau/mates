@@ -9,8 +9,9 @@ TOOL = os.path.join(os.path.dirname(__file__), "..", "bin", "qwen-ignored")
 GIT = ["git", "-c", "user.email=t@t", "-c", "user.name=t", "-c", "init.defaultBranch=main"]
 
 
-def listed(path):
-    r = subprocess.run([sys.executable, "-I", TOOL, str(path)], capture_output=True)
+def listed(path, keep=None):
+    env = {**os.environ, "QWEN_KEEP_FILE": str(keep or "/nonexistent")}
+    r = subprocess.run([sys.executable, "-I", TOOL, str(path)], capture_output=True, env=env)
     return r.returncode, sorted(p.decode() for p in r.stdout.split(b"\0") if p), r.stderr.decode()
 
 
@@ -60,3 +61,10 @@ def test_not_a_repo_fails_so_qwen_refuses_the_web(tmp_path):
     (tmp_path / "plain").mkdir()
     code, paths, err = listed(tmp_path / "plain")
     assert code == 1 and paths == [] and "qwen-ignored:" in err
+
+
+def test_a_folder_in_the_keep_file_stays_visible(repo, tmp_path):
+    keep = tmp_path / "keep"
+    keep.write_text(f"# folders Qwen may use\n{os.path.realpath(repo)}/api\n")
+    root = os.path.realpath(repo)
+    assert listed(repo, keep)[1] == [f"{root}/secret.db", f"ro:{root}/.claude"]
