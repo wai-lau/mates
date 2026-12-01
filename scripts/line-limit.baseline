@@ -2,7 +2,6 @@
 # Each may only shrink; take a file off once it is under 500. See scripts/line-limit.
 721 bin/qwen
 686 mates/retro.py
-546 mates/session.py
 5022 tests/test_cli.py
 515 tests/test_qwen_bin.sh
 506 tests/test_session.py
