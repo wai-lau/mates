@@ -170,8 +170,13 @@ the build log. Adding a registry means changing the code.
   which tunnels to port 443 of any public address, so loopback services, the
   LAN, the WSL host and Ollama's raw API stay out. Every tunnel is logged to
   `~/.local/state/qwen/web.log`. Secret-looking files in the mount (`.env*`,
-  keys, `.netrc`, `.npmrc`, `.pypirc`) read as empty, git remote credentials
-  are blanked (`bin/qwen:mask_secrets`), and web fetch is on. `qwen exec`
+  keys, `.netrc`, `.npmrc`, `.pypirc`) and every git-ignored path read as empty
+  (`bin/qwen-ignored`; ignored folders become empty scratch space), except tool
+  folders: virtualenvs (any folder with `pyvenv.cfg`), `node_modules` and build
+  output. Names alone miss too much: a survey of the repos found keys, a VPN
+  config, account exports and notes under plain names. Owner-run folders
+  (`.claude`, `.mates`) are read-only, git remote credentials are blanked
+  (`bin/qwen:mask_secrets`), and web fetch is on. `qwen exec`
   stays offline.
   Run by hand, `qwen` mounts only a git repo under `~/src` (Wai, 2026-11-18:
   "only subfolders that are git repos"); anywhere else it refuses.

@@ -27,8 +27,8 @@
 #     an HTTPS proxy over one more socket (qwen-relay egress --web), port 443 at public
 #     addresses only, so loopback services, the LAN, the WSL host and Ollama's own API
 #     stay out of reach; every tunnel is logged to $STATE/web.log. Secret-looking files
-#     in the mount (.env*, *.pem, *.key, .credentials*, id_* keys, .netrc, .npmrc, .pypirc)
-#     read as empty, and credentials in git remote URLs are blanked. `qwen exec` stays
+#     in the mount (.env*, *.pem, *.key, .credentials*, id_* keys, .netrc, .npmrc, .pypirc) and every
+#     git-ignored path but tool folders read as empty (bin/qwen-ignored), and remote URL credentials are blanked. `qwen exec` stays
 #     offline;
 #   - starts from an empty environment (no tokens);
 #   - gets copies of the files listed in ~/.config/qwen/copy-in (one per line,
