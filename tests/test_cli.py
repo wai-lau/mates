@@ -4878,9 +4878,9 @@ def test_a_finished_task_notifies_through_notify(m, monkeypatch, tmp_path):
 
 
 def test_notify_is_silent_when_off_or_missing(m, monkeypatch):
-    monkeypatch.setattr(cli.shutil, "which", lambda name: None)
+    monkeypatch.setattr(cli.delegate.shutil, "which", lambda name: None)
     cli._notify("/x/repo", 1, "done", "ok")  # no notify installed: nothing happens, nothing raises
-    monkeypatch.setattr(cli.shutil, "which", lambda name: "/bin/false")
+    monkeypatch.setattr(cli.delegate.shutil, "which", lambda name: "/bin/false")
     cli._notify("/x/repo", 1, "idle")  # not a word that notifies
 
 
