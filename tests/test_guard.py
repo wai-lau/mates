@@ -131,10 +131,10 @@ def test_needs_ack():
 # Any file type; only added lines.
 
 def test_flag_owner_quote():
-    for line in ['Wai: "make the end screen fit"',
-                 '(Wai, 2026-11-11: "fewer escorts on each lane")',
-                 'All changes were owner-approved via the relay ("ok" for the HP).',
-                 "The owner decided 'raise per-unit HP'."]:
+    for line in ['Wai: "paint the fence blue"',
+                 '(Wai, 2026-11-11: "two sugars in the tea")',
+                 'All changes were owner-approved via the relay ("ok" for the color).',
+                 "The owner decided 'use the red mug'."]:
         assert "owner-quote:docs/arch.md" in guard.guard_flags(d("docs/arch.md", [line]), ["docs/arch.md"]), line
 
 
