@@ -13,6 +13,9 @@ import logrec
 import session
 
 
+REFIT_POLL_S = 10  # how often the watcher looks for a squeezed display card (loadguard.refit_if_squeezed)
+
+
 def _newest_message_time(q, db):
     """Epoch seconds of the newest OpenCode reply in entry q's worktree, 0 with none, or
     None when the database can't be read (the reaper then leaves the pane alone)."""
@@ -41,9 +44,11 @@ def reap(args):
                 return 0
             while session.find_lead(root):
                 cli.reap([])  # through cli, so a patched cli.reap is what runs
-                if note := cli.loadguard.refit_if_squeezed(cli._qwen_work_open):
-                    print(f"mates: {note}", file=sys.stderr)
-                time.sleep(cli.REAP_POLL_S)
+                end = time.time() + cli.REAP_POLL_S
+                while time.time() < end:  # the refit needs a gap between requests: look often
+                    if note := cli.loadguard.refit_if_squeezed():
+                        print(f"mates: {note}", file=sys.stderr)
+                    time.sleep(min(REFIT_POLL_S, max(0.0, end - time.time())))
         return 0
 
     root = cli._lead_root()
