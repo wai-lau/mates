@@ -32,6 +32,7 @@ import landing
 import logrec
 import launch
 import panes
+import leadrequests
 import reaper
 import restarts
 import review
@@ -452,8 +453,8 @@ _box_guard = screen._box_guard
 paste = screen.paste
 
 COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels(delegate.send), "wait": delegate.wait,
-            "answer": _reopening_panels(delegate.answer),
-            "check": check, "diff": diff, "merge": merge, "sync": sync, "discard": discard, "add": panes.add,
+            "answer": _reopening_panels(delegate.answer), "requests": leadrequests.requests_cmd, "check": check,
+            "diff": diff, "merge": merge, "sync": sync, "discard": discard, "add": panes.add,
             "remove": panes.remove, "list": panes.list_, "log": panes.log,
             "log-route": panes.log_route, "runtime": restarts.runtime_cmd, "restart": restarts.restart_cmd,
             "parallel": restarts.parallel_cmd, "reap": reaper.reap, "start": start, "followers": followers}
@@ -469,7 +470,9 @@ def main(argv=None):
     if cmd not in COMMANDS:
         die(f"unknown command {cmd!r}")
     try:
-        return COMMANDS[cmd](args)
+        rc = COMMANDS[cmd](args)
+        leadrequests.remind(cmd not in OPEN_COMMANDS and cmd != "requests")
+        return rc
     except GitError as e:  # exit 3: 1 means wait's timeout, which a lead's loop reruns
         die(f"git failed: {e}", 3)
     except RuntimeError as e:  # tmux failures (paste, display, capture-pane)

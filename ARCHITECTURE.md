@@ -176,7 +176,12 @@ the build log. Adding a registry means changing the code.
   output. Names alone miss too much: a survey of the repos found keys, a VPN
   config, account exports and notes under plain names. Owner-run folders
   (`.claude`, `.mates`) are read-only, git remote credentials are blanked
-  (`bin/qwen:mask_secrets`), and web fetch is on. `qwen exec`
+  (`bin/qwen-mask.sh`), and web fetch is on. Ignored folders are read-only, and
+  those listed in `~/.config/qwen/keep` stay visible and writable. Qwen asks
+  the repo's lead for one (never Wai) by appending to `/run/qwen/requests.md`
+  (one file per repo in `~/.local/state/qwen/requests/`); lead commands
+  remind the lead, and `mates requests` shows and clears them
+  (`mates/leadrequests.py`). `qwen exec`
   stays offline.
   Run by hand, `qwen` mounts only a git repo under `~/src` (Wai, 2026-11-18:
   "only subfolders that are git repos"); anywhere else it refuses.

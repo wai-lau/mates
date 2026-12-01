@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 KEEP = {"node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", "dist", "build", ".tox",
-        ".next", "target", ".gradle"}
+        ".next", "target", ".gradle", ".svelte-kit", "graphify-out", "test-results"}
 # Owner-run folders: kept visible but read-only, so a hand-launched Qwen cannot plant hooks or settings
 # there that run as Wai and never show in git status (.claude/settings.local.json is ignored).
 READ_ONLY = {".claude", ".mates"}
