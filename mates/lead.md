@@ -110,15 +110,15 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   > "just don't use Claude followers when getting to the 95%/7d limit / the leader should keep working and delegating to Qwens"
   > "it's getting interpreted as 'stop work'"
 - Endgame (`mates followers` says "endgame": the last 3 hours before the weekly
-  reset): Wai sets a pace to reach 99% usage at the reset.
-  > "don't arbitrarily burn, but significantly downweight model costs during this time"
-  > "make sure to move all workloads out of qwen into Claude subagents during this time" (Wai, 2026-11-24)
+  reset): what is left of the week is spent at will on productive work, with no pace
+  line until the reset (owner rules, 2026-11-17, 2026-11-24 and 2026-12-01: don't burn
+  for its own sake, count model cost low, move work off Qwen to Claude subagents).
   So this is turbo mode: while followers are on, every task goes to Claude subagents,
   none to Qwen (`mates send` refuses), and open Qwen tasks are handed over: `mates
   discard N --share P`, then a subagent finishes from Qwen's diff. Real work only: run
-  followers in parallel, pick the model by quality and speed (sonnet or opus where
-  they beat haiku). No make-work; past the pace line (off) go back to Qwen and your
-  own work.
+  followers in parallel up to the number `mates followers` gives, pick the model by
+  quality and speed (sonnet or opus where they beat haiku). No make-work; when it says
+  off (the week used up, or the 5-hour window full), go back to Qwen and your own work.
 - Model: the cheapest that can do the task (per token, haiku is 1/40 of opus,
   sonnet 1/2). Brief it like Qwen (behaviour, check, files) and check what it
   returns yourself.
