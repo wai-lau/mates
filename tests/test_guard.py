@@ -176,3 +176,23 @@ def test_owner_quote_lines_names_the_offending_lines():
     assert guard.owner_quote_lines(diff) == [("docs/a.md", 'Wai: "go"'), ("docs/a.md", 'owner decided "x"')]
     assert guard.guard_flags(diff, ["docs/a.md"]) == ["owner-quote:docs/a.md"]
     assert guard.owner_quote_lines(d("docs/a.md", ["plain"])) == []
+
+
+# A move (a split of one file into two) carries comments over unchanged; they are not new text,
+# so they raise no owner-quote or authorship flag (retro for 2026-11-30: 6 such flags in one split).
+MOVED = ['    # (Wai, 2026-11-11: "two sugars in the tea")', "# drafted with qwen's help"]
+
+
+def test_moved_lines_raise_no_quote_or_credit_flag():
+    diff = d("mates/old.py", removed=[l.strip() for l in MOVED]) + d("mates/new.py", added=MOVED)
+    flags = guard.guard_flags(diff, ["mates/old.py", "mates/new.py"])
+    assert not any(f.startswith(("owner-quote:", "authorship:")) for f in flags), flags
+    assert guard.owner_quote_lines(diff) == []
+
+
+def test_a_new_quote_beside_moved_lines_still_flags():
+    new = 'Wai: "paint the fence blue"'
+    diff = d("mates/old.py", removed=MOVED) + d("mates/new.py", added=[*MOVED, new, "# qwen wrote this part"])
+    flags = guard.guard_flags(diff, ["mates/old.py", "mates/new.py"])
+    assert "owner-quote:mates/new.py" in flags and "authorship:mates/new.py" in flags
+    assert guard.owner_quote_lines(diff) == [("mates/new.py", new)]
