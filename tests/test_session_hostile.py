@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+import opencode
 import session
 from test_session import _asst, _oc_db, _ses
 
@@ -54,7 +55,7 @@ def test_unreadable_database_gives_each_reader_its_cant_read_answer(hostile):
 def test_a_slow_query_is_aborted_by_the_budget(tmp_path, monkeypatch):
     p = tmp_path / "opencode.db"
     _oc_db(p).close()
-    monkeypatch.setattr(session, "DB_BUDGET_S", 0.3)
+    monkeypatch.setattr(opencode, "DB_BUDGET_S", 0.3)  # _ro reads its own module's budget
     t0 = time.time()
     with pytest.raises(sqlite3.Error), session._ro(p) as con:
         con.execute(LOOP + "SELECT max(x) FROM r").fetchone()
