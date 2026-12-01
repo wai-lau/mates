@@ -13,7 +13,7 @@ else
   [ -n "$MATES_REQUIRE_LINT" ] && rc=1
 fi
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck -x -s bash bin/mates bin/qwen bin/qwen-mask.sh tests/test_launcher.sh tests/test_qwen_bin.sh scripts/test || rc=1
+  shellcheck -x -s bash bin/mates bin/qwen bin/qwen-server.sh bin/qwen-repo.sh bin/qwen-home.sh bin/qwen-mask.sh tests/test_launcher.sh tests/test_qwen_bin.sh scripts/test || rc=1
 else
   echo "lint: SKIPPED shellcheck (not on PATH)" >&2
   [ -n "$MATES_REQUIRE_LINT" ] && rc=1
