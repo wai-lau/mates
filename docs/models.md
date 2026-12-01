@@ -144,3 +144,11 @@ Measured then, 128K (fewer layers on the card) ran 7.7 tokens/s and 96K only 3.0
 the model when the display card is under 400 MB free and no Qwen task is open (`loadguard.refit_if_squeezed`,
 run by the idle-pane watcher and before each `mates send`), so the next load fits around what Windows uses.
 
+## Room for subtitles on the GTX 1660 (2026-12-01)
+
+warrz's `movie-subs` ran Whisper large-v3 on the RTX 5070 Ti; whenever it started a movie after Qwen had
+loaded, it squeezed the card and Qwen fell to 0.4-3 tokens/s. The owner chose to move Whisper to the GTX
+1660 (int8, about 2.5 GB) and have Qwen leave 4 GB free there (`LLAMA_ARG_FIT_TARGET=1536,4096`), knowing
+it costs Qwen about 11 layers: 41 of 66 on the GPUs instead of 52, measured at load. Subtitles run any
+time; Qwen is slower, but no longer squeezed.
+
