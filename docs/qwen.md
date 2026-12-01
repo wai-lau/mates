@@ -78,7 +78,9 @@ worktree folder (whose `gitdir` file must point back) or a submodule git dir;
 OpenCode never stops for an approval prompt: no prompt may wait on Wai. Edits
 and shell are allowed. Everything OpenCode would otherwise ask about is denied:
 paths outside the repo and `/tmp`, reading `.env` files, a repeated identical
-call, its question tool and plan mode. Web fetch is denied, and there is no
+call, its question tool and plan mode. The sandbox runs in a systemd user scope capped at 16 GB
+of memory and 8,192 processes (`QWEN_MEM_MAX`, `QWEN_TASKS_MAX`), so a runaway process or a
+fork bomb cannot take the machine. Web fetch is denied, and there is no
 network anyway, in mates panes and checks. A hand launch (no `QWEN_ROOT`) gets
 an HTTPS-only proxy and web fetch (see the README). A refused call tells Qwen to ask instead (the lead, in
 `.mates/question.md`, for a mates task). The sandbox is the guard; these rules
