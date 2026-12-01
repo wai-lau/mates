@@ -22,14 +22,13 @@ def _data(used, hours_to_reset, five=10):
 
 
 @pytest.mark.parametrize("used,hours,day,allowed,followers", [
-    (71, 23.7, 7, 95.0, 4),   # the line tops out at 95: 24 under, full
-    (80, 30, 6, 91.6, 3),     # 11.6 under: aggressiveness 0.85
-    (93, 30, 6, 91.6, 0),     # over the line
-    (0, 150, 1, 23.8, 0),     # day 1: none, however far under
-    (20, 80, 4, 63.3, 4),     # 43.3 under: full
-    (90, 4, 7, 95.0, 1),      # just past the endgame: 5 under, 0.37
-    (90, 30, 6, 91.6, 0),     # 1.6 under: 0.12, rounds to none
-    (0, 168, 1, 13.6, 0),     # the week's first moment: one day's share up
+    (71, 23.7, 7, 81.6, 3),   # 10.6 under the line: aggressiveness 0.78
+    (75, 30, 6, 78.0, 1),     # 3.0 under: 0.22
+    (80, 30, 6, 78.0, 0),     # over the line
+    (0, 150, 1, 10.2, 0),     # day 1: none, however far under
+    (20, 80, 4, 49.8, 4),     # 29.8 under: full
+    (90, 4, 7, 92.7, 1),      # just past the endgame: 2.7 under
+    (77, 30, 6, 78.0, 0),     # 1.0 under: 0.07, rounds to none
 ])
 def test_followers_scale_with_the_distance_under_a_linear_pace_line(used, hours, day, allowed, followers):
     h = usage.headroom(_data(used, hours), NOW)
@@ -37,8 +36,7 @@ def test_followers_scale_with_the_distance_under_a_linear_pace_line(used, hours,
 
 
 def test_the_line_has_no_steps():
-    """An hour later the line is 95/168 % higher, not a whole day's share at midnight; it starts one
-    day's share up (owner rule, 2026-12-01), so it never sits below the old whole-day steps."""
+    """An hour later the line is 95/168 % higher, not a whole day's share at midnight."""
     a, b = (usage.headroom(_data(50, hrs), NOW)["allowed"] for hrs in (100, 99))
     assert round(b - a, 4) == round(95 / 168, 4)
 
@@ -78,7 +76,7 @@ def test_followers_command(tmp_path, monkeypatch, capsys):
     assert cli.main(["followers"]) == 0  # an open command: Wai can run it too
     out = capsys.readouterr().out
     assert out.startswith(usage.QWEN + "Claude followers on:") and "50%" in out and "13.6%" in out
-    p.write_text(json.dumps({"usage": {"seven_day": {"utilization": 96, "resets_at": reset},
+    p.write_text(json.dumps({"usage": {"seven_day": {"utilization": 90, "resets_at": reset},
                                        "five_hour": {"utilization": 20, "resets_at": reset}}}))
     assert cli.main(["followers"]) == 1
     assert capsys.readouterr().out.startswith(usage.QWEN + "Claude followers off")
@@ -114,7 +112,7 @@ def test_endgame_still_minds_the_five_hour_window():
 def test_off_lines_say_keep_working():
     """Leads read a bare "off" as "wait for the reset" (2026-11-17): every off line says the
     only change is no new subagents, and an endgame off line drops "counts low"."""
-    off = usage.report(usage.headroom(_data(93, 30), NOW))
+    off = usage.report(usage.headroom(_data(80, 30), NOW))
     assert off.startswith(usage.QWEN + "Claude followers off") and "keep working" in off
     end_off = usage.report(usage.headroom(_data(97.5, 1.5), NOW))
     assert end_off.startswith(usage.QWEN + "Claude followers off") and "keep working" in end_off and "counts low" not in end_off
@@ -134,9 +132,9 @@ def test_a_snoozed_pace_cap_means_work_through_it_but_followers_still_follow_the
     snooze = tmp_path / "pace-snooze"
     snooze.write_text(str(int(NOW + 1800)))
     monkeypatch.setattr(usage, "snooze_path", lambda: snooze)
-    h = usage.headroom(_data(93, 30), NOW)  # day 6: over pace, followers off
+    h = usage.headroom(_data(80, 30), NOW)  # day 6: over pace, followers off
     assert h["on"] is False and h["snoozed_until"] == NOW + 1800
     line = usage.report(h)
     assert line.startswith(usage.QWEN + "pace cap snoozed") and "never wait for the allowance" in line and "followers off" in line
     snooze.write_text(str(int(NOW - 60)))  # an expired snooze says nothing
-    assert "snoozed" not in usage.report(usage.headroom(_data(93, 30), NOW))
+    assert "snoozed" not in usage.report(usage.headroom(_data(80, 30), NOW))

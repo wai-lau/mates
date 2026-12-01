@@ -4,7 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
-| 2026-12-01 | The pace cap and Claude followers share one pace line: one day's share (95/7 %) at the start of the usage week, rising evenly to 95 %. | No burst at each midnight, and never stricter than the old whole-day steps |
+| 2026-12-01 | The pace cap on the owner's own prompts rises evenly from one day's share (95/7 %) at the start of the usage week to 95 %; Claude followers stay on the even line (95 % times the share of the week elapsed), without that extra day. | No burst at each midnight and never stricter than the old steps for the owner; helpers spend no faster than an even pace |
 | 2026-12-01 | Claude followers follow a linear pace line (95 % of the week spread evenly over its 7 days) instead of whole-day steps, and how many may run at once (0 to 4) scales with how far usage is under that line and with room left in the 5-hour window. | A step line allowed a burst at each midnight and an on/off switch ignored how far ahead or behind the week was |
 | 2026-12-01 | A task pulled for a cause outside Qwen (CPU load, a restart) is logged `withdrawn`, not failed; every Qwen row records its base commit and whether the lead's branch moved since. | Outside causes and the lead's own commits were counting against Qwen |
 | 2026-11-30 | Runtime builds may reach the Go module proxy, its checksum database, and Google Cloud Storage, where the proxy sends every download. | Go repos had no way to give Qwen checkable work; the build sandbox runs only committed recipes and holds no personal data, and it already reaches open registries |
