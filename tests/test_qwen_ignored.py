@@ -64,7 +64,19 @@ def test_not_a_repo_fails_so_qwen_refuses_the_web(tmp_path):
 
 
 def test_a_folder_in_the_keep_file_stays_visible(repo, tmp_path):
+    (repo / "api" / "token.json").rename(repo / "api" / "notes.txt")  # nothing secret-looking left in it
     keep = tmp_path / "keep"
     keep.write_text(f"# folders Qwen may use\n{os.path.realpath(repo)}/api\n")
     root = os.path.realpath(repo)
     assert listed(repo, keep)[1] == [f"{root}/secret.db", f"ro:{root}/.claude"]
+
+
+def test_a_kept_folder_with_secret_looking_files_stays_hidden(repo, tmp_path):
+    """A web page a hand-launched Qwen read can word its request to the lead; a folder holding keys or
+    databases stays hidden even when the keep file lists it."""
+    root = os.path.realpath(repo)
+    (repo / "api" / "app.sqlite").write_text("x")
+    keep = tmp_path / "keep"
+    keep.write_text(f"{root}/api\n{root}/secret.db\n")
+    code, paths, err = listed(repo, keep)
+    assert code == 0 and f"{root}/api/" in paths and f"{root}/secret.db" in paths and "stays hidden" in err

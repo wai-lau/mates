@@ -12,6 +12,7 @@ bin/qwen refuses the web rather than leave the files open.
 """
 import contextlib
 import os
+import re
 import subprocess
 import sys
 
@@ -35,6 +36,24 @@ def _tool_dir(mount, rel):
     if rel.endswith("/"):  # a folder of virtualenvs (envs/py/pyvenv.cfg)
         with contextlib.suppress(OSError):
             return any(os.path.isfile(os.path.join(mount, rel, c, "pyvenv.cfg")) for c in os.listdir(os.path.join(mount, rel)))
+    return False
+
+
+# Never unhidden, whatever the keep file says: a hand-launched Qwen asks the lead for folders, and a
+# web page it read can word that request (2026-12-01). A kept folder holding any of these stays hidden.
+SECRET_NAME = re.compile(r"""(?ix)( ^\.env | \.(pem|key|p12|pfx|kdbx|db|sqlite3?|db-wal|db-shm)$ | ^id_(rsa|ed25519|ecdsa|dsa)
+    | credential | token | secret | passw | ^\.netrc$ | ^\.npmrc$ | ^\.pypirc$ | ^\.git-credentials$ )""")
+
+
+def holds_secrets(folder, limit=20000):
+    """True if a secret-looking file name is anywhere under `folder` (or it is too big to look through)."""
+    n = 0
+    for _, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if d not in KEEP]
+        for f in files:
+            n += 1
+            if n > limit or SECRET_NAME.search(f):
+                return True
     return False
 
 
@@ -74,7 +93,10 @@ def ignored(mount):
             continue
         path = os.path.join(mount, rel)
         if any(path.rstrip("/") == k or path.startswith(k + "/") for k in keep):
-            continue
+            secret = holds_secrets(path) if path.endswith("/") else SECRET_NAME.search(os.path.basename(path))
+            if not secret:
+                continue
+            print(f"qwen: {rel} is on the keep list but holds secret-looking files; it stays hidden", file=sys.stderr)
         if os.path.islink(path.rstrip("/")):
             continue  # bwrap binds over the link's target otherwise; a link Qwen reads leads nowhere new
         out.append(path)
