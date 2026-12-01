@@ -1,7 +1,6 @@
 # Files over 500 lines when the limit came in (2026-11-30), with their length then.
 # Each may only shrink; take a file off once it is under 500. See scripts/line-limit.
 721 bin/qwen
-901 mates/cli.py
 686 mates/retro.py
 546 mates/session.py
 5022 tests/test_cli.py
