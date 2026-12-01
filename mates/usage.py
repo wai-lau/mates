@@ -18,7 +18,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-RESERVE = 95.0  # the cap's reserve line: the last 5 % is spent only by a snooze
+RESERVE = 95.0  # the followers' even line reaches this at the reset
 WEEK = 7 * 86400
 DAY_SHARE = RESERVE / 7
 FIVE_HOUR_MAX = 75.0
@@ -28,7 +28,8 @@ MAX_FOLLOWERS = 4  # Claude followers at once at full aggressiveness
 # usage refreshes, set a pace to reach 99% usage at the refresh; do not burn arbitrarily, but significantly
 # downweight model costs during this time): a pace line
 # rises from RESERVE at the window's start to ENDGAME_TARGET at the reset, and followers are on
-# while usage is under it. ~/.claude/hooks/pace-cap.py lets prompts through under the same line.
+# while usage is under it. (The owner's own prompt cap, ~/.claude/hooks/pace-cap.py, has its own line,
+# which rises to 100 % at the reset since 2026-12-01.)
 ENDGAME_S = 3 * 3600
 ENDGAME_TARGET = 99.0
 STALE_S = 600  # the statusline refreshes the cache every 60 s; the cap ignores it past 10 min
