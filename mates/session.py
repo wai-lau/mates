@@ -335,3 +335,4 @@ _opencode_own = opencode._opencode_own
 auto_continued = opencode.auto_continued
 opencode_mid_reply = opencode.opencode_mid_reply
 opencode_usage = opencode.opencode_usage
+opencode_stalls = opencode.opencode_stalls
