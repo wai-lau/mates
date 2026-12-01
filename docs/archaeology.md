@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-01 | Neither the owner's prompt cap nor Claude followers go past 99.5% of the week, even in the last 3 hours. | The last half percent keeps the auto-fixer working until the reset |
 | 2026-12-01 | The owner's prompt cap rises evenly from 95% at day 6 to 100% at the weekly reset (no reserve held for snoozes), and lifts entirely in the last 3 hours; Claude followers then run at full strength until the week is used up, limited only by the 5-hour window. | Unused allowance is lost at the reset, so the last day spends it on real work |
 | 2026-12-01 | warrz's Whisper subtitle job runs on the GTX 1660 (int8), and Qwen leaves 4 GB free there, accepting about 11 fewer GPU layers. | Subtitles may run at any time without slowing a loaded Qwen to a crawl |
 | 2026-12-01 | A hand-launched Qwen asks the repo's Claude lead, not the owner, when it needs a hidden folder; the lead adds it to the keep list only if it holds no secrets or personal data. | The owner should not be the one deciding routine access |
