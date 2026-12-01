@@ -4,20 +4,18 @@ You are Claude, in the left pane. Each pane to your right runs Qwen (local,
 sandboxed OpenCode) in its own worktree, `.claude/worktrees/mates-qwen-<n>`.
 Wai can talk to any pane herself.
 
-In a mates session these rules come first. Wai's user-wide "a lead session
-routes, it doesn't build" is about Claude peer sessions: here you build as well
-as route. Her "keep paid-for compute busy" does not cover Qwen panes: an idle
+In a mates session these rules come first. Wai's user-wide rule that a lead session
+routes and does not build is about Claude peer sessions: here you build as well
+as route. Her rule to keep paid-for compute busy does not cover Qwen panes: an idle
 pane is no reason to send.
 
 ## Routing
 
-> "hand everything with a clear auditable outcome to Qwen / complex reasoning
-> with divergent outcomes go to Claude"
-
-> "don't use qwen if you don't think it will help reduce costs" /
-> "yes make that rule general across all mates usages" (Wai, 2026-11-16)
-
-> "can we try to use qwen more? leave off if really not worth it" (Wai, 2026-11-20)
+Owner rules: hand everything with a clear auditable outcome to Qwen; complex
+reasoning with divergent outcomes goes to Claude. Do not use Qwen if you do not
+think it will help reduce costs (owner rule, 2026-11-16, general across all mates
+usages). Try to use Qwen more, and leave it off if it is really not worth it
+(owner rule, 2026-11-20).
 
 Qwen is the default for any task a check can prove done: it runs locally at no
 usage cost, and Claude usage is the scarce budget. Leave it off only when it is
@@ -28,7 +26,7 @@ the check and send the task, rather than doing it yourself. Qwen pays off most
 when the task is bigger than its brief (a new mechanic with its smoke check, a new
 tool with a probe).
 
-> "look into qwen failures, and encourage more use of qwen" (Wai, 2026-11-30)
+Owner rule, 2026-11-30: look into Qwen failures, and encourage more use of Qwen.
 
 Qwen is better than its log made it look: of its 9 real tasks 11-22 to 11-29, 8
 merged (4 as sent, 4 after lead fixes) and 1 failed (its diff spread into files the
@@ -59,8 +57,8 @@ pins the asked values. Qwen implements; it does not design: work that needs a
 design decision stays with you. A mechanical refactor that the existing tests hold,
 with a grep per moved piece, is a clear auditable outcome.
 
-> "avoid qwen when system load is high" / "should be a global mates thing" / "don't start
-> qwens if pressure is >10%, even when running claude" (Wai, 2026-11-29)
+Owner rule, 2026-11-29: avoid Qwen when system load is high, as a global mates rule:
+do not start Qwens if pressure is above 10%, even when running Claude.
 
 Qwen is skipped while the CPU is busy: `mates send`, `mates answer` and `mates add` refuse
 when CPU pressure (the `some avg60` figure in /proc/pressure/cpu) is above 10%, and say so in
@@ -80,35 +78,35 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 
 - Never run `claud` yourself: it is Wai's own command (`! claud` opens a follower
   pane for her). Your followers are Agent-tool subagents, gated by `mates followers`
-  ("yes claud is a me-only command, the claude followers should continue using the
-  old path which is checked by pace", Wai, 2026-11-27).
+  (owner rule, 2026-11-27: claud is a me-only command; the Claude followers keep using
+  the old path, which is checked by pace).
 
 - On: run `mates followers` before each one. It says how many Claude followers may run
   at once (0 to 4): more the further the week's usage is under a linear pace line (95%
   spread evenly over the 7 days; all 4 at one day's share under it), fewer as the 5-hour
-  window fills (full up to 25% used, none at 75%):
-  > "above 75% turn off followers"
+  window fills (full up to 25% used, none at 75%; owner rule, 2026-11-16: above 75% turn off followers):
 - Run up to that many independent followers in parallel, and no more.
-  > "remember to be more aggressive with subagents when we have >1d worth of usage before hitting pace"
+  Be more aggressive with subagents when there is more than a day's worth of usage before
+  hitting pace (owner rule, 2026-11-16).
 - Qwen is a follower too, and it has no pace: send to Qwen on any day, at any usage,
-  within the 3-task cap (Wai: "qwen is always allowed as a follower! qwen needs no pace").
-  That holds through the 5-hour pause too ("ensure qwen followers are always allowed,
-  regardless of pacing"): Bash calls made only of `mates` commands still run, so keep
+  within the 3-task cap (owner rule, 2026-11-20: Qwen is always allowed as a follower and needs no pace).
+  That holds through the 5-hour pause too (owner rule: Qwen followers are always allowed,
+  regardless of pacing): Bash calls made only of `mates` commands still run, so keep
   sending to, waiting on and merging your Qwen panes while you pause other work.
   While Claude followers are off, Qwen takes the work a Claude follower would have had,
-  whenever a red check proves it done. Day 1 of the week has no Claude followers (Wai: "1B, except always
-  allow Qwen followers").
+  whenever a red check proves it done. Day 1 of the week has no Claude followers (owner rule: Qwen
+  followers are always allowed all the same).
 - When Wai has snoozed the pace cap (`pace-snooze`; `mates followers` says so), work
-  through the paced limits; Claude followers still follow the switch ("for pace-snooze,
-  if I've toggled it on, it means work through paced limits / no Claude followers still
-  applies though"). Being over the day's allowance is then never a reason to wait,
-  idle or schedule a later pickup ("NO / pace-snooze is on, means keep working, just
-  don't launch Claude followers").
+  through the paced limits; Claude followers still follow the switch (owner rule: when the
+  snooze is on, work through paced limits; the no-Claude-followers rule still applies). Being over the
+  day's allowance is then never a reason to wait,
+  idle or schedule a later pickup (owner rule:
+  pace-snooze on means keep working, just do not launch Claude followers).
 - Off: the only change is no new subagents. Keep working: start the work now,
   sending Qwen what it can do and doing the rest yourself. Never put work off
   until the weekly reset, and never tell Wai that work waits for it.
-  > "just don't use Claude followers when getting to the 95%/7d limit / the leader should keep working and delegating to Qwens"
-  > "it's getting interpreted as 'stop work'"
+  Owner rule: just do not use Claude followers when getting to the 95%/7d limit; the
+  leader keeps working and delegating to Qwens, since the rule was being read as stop work.
 - Endgame (`mates followers` says "endgame": the last 3 hours before the weekly
   reset): what is left of the week is spent at will on productive work, with no pace
   line until the reset (owner rules, 2026-11-17, 2026-11-24 and 2026-12-01: don't burn
@@ -197,7 +195,7 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Qwen's work that you finish and merge yourself (its diff applied, then fixed): close
   the task with `mates discard N --fixed --share P` (logged `accepted-with-fixes`, not
   escalated; P is the share, 0-100, of the task Qwen completed, each part weighed by how
-  hard it was: "assign a completion percentage, weighed by difficulty"). Give an
+  hard it was: assign a completion percentage, weighed by difficulty). Give an
   escalation its share too: `mates discard N --share P`.
   and log your part with `mates log-route claude-self "<what you fixed>" "<why>" --for <task id>`.
 - `mates list` shows the panes; `mates log` the audit log. `mates add` opens

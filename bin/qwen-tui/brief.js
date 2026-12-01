@@ -1,7 +1,7 @@
-// mates: OpenCode's side panel shows either Qwen's todo list or a short brief, never both (Wai,
-// 2026-11-18: "show the overall plan and/or the instigating prompt in that Qwen panel", then
-// "show TODO expanded OR short brief, not both / todo > brief"), right under the panel's title
-// (Wai, 2026-11-20: "move todo in the qwen right pane right under title"): OpenCode's own todo
+// mates: OpenCode's side panel shows either Qwen's todo list or a short brief, never both (owner
+// rules, 2026-11-18: show the overall plan and/or the instigating prompt in that Qwen panel, the todo
+// expanded or the short brief, not both, todo first), right under the panel's title
+// (owner rule, 2026-11-20: the todo goes right under the title): OpenCode's own todo
 // section sits below Context and LSP, so tui.json turns it off and this draws the list, expanded,
 // while any item is open, the same rule OpenCode's used. Until then it shows the first line of the lead's
 // brief, which mates writes to a folder bin/qwen mounts read-only at /opt/mates-brief, so Qwen

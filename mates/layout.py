@@ -2,7 +2,7 @@
 
 The first Qwen pane splits off the lead (taking half the window); every next one splits the
 bottom-most Qwen pane downward, so the Qwen panes stack top to bottom in that one column
-(Wai, 2026-11-16: "I prefer splitting the qwen panes horizontally rather than vertically now";
+(owner rule, 2026-11-16: split the Qwen panes horizontally, not vertically;
 side-by-side columns kept getting too narrow for OpenCode). `even_qwen_panes` evens out their
 heights after `mates add` or a launch. `pane_widths` saves the pane order (and each pane's
 width) and `restore_widths` puts back the lead's width after a restore.

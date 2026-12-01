@@ -346,7 +346,7 @@ check "OpenCode grep and glob tools follow the host's /usr/bin/rg ($want)" '[ "$
 tp=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["plugin"])' "$T/repo/oc-tui.json" 2>/dev/null)
 check "the TUI config loads the no-logo, brief and context plugins" '[ "$tp" = "['\''file:///opt/qwen-tui/no-logo.js'\'', '\''file:///opt/qwen-tui/brief.js'\'', '\''file:///opt/qwen-tui/context.js'\'']" ]'
 check "the no-logo plugin is readable in the sandbox" 'grep -q home_logo "$T/repo/oc-nologo.js"'
-# No OpenCode prompt may wait on Wai (2026-11-11: "should ask claude instead of me"): every "ask"
+# No OpenCode prompt may wait on Wai (owner rule, 2026-11-11: Qwen asks Claude, not her): every "ask"
 # becomes "deny", and Qwen asks the lead. The real OpenCode resolves the rules (last match wins).
 # The lead's proofs (/opt/proofs, read-only) must be readable by OpenCode's tools, not only by bash.
 # shellcheck disable=SC2012  # a version sort of fixed names
@@ -431,9 +431,9 @@ check "sandbox-test: the clipboard relay still works (write reached pbcopy)" 'gr
 check "sandbox-test: clipboard read stays blocked" 'grep -qF "clipboard read: blocked" <<<"$st"'
 check "sandbox-test left no probe files in git" '[ -z "$(find "$T/repo/.git" -name '\''qwen-probe*'\'')" ]'
 
-# --- run by hand: only a git repo under ~/src (Wai, 2026-11-18: "only allow subfolders under ~/src,
-# otherwise refusal is correct"; "qwen should not be running in ~/src directly, only subfolders
-# that are git repos") ---------------------------------------------------------------------------
+# --- run by hand: only a git repo under ~/src (owner rule, 2026-11-18: only git repos under ~/src;
+# otherwise refusing is correct; qwen should not be running in ~/src directly, only in subfolders
+# that are git repos) ---------------------------------------------------------------------------
 mkdir -p "$T/plain/deep"; echo x > "$T/plain/deep/f.txt"
 ( cd "$T/plain/deep" && "$QWEN" exec -- true ) 2>"$T/plain.err"; rc=$?
 check "by hand, a folder under ~/src in no repo: refused" '[ "$rc" != 0 ] && grep -q "run qwen inside a git repo under" "$T/plain.err"'
@@ -464,8 +464,8 @@ check "hide list: still there on the host" 'grep -qx SECRET "$T/repo/private/log
 check "hide list: the rest of the repo is untouched" '[ "$rc" = 0 ] && grep -qx hi "$T/hide2.out"'
 rm -rf "$T/repo/private" "$T/repo/notes.txt"
 
-# --- run by hand: the web (Wai, 2026-11-18: "when I start qwen on my own, it should have network
-# access"), through the egress proxy only; mates (QWEN_ROOT) and exec stay offline --------------
+# --- run by hand: the web (owner rule, 2026-11-18: a Qwen she starts on her own gets network access),
+# through the egress proxy only; mates (QWEN_ROOT) and exec stay offline --------------
 hostnet=$(readlink /proc/self/ns/net)
 echo 'TOKEN=s3cret' > "$T/repo/.env"; mkdir -p "$T/repo/sub/k"; echo 'PRIVATE' > "$T/repo/sub/k/id_ed25519"
 echo 'keep' > "$T/repo/.env.example"

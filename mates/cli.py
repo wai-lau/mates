@@ -41,7 +41,7 @@ import session
 import tasklog
 from gitsafe import GitError, git_safe
 
-IDLE_CLOSE_S = 600  # Wai, 2026-11-27: "we should be more aggressive with closing them to save resources" (was 30 min)
+IDLE_CLOSE_S = 600  # owner rule, 2026-11-27: close them more aggressively to save resources (was 30 min)
 REAP_POLL_S = 300
 
 # {worktree}: the pane's worktree, the same path inside the sandbox. OpenCode's write tool takes an absolute
@@ -67,8 +67,8 @@ def _log_despite_load(root, reason, command):
 
 
 def _load_guard(root, despite, command):
-    """Refuse to start Qwen generating while the machine is loaded (Wai, 2026-11-29: "avoid qwen
-    when system load is high" and "should be a global mates thing"). `--despite-load` goes
+    """Refuse to start Qwen generating while the machine is loaded (owner rule, 2026-11-29: avoid Qwen when
+    system load is high, as a global mates thing). `--despite-load` goes
     ahead, says so and logs it."""
     reason = loadguard.load_refusal()
     if reason is None:

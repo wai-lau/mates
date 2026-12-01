@@ -1,5 +1,5 @@
 // mates: what a Qwen session would have cost at the lead's price (context.js shows it as "$X saved").
-// Wai, 2026-12-01: "the rate should be whatever model the leader is using". mates writes the lead's
+// Owner rule, 2026-12-01: the rate is whatever model the leader is using. mates writes the lead's
 // model and prices (per million tokens) to /opt/mates-brief/price.json (mates/leadprice.py); until
 // then, or if it is unreadable, Claude Opus 5.5's: $4 input, $0.20 cache read, $20 output.
 import { readFileSync } from "node:fs"

@@ -1,8 +1,8 @@
 """CPU-load guard and model unload for Qwen work.
 
 Wai, 2026-11-29 (the desktop lagged: the 27B model sat 16% on the CPU, three cores of
-llama-server, CPU pressure at 40%): "avoid qwen when system load is high" and "should be a
-global mates thing".
+llama-server, CPU pressure at 40%): avoid Qwen when system load is high, as a
+global mates thing.
 
 `check_load` is what `mates send` and `mates answer` call before they start Qwen generating.
 The signal is CPU pressure stall information (/proc/pressure/cpu, the "some avg60" percent):

@@ -1,5 +1,5 @@
-# Wai: "daily retro should run at 4:30 AM if the computer is on, if not it should run
-# as soon as it can". Persistent=true runs a missed 4:30 at the next start of the user
+# owner rule: the daily retro runs at 4:30 AM if the computer is on, and if not, as soon as it can.
+# Persistent=true runs a missed 4:30 at the next start of the user
 # systemd; with no --date the retro covers every finished day that has no retro yet.
 [Unit]
 Description=mates daily retro at 04:30

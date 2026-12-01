@@ -89,7 +89,7 @@ def test_runtime_planted_link_not_trusted(tmp_path, private_dir):
 
 
 # --- the build runs in its own sandbox (Wai, 2026-11-11: the sandboxed-install option, then
-# "PII and stuff must never enter the sandbox"). Internet only through qwen-relay egress (package
+# PII and the like must never enter the sandbox). Internet only through qwen-relay egress (package
 # registries on port 443), only the script and its named lockfiles from the base commit, in a
 # throwaway copy, $MATES_RUNTIME at its final path; no home, no tokens, no host loopback.
 

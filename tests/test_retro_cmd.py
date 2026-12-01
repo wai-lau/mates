@@ -156,7 +156,7 @@ def test_retro_allows_slash_words(rt):
 
 
 def test_retro_has_no_lesson_count_cap(rt):
-    """Wai, 2026-11-16: "we should allow as many lessons as Claude can handle"."""
+    """Owner rule, 2026-11-16: allow as many lessons as Claude can handle."""
     rt.line("2026-11-09")
     rt.reply(add=["x" * 301, "y" * 300] + [f"lesson number {i}" for i in range(25)])
     assert rt.run("--date", "2026-11-09")[0] == 0
@@ -209,8 +209,7 @@ def test_retro_appends_proposals_new_file(rt):
 
 
 def test_retro_appends_and_retires_lessons(rt):
-    """Wai, 2026-11-16: "The agent that runs the retro should be the one to append the lessons,
-    do this without waiting for approval"."""
+    """owner rule, 2026-11-16: the agent that runs the retro appends the lessons itself, without waiting for approval."""
     rt.lessons.write_text("## Lessons\n\n- old lesson one\n- old lesson two\n- old lesson three\n")
     rt.git("commit", "-qam", "lessons")
     rt.line("2026-11-09")

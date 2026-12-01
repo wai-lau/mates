@@ -240,8 +240,8 @@ def test_model_relay_refuses_ambiguous_requests(model_relay, raw):
     assert _http(sock, raw).startswith(b"HTTP/1.1 4") and got == []
 
 
-# --- Wai's own qwen goes first (Wai, 2026-11-18: "ensure that any qwen I run myself takes
-# priority over follower qwens"; her pick: stop a follower reply that is running, start it over
+# --- Wai's own qwen goes first (owner rule, 2026-11-18: any Qwen she runs herself takes priority over
+# follower Qwens; her pick: stop a follower reply that is running, start it over
 # after hers). All model relays share --slots; hers (--priority) holds a claim per chat request.
 
 class _Slow(socketserver.BaseRequestHandler):
@@ -372,8 +372,8 @@ def test_clip_text_keeps_plain_text_and_bad_bytes_safe():
     assert relay.clip_text(b"caf\xc3\xa9 \xff") == "café �".encode()
 
 
-# --- egress --web: a hand-launched qwen (Wai, 2026-11-18: "when I start qwen on my own, it
-# should have network access"). Any host, but still only port 443 at a public address.
+# --- egress --web: a hand-launched qwen (owner rule, 2026-11-18: a Qwen she starts on her own gets network
+# access). Any host, but still only port 443 at a public address.
 @pytest.fixture
 def web(private_dir):
     sock = private_dir / "web.sock"

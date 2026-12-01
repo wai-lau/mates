@@ -89,8 +89,8 @@ def send(args):
         cli.die("--summary must be one line of 1 to 120 characters")
     h = usage.read()
     if h.get("endgame") and h.get("on"):
-        # Turbo mode (Wai, 2026-11-24: "make sure to move all workloads out of qwen into Claude
-        # subagents during this time"): the last hours before the weekly reset, unused Claude usage
+        # Turbo mode (owner rule, 2026-11-24: move all workloads out of Qwen into Claude subagents during
+        # this time): the last hours before the weekly reset, unused Claude usage
         # is lost at the reset, so Claude subagents do the work Qwen would have done.
         cli.die(f"turbo mode: {h['to_reset'] / 3600:.1f} h to the weekly reset and Claude usage is under the "
                 "pace line, so give this task to a Claude subagent instead of Qwen (and hand over any open "
@@ -291,7 +291,7 @@ def wait(args):
     p.add_argument("--timeout", type=float, default=cli.WAIT_DEFAULT_S)
     a = p.parse_args(args)
     root = cli._lead_root()
-    # One wait per pane (Wai, 2026-11-18: leads opened "a bunch of shells", two waits on one
+    # One wait per pane (Wai, 2026-11-18: leads opened a bunch of shells, two waits on one
     # pane in the same minute). A second one steps aside at once with exit 0, so no rerun loop
     # spins on it; the lock goes with this process.
     lock = cli.wait_lock_path(root, a.n)

@@ -22,8 +22,8 @@ def test_first_qwen_splits_lead_half():
 
 
 def test_next_qwen_splits_the_bottom_one_downward():
-    """Wai, 2026-11-16: "I prefer splitting the qwen panes horizontally rather than
-    vertically now": the Qwen panes stack in one column (-v, a divider across)."""
+    """owner rule, 2026-11-16: split the Qwen panes horizontally, not vertically: the Qwen panes stack in
+    one column (-v, a divider across)."""
     argv = layout.split_qwen("%lead", ["%2", "%3"], "/r", "qwen")
     assert "-v" in argv and "-h" not in argv
     assert argv[argv.index("-t") + 1] == "%3"

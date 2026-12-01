@@ -94,8 +94,8 @@ nothing to guess.
   folder and the worktree's `.git` file are read-only (Task 1). `git status`
   and `git diff` still work there.
 - **Panes:** Claude takes the left half. Each Qwen pane opens with
-  `tmux split-window -h` (side by side; Wai: "make sure claude opens them with
-  vertical split"). Nothing re-tiles, and Wai resizes panes by hand. This
+  `tmux split-window -h` (side by side; owner rule: Claude opens them with a vertical split). Nothing
+  re-tiles, and Wai resizes panes by hand. This
   replaces the grid and its 25-column minimum.
 - **Worktrees:** `<repo>/.claude/worktrees/mates-qwen-<n>`, on branch
   `mates/qwen-<n>`, made from the lead's committed HEAD. `.mates/` and
@@ -330,8 +330,8 @@ Task 1.
 
 ### Task 2: Pane splits
 
-Wai, 2026-11-10: "I know how to resize panes with a shortcut, it's OK, just
-make sure claude opens them with vertical split", meaning vim-style side by
+owner rule, 2026-11-10: she can resize panes with a shortcut herself; just make Claude open them with a
+vertical split, meaning vim-style side by
 side, which is `tmux split-window -h`. There is no grid, no re-tiling and no
 `mates layout`. Wai resizes panes by hand.
 
@@ -871,8 +871,8 @@ side, which is `tmux split-window -h`. There is no grid, no re-tiling and no
   `Environment=PATH=%h/bin:%h/.local/bin:/usr/bin:/bin` (systemd does not
   expand `~`; `%h` is the home folder), so `claude` is found.
 - The timer: `OnCalendar=*-*-* 04:30:00` with `Persistent=true` (user lingering is on).
-  Wai: "daily retro should run at 4:30 AM if the computer is on, if not it should run
-  as soon as it can". `Persistent=true` makes a missed 4:30 run fire at the next
+  owner rule: the daily retro runs at 4:30 AM if the computer is on, and if not, as soon as it can.
+  `Persistent=true` makes a missed 4:30 run fire at the next
   start of the user systemd (WSL started, or the machine booted). With no `--date`,
   the retro covers every day since the last retro file, up to yesterday, so a
   late or skipped run loses nothing.

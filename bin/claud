@@ -4,7 +4,7 @@
 #   claud [--dry-run] [--model M] [task...]
 #       Wai's own command: she runs it as `! claud` in a lead session (any shell in a tmux pane
 #       of a git repo works). Leads never run it; their followers are Agent-tool subagents,
-#       gated by `mates followers` (Wai, 2026-11-27: "yes claud is a me-only command").
+#       gated by `mates followers` (owner rule, 2026-11-27: claud is a me-only command).
 #       The follower is an interactive Claude session (through the claude() wrapper in ~/.zshrc,
 #       so it gets private.md and its own prompt colour) in .claude/worktrees/claude-<n> of the
 #       main checkout, named claude-<n>. With a task, its first prompt is that task plus who
@@ -12,8 +12,8 @@
 #       --model picks the follower's model (haiku, sonnet, opus...). --dry-run prints the tmux
 #       argv instead of running it.
 #
-# Wai, 2026-11-27: "I also want a way to start a claude follower in a vertical split to the
-# right / maybe a `! claud` in a working leader".
+# owner rule, 2026-11-27: a way to start a Claude follower in a vertical split to the right, maybe a `!
+# claud` in a working leader.
 set -uo pipefail
 die() { echo "claud: $*" >&2; exit 1; }
 

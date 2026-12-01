@@ -55,9 +55,9 @@ resolve_repo() { # sets TOP, GITADMIN (this checkout's git dir), GITDIR (the sha
     case "$cwd/" in "$root"/*) ;; *) die "refusing: $cwd is not inside QWEN_ROOT ($root)" ;; esac
   else
     case "$cwd/" in */.mates/*) die "refusing to find the repo from inside a .mates folder (set QWEN_ROOT)" ;; esac
-    # Run by hand, qwen mounts only a git repo under ~/src (Wai, 2026-11-18: "only allow subfolders
-    # under ~/src, otherwise refusal is correct", then "qwen should not be running in ~/src
-    # directly, only subfolders that are git repos": a repo's history shows and undoes every edit).
+    # Run by hand, qwen mounts only a git repo under ~/src (owner rule, 2026-11-18: only git repos under
+    # ~/src; otherwise refusing is correct, then qwen should not be running in ~/src
+    # directly, only in subfolders that are git repos): a repo's history shows and undoes every edit).
     # QWEN_SRC moves that folder, for the tests. The .git search stops at the project's top folder,
     # ~/src/<name>: above it is $HOME, itself a repo.
     src=$(rp "${QWEN_SRC:-$HOME/src}") || die "run qwen from a project under ~/src (there is no ${QWEN_SRC:-$HOME/src})"

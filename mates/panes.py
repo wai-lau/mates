@@ -91,8 +91,8 @@ def add(args):
         state["qwens"].append(q)
     cli.save_state(root, state)
 
-    # Even out the Qwen panes' heights in their column (Wai, 2026-11-16: "I prefer splitting the
-    # qwen panes horizontally rather than vertically now").
+    # Even out the Qwen panes' heights in their column (owner rule, 2026-11-16: split the Qwen panes
+    # horizontally, not vertically).
     try:
         resizes, warning = layout.even_qwen_panes({lead: "lead", **found, pane: q["n"]})
     except RuntimeError as e:

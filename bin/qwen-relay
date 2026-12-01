@@ -20,12 +20,12 @@ address, so a name that resolves to loopback, the LAN or the WSL host never
 connects: local services stay out of reach (emet's MCP server listens on
 127.0.0.1). Each tunnel, allowed or refused, is one line on stderr.
 
-With --web (a qwen Wai launched by hand: "when I start qwen on my own, it should
-have network access") any host passes, still only port 443 at a public address:
+With --web (a qwen Wai launched by hand: a Qwen she starts on her own gets network access) any host passes,
+still only port 443 at a public address:
 the web, never loopback, the LAN, the WSL host or the owner's Ollama.
 
-Wai's own qwen goes first on the model (Wai, 2026-11-18: "ensure that any qwen I run myself
-takes priority over follower qwens"; her pick: stop a follower reply that is running and start
+Wai's own qwen goes first on the model (owner rule, 2026-11-18: any Qwen she runs herself takes priority
+over follower Qwens; her pick: stop a follower reply that is running and start
 it over after hers). Ollama answers one request at a time. Every `out` relay shares --slots:
 hers (--priority) holds a lock on its claim file there for each chat request and stamps it when
 the request ends, so for PRIORITY_GRACE_S after it (the tool calls between her requests) no

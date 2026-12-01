@@ -12,7 +12,7 @@
 #   qwen sandbox-test      print what the sandbox can and cannot reach (no agent)
 #   qwen shell [bash args] a bash inside the sandbox (no agent), to look around
 #
-# The sandbox (Wai: "always run the qwen in a bwrap whatever the setup"):
+# The sandbox (owner rule: always run Qwen in a bwrap, whatever the setup):
 #   - sees the current git repo read-write (plus its git dir if that lives
 #     elsewhere, e.g. a submodule or worktree), with .git/hooks and .git/config
 #     read-only so nothing written there can run later outside the sandbox;
@@ -23,7 +23,7 @@
 #     write-only one to the clipboard (`xclip` inside runs bin/qwen-clip, which hands
 #     the text to pbcopy outside; reading the clipboard is refused). Started by hand
 #     (no QWEN_ROOT), the agent, `qwen shell` and `qwen sandbox-test` also get the web
-#     (Wai, 2026-11-18: "when I start qwen on my own, it should have network access"):
+#     (owner rule, 2026-11-18: a Qwen she starts on her own gets network access):
 #     an HTTPS proxy over one more socket (qwen-relay egress --web), port 443 at public
 #     addresses only, so loopback services, the LAN, the WSL host and Ollama's own API
 #     stay out of reach; every tunnel is logged to $STATE/web.log. Secret-looking files
@@ -36,8 +36,8 @@
 #     needs another file. Secrets (~/.ssh, ~/.gnupg, ~/.secrets, ~/.claude,
 #     ~/.config/gh, .env*, *.pem, *.key, .credentials*) are refused;
 #   - gets short digests of ~/.claude/CLAUDE.md and the repo's CLAUDE.md as
-#     standing instructions (Wai: "load both", then "the CLAUDE.mds are usually
-#     huge"). Claude writes each digest once per change of its source (one small
+#     standing instructions (owner rule: load both, as digests, since the CLAUDE.mds are usually
+#     huge). Claude writes each digest once per change of its source (one small
 #     `claude -p` call, prompt in bin/qwen-digest-prompt.md); they are cached in
 #     ~/.config/qwen/digests/<hash>.md and never written into the repo;
 #   - keeps OpenCode sessions per repo ($STATE/opencode/<repo key>), so no other repo's sessions are visible;
@@ -47,7 +47,7 @@
 # The server's port is never fixed: a running private Ollama is found from its
 # own environment (OLLAMA_HOST in /proc/<pid>/environ); a new one takes the last port
 # if free ($STATE/server.port), else any. Qwen wins the 5070 Ti from Charlie (hosaka's quality voice), and only Charlie: nicole
-# keeps running on the GTX 1660 beside it (Wai, 2026-11-27, "narrow the lock to Charlie"). The
+# keeps running on the GTX 1660 beside it (owner rule, 2026-11-27: narrow the lock to Charlie). The
 # server and each OpenCode run hold a lock in $STATE/locks/<pid>; while one is live, hosaka
 # starts nicole-only and refuses homo.
 #
@@ -383,7 +383,7 @@ host=$(start_server)
 # no network, so every call was a wasted turn (~22 across three repos, 2026-11-11/12): then they
 # are off and Qwen searches with bash grep/find.
 # OPENCODE_TUI_CONFIG: a TUI plugin that hides the big home-screen logo (bin/qwen-tui).
-# permission: no prompt may wait on Wai ("should ask claude instead of me"), so every rule OpenCode
+# permission: no prompt may wait on Wai (owner rule: Qwen asks Claude, not her), so every rule OpenCode
 # would "ask" (paths outside the repo and /tmp, .env reads, repeated calls, its question and
 # plan-mode tools) is "deny"; qwen-sandbox.md tells Qwen to ask the lead instead.
 cfg='{

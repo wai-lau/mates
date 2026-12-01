@@ -33,9 +33,9 @@ def _footer(lines, border):
     return " ".join(lines[border + 1:] if border is not None else lines[-3:])
 
 
-# OpenCode's side panel (session title, context, cost) stays open (Wai, 2026-11-18: "always have
-# the right pane open for Qwen like now, it should take priority over the chat window / ctrl+x b,
-# is the shortcut to open the panel if the pane is ever resized too small to have both"). With the
+# OpenCode's side panel (session title, context, cost) stays open (owner rule, 2026-11-18: always have the
+# right pane open for Qwen like now, taking priority over the chat window; ctrl+x b is the shortcut to open
+# the panel if the pane is ever resized too small to have both). With the
 # panel hidden, OpenCode 1.19.5 moves the context figure ("37.9K (5%)") into the footer. But a
 # wide, short pane (168x26, 2026-11-18) shows the figure there with the panel open too, and then
 # the panel's own last line, "• OpenCode 1.19.5", sits at the end of the same row: reading that
@@ -149,8 +149,8 @@ BSPACE_MARGIN = 20  # extra Backspaces past the text: the rows may hide spaces a
 BSPACE_CHUNK = 200  # keys per tmux send-keys call
 
 
-# A chat squeezed by OpenCode's side panel (Wai, 2026-11-18: "close pane, send work, then reopen
-# pane"): the panel keeps about 44 columns and the chat shrinks, and under CHAT_MIN columns the
+# A chat squeezed by OpenCode's side panel (owner rule, 2026-11-18: close the pane, send the work, then
+# reopen the pane): the panel keeps about 44 columns and the chat shrinks, and under CHAT_MIN columns the
 # input box cannot be read (its placeholder is cut and reads as typed text). _box_guard then
 # closes the panel (Ctrl+X B) for this command; send and answer reopen it when they finish.
 CHAT_MIN = 30
@@ -167,8 +167,8 @@ def _chat_squeezed(lines):
 
 def _focus_lead():
     """Make the lead the active pane of its window: the tmux tab shows the active pane's title
-    (Wai, 2026-11-18: "after using Qwen pane, always refocus Leader pane so that the tmux titles
-    are accurate"). It never switches the window Wai is looking at."""
+    (owner rule, 2026-11-18: after using a Qwen pane, always refocus the Leader pane so the tmux titles are
+    accurate). It never switches the window Wai is looking at."""
     import contextlib
     with contextlib.suppress(Exception):
         lead = session.find_lead(cli._lead_root())

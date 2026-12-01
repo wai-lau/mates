@@ -1,6 +1,6 @@
 """Restart and runtime commands: restart one idle pane, build and apply a runtime, toggle parallel."""
-# Wai, 2026-11-11: "allow the leader to install things to that Qwen can run", the sandboxed-install
-# option, and "Ensure that Claude doesn't just install whatever Qwen tells it to". The lead commits
+# Owner rules, 2026-11-11: the leader may install things so that Qwen can run (the sandboxed-install
+# option), and Claude must not just install whatever Qwen tells it to. The lead commits
 # .mates/runtime.sh (or a public repo's local recipe); this builds it in the build sandbox
 # (runtime.py: only its lockfiles go in, only package registries come out), logs why, and restarts
 # the Qwen panes on it.

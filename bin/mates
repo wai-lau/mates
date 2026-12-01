@@ -81,8 +81,8 @@ go_to() { # show window $1 and stop; $2 says why
 # reporting, key modes): with mouse reporting left on, every mouse move types junk into the shell
 # (2026-11-18: a killed lead's pane filled with "35;127;45M..." and zsh ran it as commands).
 # The kitty keyboard mode is popped all the way (<100u) and zeroed (=0;1u): left on, Ctrl+C
-# arrives as an escape code instead of interrupting (Wai, 2026-11-18: "make sure that we leave the
-# mouse tracking mode or whatever is making it not possible for me to ctrl+c").
+# arrives as an escape code instead of interrupting (owner rule, 2026-11-18: leave the mouse tracking mode,
+# or whatever stops her from using ctrl+c).
 reset_term() {
   stty sane 2>/dev/null  # a SIGKILLed claude leaves the tty raw
   printf '\033[?1049l\033[?25h\033[0m\033[?2004l\033[?1004l\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[<100u\033[=0;1u\033[>4m' 2>/dev/null
@@ -132,7 +132,7 @@ run_lead() { # this pane becomes the lead: cli.py starts the Qwen panes, then cl
       sid=$(head -1 "$rf"); note=$(tail -n +2 "$rf"); rm -f "$rf"
     elif crashed "$rc" && [ $((SECONDS - started)) -ge "$CRASH_MIN_S" ]; then
       # Claude Code died on a signal (2026-11-18: Bun 1.4.4 segfaults, exit 139, after hours; Wai:
-      # "it's happening a lot"). Bring it back on the same conversation instead of a shell, unless
+      # it happens a lot). Bring it back on the same conversation instead of a shell, unless
       # it keeps crashing (CRASH_MAX in CRASH_WINDOW_S) or died within CRASH_MIN_S of starting.
       crashes+=("$SECONDS")
       while [ "${#crashes[@]}" -gt 0 ] && [ $((SECONDS - crashes[0])) -gt "$CRASH_WINDOW_S" ]; do crashes=("${crashes[@]:1}"); done

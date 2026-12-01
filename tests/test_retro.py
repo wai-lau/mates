@@ -98,7 +98,7 @@ def test_retro_appends_up_to_the_size_cap_and_skips_repeats(rt, monkeypatch):
 
 
 def test_retro_merges_overlapping_lessons(rt):
-    """Wai, 2026-11-16: "try to merge lessons if relevant"."""
+    """Owner rule, 2026-11-16: try to merge lessons if relevant."""
     _old_lessons(rt, 5)
     rt.line("2026-11-09")
     rt.reply(merge=[{"lessons": [2, 4], "into": "old lessons 1 and 3 in one"},
@@ -177,8 +177,8 @@ def test_current_lessons_pass_the_guard():
     assert lessons and [l for l in lessons if retro.check_lesson(l, set())] == []
 
 
-# Lessons in groups (Wai, 2026-11-16: "can you categorize and group the lessons?", then "well allow
-# the retro to regroup, but reuse a group if it makes sense").
+# Lessons in groups (owner rules, 2026-11-16: categorize and group the lessons; the retro may
+# regroup, but reuses a group if it makes sense).
 def _groups(rt):
     """The lessons file as [(group, [lessons])]."""
     out = []

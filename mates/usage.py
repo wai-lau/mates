@@ -1,8 +1,8 @@
 """Claude usage left under Wai's pace cap, for Claude followers.
 
-Wai, 2026-11-16: "remember the thing about using stronger agents for complex problems or
-increasing throughput? / enable using Claude followers if there is more than one day worth
-of usage left under the pace-snooze". The pace cap (~/.claude/hooks/pace-cap.py, snoozed
+owner rule, 2026-11-16: use stronger agents for complex problems or for more throughput; enable Claude
+followers if there is more than one day's worth of usage left under the pace-snooze. The pace cap
+(~/.claude/hooks/pace-cap.py, snoozed
 with `pace-snooze`) starts one day's share up and rises evenly; the followers' line is the even
 one, without that day (owner rule, 2026-12-01): 95 % times the share of the 7-day window elapsed. How many Claude followers
 may run at once (0 to MAX_FOLLOWERS) scales with how far usage is under that line (full at one
@@ -24,9 +24,9 @@ DAY_SHARE = RESERVE / 7
 FIVE_HOUR_MAX = 75.0
 FIVE_HOUR_EASY = 25.0  # the 5-hour window allows full aggressiveness up to here, then less, linearly
 MAX_FOLLOWERS = 4  # Claude followers at once at full aggressiveness
-# The last ENDGAME_S before the weekly reset (Wai, 2026-11-17: "when there are 3 hours before
-# weekly usage refreshes, try to set a pace to reach 99% usage when the usage refreshes, don't
-# arbitrarily burn, but significantly downweight model costs during this time"): a pace line
+# The last ENDGAME_S before the weekly reset (owner rule, 2026-11-17: when there are 3 hours before weekly
+# usage refreshes, set a pace to reach 99% usage at the refresh; do not burn arbitrarily, but significantly
+# downweight model costs during this time): a pace line
 # rises from RESERVE at the window's start to ENDGAME_TARGET at the reset, and followers are on
 # while usage is under it. (The owner's own prompt cap, ~/.claude/hooks/pace-cap.py, has its own line,
 # which rises to 100 % at the reset since 2026-12-01.)
@@ -41,8 +41,8 @@ def snooze_path():
 
 def _snoozed_until(now):
     """When Wai's pace-snooze ends (epoch s), or None when it is not on. A snooze means work
-    through the paced limits (Wai, 2026-11-18: "for pace-snooze, if I've toggled it on, it means
-    work through paced limits / no Claude followers still applies though")."""
+    through the paced limits (owner rule, 2026-11-18: for pace-snooze, if toggled on, work through paced
+    limits; the no-Claude-followers rule still applies)."""
     try:
         until = float(snooze_path().read_text().strip())
     except (OSError, ValueError):
@@ -101,7 +101,7 @@ def read(path=None, now=None):
 
 KEEP_WORKING = ("No new Claude subagents; keep working now: Qwen is your follower, so hand it what you would "
                 "hand a Claude follower when a red check proves it done, and do the rest yourself")
-# Qwen is never paced (Wai, 2026-11-20: "qwen is always allowed as a follower! qwen needs no pace"):
+# Qwen is never paced (owner rule, 2026-11-20: Qwen is always allowed as a follower and needs no pace):
 # a bare "followers off" read as Qwen off too, and both leads sent Qwen nothing for a day.
 QWEN = "Qwen followers: always on, no pace. "
 
@@ -110,9 +110,9 @@ def report(h):
     """One line for the lead (plus a note when Wai has snoozed the pace cap)."""
     line = _report(h)
     if h.get("snoozed_until"):
-        # First, so the allowance figures after it never read as "wait" (Wai, 2026-11-18, to a lead
-        # that scheduled a later pickup while snoozed: "NO / pace-snooze is on, means keep working,
-        # just don't launch Claude followers").
+        # First, so the allowance figures after it never read as "wait" (owner rule, 2026-11-18, after a lead
+        # scheduled a later pickup while snoozed: pace-snooze on means keep working, just do not
+        # launch Claude followers).
         line = (f"pace cap snoozed until {time.strftime('%H:%M', time.localtime(h['snoozed_until']))}: keep "
                 "working now through the paced limits, with Qwen and yourself; never wait for the allowance. "
                 "Claude followers still follow this switch: " + line)

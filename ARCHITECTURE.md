@@ -163,9 +163,9 @@ the build log. Adding a registry means changing the code.
   they use Wai's Claude subscription login, which stays outside.
 - Any network traffic beyond the relays above, in every sandbox mates starts.
   The one exception is `qwen` that Wai runs herself (no `QWEN_ROOT`): its
-  agent, `qwen shell` and `qwen sandbox-test` also get the web (Wai,
-  2026-11-18: "when I start qwen on my own, it should have network access",
-  then "try to make it as safe as possible"). The sandbox keeps its own empty
+  agent, `qwen shell` and `qwen sandbox-test` also get the web (owner rule, 2026-11-18: a Qwen she starts
+  on her own gets network access,
+  and make it as safe as possible). The sandbox keeps its own empty
   network; HTTPS goes through one more socket to `qwen-relay egress --web`,
   which tunnels to port 443 of any public address, so loopback services, the
   LAN, the WSL host and Ollama's raw API stay out. Every tunnel is logged to
@@ -183,19 +183,18 @@ the build log. Adding a registry means changing the code.
   remind the lead, and `mates requests` shows and clears them
   (`mates/leadrequests.py`). `qwen exec`
   stays offline.
-  Run by hand, `qwen` mounts only a git repo under `~/src` (Wai, 2026-11-18:
-  "only subfolders that are git repos"); anywhere else it refuses.
+  Run by hand, `qwen` mounts only a git repo under `~/src` (owner rule, 2026-11-18: only git repos);
+  anywhere else it refuses.
 - Paths listed in `~/.config/qwen/hide`, in any sandbox: each is covered by an
   empty folder or file. It starts with `~/src/emet/data`, emet's raw logs,
   which Wai can read and so a `qwen` she runs in that checkout could too.
 - The checkout, during a build. Only the script and the lockfiles it names,
   read from the commit, enter the build sandbox; an uncommitted or ignored file
   never does (`mates/runtime.py:_stage`). Its passwd file names only a `build`
-  user. The code comment quotes Wai: "PII and stuff must never enter the
-  sandbox".
+  user. The code comment quotes owner rule: PII and the like must never enter the sandbox.
 
-Wai's own `qwen` goes first on the model (Wai, 2026-11-18: "ensure that any qwen I run
-myself takes priority over follower qwens"). The model server answers one request at a time,
+Wai's own `qwen` goes first on the model (owner rule, 2026-11-18: any Qwen she runs herself takes priority
+over follower Qwens). The model server answers one request at a time,
 and every model relay shares `$STATE/slots`. Hers (`--priority`) holds a claim there while
 her request runs and for 20 seconds after it, the tool calls between her requests. A follower's
 relay holds a new request while a claim is live, and cuts a reply already running: the model
@@ -331,8 +330,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 The first Qwen pane splits the lead's pane in half, to the right
 (`split-window -h -l 50%`). Each later one splits the bottom Qwen pane downward
 (`split-window -v`), so the Qwen panes stack in one column, top to bottom
-(`mates/layout.py:split_qwen`). The comment there quotes Wai: "I prefer
-splitting the qwen panes horizontally rather than vertically now".
+(`mates/layout.py:split_qwen`). The comment there quotes owner rule: split the Qwen panes horizontally, not vertically.
 
 ```mermaid
 flowchart LR
@@ -401,8 +399,7 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   `qwen stop` restarts it with Charlie when homo was asked.
 - OpenCode runs with every tool allowed, since the sandbox is the limit. Web
   fetch and search are off (web fetch is on in a hand launch), and every rule that would stop to ask is `deny`, so
-  no prompt waits on Wai (the `cfg` block; its comment quotes Wai: "should ask
-  claude instead of me").
+  no prompt waits on Wai (the `cfg` block; its comment quotes owner rule: Qwen asks Claude, not her).
 - Qwen's standing instructions are `bin/qwen-sandbox.md` (no internet, ask
   instead of installing, the `[from Claude]` protocol) and the two digests.
 
@@ -447,8 +444,8 @@ closed with `closed_load` set, so `mates add` reopens it later.
 `deploy/mates-retro.timer` fires daily at 04:30 with `Persistent=true`, so a
 missed run happens at the next start of the user's systemd.
 `deploy/mates-retro.service` runs `%h/bin/mates retro`. The comment there quotes
-Wai: "daily retro should run at 4:30 AM if the computer is on, if not it should
-run as soon as it can". [Section 6](#6-the-learning-loop) covers what it does.
+owner rule: the daily retro runs at 4:30 AM if the computer is on, and if not, as soon as it can. [Section
+6](#6-the-learning-loop) covers what it does.
 
 ## 3. A task's lifecycle
 
@@ -912,11 +909,9 @@ Every task goes one of three ways:
 | `claude-subagent` | a Claude follower: a subagent from the lead's own Agent tool | `mates log-route claude-subagent` |
 
 The rules are prompt text in `mates/lead.md`, which is part of every lead's
-system prompt; the code enforces the parts it can. The rule as `mates/lead.md`
-quotes Wai:
-
-> "hand everything with a clear auditable outcome to Qwen / complex reasoning
-> with divergent outcomes go to Claude"
+system prompt; the code enforces the parts it can. The owner's rule, as `mates/lead.md`
+states it: hand everything with a clear auditable outcome to Qwen; complex reasoning
+with divergent outcomes goes to Claude.
 
 - The cost rule: route to Qwen only when the hand-off (brief, check, review
   and merge) costs the lead less than doing the task. An idle pane is no reason
@@ -961,7 +956,7 @@ the cheapest model that can do the task, to brief it like Qwen, to check what it
 returns itself, and to log it as `claude-subagent`. While `mates followers`
 says on, the lead should run independent work in parallel followers. When it
 says off, the lead keeps working: only new subagents stop. Qwen is never paced
-(Wai, 2026-11-20: "qwen is always allowed as a follower! qwen needs no pace"), so
+(owner rule, 2026-11-20: Qwen is always allowed as a follower and needs no pace), so
 the line opens with "Qwen followers: always on, no pace" and each state names
 Claude followers; while they are off, Qwen takes what a Claude follower would have
 had, whenever a red check proves it done. A bare "followers off" read as Qwen off
@@ -1037,12 +1032,13 @@ For each day, `retro.py:_prompt` builds the prompt from:
   from mates' own record (`cli.sent_path`: `send` and `answer` append each one,
   owner-only, to `~/.claude/mates/sent/<repo>/<UTC day>.jsonl`; `retro.py:_sent_lines`).
   Never from Qwen's OpenCode database, which Qwen can write: a forged "[from
-  Claude]" row there would read as a lead's brief (Wai, 2026-11-18: "2A"). Wai's
+  Claude]" row there would read as a lead's brief (owner decision, 2026-11-18: read the sent record, not
+  the database). Wai's
   own typed messages to Qwen are not in the record. Each line is cut at 2000
   characters and a day at 300,000, oldest lines dropped first (`_chat_prompt`).
 
 It never reads Qwen's replies or tool calls, so Qwen's words cannot become
-lessons. The code comment quotes Wai: "retro should not use Qwen at all".
+lessons. Owner rule: the retro does not use Qwen at all.
 
 ### The call
 
@@ -1056,9 +1052,8 @@ answer must be one JSON object with `findings_md`, `add`, `merge`, `retire`,
 ### Applying the answer
 
 `retro.py:run_day` makes the changes from the model's answer, within the caps
-below and with no review. Its comment quotes Wai: "The agent that runs the
-retro should be the one to append the lessons, do this without waiting for
-approval".
+below and with no review. Its comment quotes owner rule: the agent that runs the retro appends the lessons
+itself, without waiting for approval.
 
 - `retire`: at most 3 lessons a day (`pick_retired`, `RETIRE_MAX`).
 - `merge`: at most 5 merges a day, each of two or more lessons not retired or
@@ -1120,8 +1115,7 @@ in a tmux pane in the repo, the lead. It:
 5. prints the lead prompt for the session to follow.
 
 The session then opens Qwen panes with `mates add`. The code comment quotes
-Wai: "claude should be able to start mates regardless if started by mates or by
-claude".
+owner rule: Claude can start mates, whether Claude itself was started by mates or by hand.
 
 ## 7. Where to look next
 

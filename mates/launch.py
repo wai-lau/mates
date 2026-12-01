@@ -23,7 +23,7 @@ SANDBOX_VARS = ("QWEN_RUNTIME", "QWEN_PROOFS", "QWEN_CHECK_DIR", "QWEN_ROOT", "Q
 
 def brief_dir(root, n):
     """The private folder (made if missing) holding pane n's brief for OpenCode's side panel
-    (Wai, 2026-11-18: "show the overall plan and/or the instigating prompt in that Qwen panel").
+    (owner rule, 2026-11-18: show the overall plan and/or the instigating prompt in that Qwen panel).
     bin/qwen mounts it read-only for that pane only, never for a check."""
     return leadprice.stamp(Path(fsutil.state_dir("brief", session.repo_key(str(root)), str(n))), root)
 
@@ -321,8 +321,8 @@ def _split_qwens(root, lead, plan, warnings):
 
 def _is_lead():
     """A `mates`-launched lead (MATES_LEAD=1) or any Claude Code session (Claude Code sets
-    CLAUDECODE=1 for its tools; Wai, 2026-11-16: "claude should be able to start mates
-    regardless if started by mates or by claude"). Not Wai's shell, not Qwen's OpenCode."""
+    CLAUDECODE=1 for its tools; owner rule, 2026-11-16: Claude can start mates, whether Claude itself was
+    started by mates or by hand). Not Wai's shell, not Qwen's OpenCode."""
     return os.environ.get("MATES_LEAD") == "1" or os.environ.get("CLAUDECODE") == "1"
 
 
@@ -410,7 +410,7 @@ def launch(args):
         argv = _claude_argv(root, _claude_plan(state, root, old is not None and not fresh, warnings), claude_args)
     else:
         import loadguard
-        busy = loadguard.load_refusal()  # Wai, 2026-11-29: "don't start qwens if pressure is >10%"
+        busy = loadguard.load_refusal()  # owner rule, 2026-11-29: no new Qwens if pressure is above 10%
         if busy is None:
             _warm(root)
         plan = launch_plan(old, root, fresh, claude_args, _runtime(root, warnings))

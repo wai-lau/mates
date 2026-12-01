@@ -180,8 +180,8 @@ def test_private_md_appended_when_readable(tmp_path):
     assert _after(plan["claude_argv"], "--append-system-prompt").endswith("PRIVATE-NOTE")
 
 
-# --- any Claude session can be the lead (Wai, 2026-11-16: "claude should be able to start mates
-# regardless if started by mates or by claude"). Claude Code sets CLAUDECODE=1 in its tools'
+# --- any Claude session can be the lead (owner rule, 2026-11-16: Claude can start mates, whether Claude
+# itself was started by mates or by hand). Claude Code sets CLAUDECODE=1 in its tools'
 # environment, so lead commands run from any Claude session, not only one `mates` launched;
 # `mates start` makes the session's tmux pane this repo's lead and prints the lead prompt.
 
@@ -673,8 +673,8 @@ def test_send_refuses_nonempty_input(m):
 
 
 def test_send_refusal_prints_the_box_text_and_the_way_out(m):
-    """Wai, 2026-11-17: "if qwen input box has text, read, then either use or delete, do not
-    hold up prompts for qwen"."""
+    """owner rule, 2026-11-17: if the Qwen input box has text, read it, then either use or delete it; do
+    not hold up prompts for Qwen."""
     _capture(m, _used_screen(["  ┃", "  ┃  half a sentence\x1b[2K Wai is typ", "  ┃"], IDLE_FOOTER))
     code, _, err = m.run("send", 1, "--reason", "r", "task")
     assert code != 0 and "half a sentence?[2K Wai is typ" in err and "\x1b" not in err
@@ -1836,8 +1836,8 @@ def test_log_line_has_cost_fields(m):
         srv.server_close()
 
 
-# --- mates runtime: the lead installs what Qwen needs (Wai, 2026-11-11: "allow the leader to
-# install things", the sandboxed-install option). Builds the committed .mates/runtime.sh and
+# --- mates runtime: the lead installs what Qwen needs (owner rule, 2026-11-11: allow the leader to install
+# things, the sandboxed-install option). Builds the committed .mates/runtime.sh and
 # restarts the idle Qwen panes on it, each with its OpenCode chat kept.
 
 RT_SCRIPT = '# lockfiles: a.txt\nmkdir -p "$MATES_RUNTIME/bin"; echo "PATH=$MATES_RUNTIME/bin" > "$MATES_RUNTIME/env"\n'
@@ -2080,8 +2080,8 @@ def test_check_works_when_the_pane_is_gone(m):
     assert code == 0, err
 
 
-# --- the retro reads the Qwen chats (Wai, 2026-11-12: "yes ofc, god why would hte audit log
-# not have the lead messages" + "we want to see both Claude Qwen and I's messages").
+# --- the retro reads the Qwen chats (owner rule, 2026-11-12: the audit log must have the lead messages,
+# and show both Claude's, Qwen's and hers).
 # Source: each repo's OpenCode database (session.opencode_db(repo)), top-level sessions in
 # that repo's Qwen worktrees, messages created that UTC day. Each goes in as one JSON line
 # with "from": "lead" (a user message starting "[from Claude]"), "other" (any other user
@@ -2248,8 +2248,8 @@ def test_launch_starts_panes_a_few_seconds_apart(m, monkeypatch):
     assert stamps[0] - t0 < 0.4 and stamps[1] - stamps[0] >= 0.4
 
 
-# --- `mates add` evens out the Qwen panes (Wai, 2026-11-16: "I prefer splitting the qwen panes
-# horizontally rather than vertically now": one column of stacked panes). list-panes rows are
+# --- `mates add` evens out the Qwen panes (owner rule, 2026-11-16: split the Qwen panes horizontally, not
+# vertically: one column of stacked panes). list-panes rows are
 # `id left width window_width top height`. With k stacked Qwen panes spanning S rows, each gets
 # (S - (k - 1)) // k rows (k - 1 dividers); every Qwen pane but the last is resized (the last
 # takes the rest). Under MIN_ROWS (12) a warning says how tall they are and to close one with
@@ -2353,8 +2353,8 @@ esac
     assert m.run("wait", 1, "--timeout", "0.5")[1] == "timeout\n"
 
 
-# --- close unused Qwen panes (Wai, 2026-11-12: "close unused opencode panes after 30m";
-# 2026-11-27: "we should be more aggressive with closing them to save resources", now 10m) ---
+# --- close unused Qwen panes (owner rules, 2026-11-12: close unused opencode panes after 30m;
+# 2026-11-27: close them more aggressively to save resources, now 10m) ---
 # An unused pane: no open task, OpenCode not replying, nothing typed in its input box, and
 # no use for IDLE_CLOSE_S (the later of the task's end, the pane's start, and its newest
 # OpenCode message, which also counts Wai chatting with Qwen directly). `mates reap` closes
@@ -3742,7 +3742,7 @@ def test_refusal_messages(m, monkeypatch, setup, args, message, code):
 
 
 def test_a_second_wait_on_a_pane_steps_aside(m):
-    """One background wait per pane (Wai, 2026-11-18: leads opened "a bunch of shells", two
+    """One background wait per pane (Wai, 2026-11-18: leads opened a bunch of shells, two
     waits on the same pane in the same minute): a second `mates wait N` while one runs exits
     at once with code 0 (so no rerun loop spins) and says so."""
     import fcntl
@@ -3756,9 +3756,9 @@ def test_a_second_wait_on_a_pane_steps_aside(m):
     assert code == 0 and out.startswith("already-waiting") and time.time() - t0 < 5
 
 
-# --- OpenCode's side panel stays open (Wai, 2026-11-18: "always have the right pane open for Qwen
-# like now, it should take priority over the chat window / ctrl+x b, is the shortcut to open the
-# panel if the pane is ever resized too small to have both"). In a chat, OpenCode 1.19.5 shows the
+# --- OpenCode's side panel stays open (owner rule, 2026-11-18: always have the right pane open for Qwen
+# like now, taking priority over the chat window; ctrl+x b is the shortcut to open the panel if the pane is
+# ever resized too small to have both). In a chat, OpenCode 1.19.5 shows the
 # panel by default and squeezes the chat to keep it; Ctrl+X B toggles it. With the panel hidden
 # the context figure moves into the footer, which is how mates tells; it then presses Ctrl+X B.
 
@@ -3785,8 +3785,8 @@ def test_wait_leaves_a_shown_panel_and_the_start_screen_alone(m):
     assert not any(c.startswith("send-keys -t %1 C-x") for c in m.tmux_calls())
 
 
-# --- the panel shows the task (Wai, 2026-11-18: "show the overall plan and/or the instigating
-# prompt in that Qwen panel"): send writes the lead's brief to a private folder per pane, bin/qwen
+# --- the panel shows the task (owner rule, 2026-11-18: show the overall plan and/or the instigating prompt
+# in that Qwen panel): send writes the lead's brief to a private folder per pane, bin/qwen
 # mounts it read-only (panes only, never checks), and a TUI plugin shows it at the top of
 # OpenCode's side panel; Qwen keeps its plan in OpenCode's todo list, shown below it.
 
@@ -3829,8 +3829,8 @@ def test_tui_config_loads_the_brief_plugin():
     assert tui["plugin_enabled"]["internal:sidebar-todo"] is False and "MARK" in js
 
 
-# --- a chat squeezed by the side panel (Wai, 2026-11-18: "close pane, send work, then reopen
-# pane"): OpenCode keeps its panel at about 44 columns and shrinks the chat, so in a narrow pane
+# --- a chat squeezed by the side panel (owner rule, 2026-11-18: close the pane, send the work, then reopen
+# the pane): OpenCode keeps its panel at about 44 columns and shrinks the chat, so in a narrow pane
 # the input box is too narrow to read (its placeholder is cut and reads as typed text). Then send
 # and answer close the panel (Ctrl+X B), check the box and paste, and open it again.
 
@@ -3884,8 +3884,8 @@ def test_discard_fixed_logs_accepted_with_fixes(m):
     assert rec["outcome"] == "accepted-with-fixes" and rec["route"] == "qwen" and rec["qwen_share"] == 70
 
 
-# --- how much of a task Qwen did (Wai, 2026-11-18: "assign a completion percentage, weighed by
-# difficulty"): qwen_share, 0-100, the share of the task's work Qwen completed, weighting each
+# --- how much of a task Qwen did (owner rule, 2026-11-18: assign a completion percentage, weighed by
+# difficulty): qwen_share, 0-100, the share of the task's work Qwen completed, weighting each
 # part by how hard it was. merge logs 100; discard --fixed must give it; an escalation may.
 
 def test_discard_fixed_needs_a_share(m):
@@ -3942,8 +3942,7 @@ def test_an_older_bin_mates_parent_gets_a_pane_theme_made(m, monkeypatch, tmp_pa
 
 
 def test_send_and_answer_refocus_the_lead(m):
-    """Wai, 2026-11-18: "after using Qwen pane, always refocus Leader pane so that the tmux
-    titles are accurate"."""
+    """owner rule, 2026-11-18: after using a Qwen pane, always refocus the Leader pane so the tmux titles are accurate."""
     m.lead_pane("%0")
     m.send("FOCUS task")
     assert m.tmux_calls()[-1] == "select-pane -t %0"
@@ -3996,8 +3995,8 @@ def test_a_sent_back_attempt_logs_its_guard_flags_without_a_diff(m):
     assert rec["outcome"] == "sent-back" and "unnamed-file:scratch.txt" in rec["flags"]
 
 
-# --- the retro for 11-18's fix offers (Wai, 2026-11-19: "build 1-5 and check if 6 fixed, if not,
-# fix it") ------------------------------------------------------------------------------------
+# --- the retro for 11-18's fix offers (owner rule, 2026-11-19: build 1-5 and check whether 6 is fixed; if
+# not, fix it) ------------------------------------------------------------------------------------
 
 def test_a_third_attempt_is_refused_by_name(m):
     """lead.md: a second failed attempt means discard and do it yourself; the log store got a third."""
@@ -4090,7 +4089,7 @@ def test_a_sent_back_row_names_the_check_it_was_sent_with(m):
         assert rec["check_sha"] == hashlib.sha256(b"test -f done.txt").hexdigest()
 
 
-# --- retro fixes, 2026-11-23 (Wai: "build them all") -------------------------------------------
+# --- retro fixes, 2026-11-23 (owner rule: build them all) -------------------------------------------
 # The lead merges Qwen's text under its own commit when it closes with --fixed, so --fixed needs
 # Qwen's whole diff read first (retros for 11-19 and 11-20: two fixed closes logged as not fully
 # read, one after a pane restart with tree: null).
@@ -4202,8 +4201,8 @@ def test_log_route_back_to_back_rows_split_the_window_once(m):
     assert [x["lead_output"] for x in m.log()[-2:]] == [0, 0]
 
 
-# --- turbo mode (Wai, 2026-11-24: "make sure to move all workloads out of qwen into Claude
-# subagents during this time"): the last hours before the weekly reset, under the pace line.
+# --- turbo mode (owner rule, 2026-11-24: move all workloads out of Qwen into Claude subagents during this
+# time): the last hours before the weekly reset, under the pace line.
 
 def test_send_refuses_in_turbo_mode(m, monkeypatch):
     monkeypatch.setattr(cli.delegate.usage, "read", lambda *a, **k: {"on": True, "endgame": True, "to_reset": 7200})
@@ -4243,7 +4242,7 @@ def test_notify_is_silent_when_off_or_missing(m, monkeypatch):
     cli._notify("/x/repo", 1, "idle")  # not a word that notifies
 
 
-# --- the load guard (Wai, 2026-11-29: "avoid qwen when system load is high") and the model unload
+# --- the load guard (owner rule, 2026-11-29: avoid Qwen when system load is high) and the model unload
 
 def _set_pressure(m, avg60):
     loadguard.PSI_CPU.write_text(f"some avg10=0.00 avg60={avg60:.2f} avg300=40.00 total=1\n")

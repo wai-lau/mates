@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Fail when a tracked code file is longer than LIMIT lines (Wai, 2026-11-30: "limit files to
-500 lines"). Code means Python, shell and the extensionless scripts in bin/ and scripts/; docs
+"""Fail when a tracked code file is longer than LIMIT lines (owner rule, 2026-11-30: limit files to 500
+lines). Code means Python, shell and the extensionless scripts in bin/ and scripts/; docs
 and data are not counted.
 
 scripts/line-limit.baseline lists the files that were over the limit when the rule came in,

@@ -43,7 +43,7 @@ def test_the_line_has_no_steps():
 
 @pytest.mark.parametrize("five,followers", [(10, 4), (25, 4), (50, 2), (70, 0), (75, 0), (76, 0)])
 def test_the_five_hour_window_scales_followers_down(five, followers):
-    """Full room up to 25 %, none at 75 % (Wai, 2026-11-16: "above 75% turn off followers")."""
+    """Full room up to 25 %, none at 75 % (owner rule, 2026-11-16: above 75% turn off followers)."""
     assert usage.headroom(_data(20, 80, five=five), NOW)["followers"] == followers
 
 
@@ -82,9 +82,9 @@ def test_followers_command(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.startswith(usage.QWEN + "Claude followers off")
 
 
-# --- the last 3 hours before the weekly reset (Wai, 2026-11-17: "when there are 3 hours before
-# weekly usage refreshes, try to set a pace to reach 99% usage when the usage refreshes, don't
-# arbitrarily burn, but significantly downweight model costs during this time"). A pace line rises
+# --- the last 3 hours before the weekly reset (owner rule, 2026-11-17: when there are 3 hours before
+# weekly usage refreshes, set a pace to reach 99% usage at the refresh; do not burn arbitrarily, but
+# significantly downweight model costs during this time). A pace line rises
 # from the cap's 95% at 3 h out to 99% at the reset; followers are on while usage is under it
 # (and the 5-hour window allows), and the report says Claude's cost counts low.
 
@@ -128,8 +128,8 @@ def test_endgame_window_edges(hours, endgame):
 
 
 def test_a_snoozed_pace_cap_means_work_through_it_but_followers_still_follow_the_switch(tmp_path, monkeypatch):
-    """Wai, 2026-11-18: "for pace-snooze, if I've toggled it on, it means work through paced
-    limits / no Claude followers still applies though"."""
+    """owner rule, 2026-11-18: for pace-snooze, if toggled on, work through paced limits; the
+    no-Claude-followers rule still applies."""
     snooze = tmp_path / "pace-snooze"
     snooze.write_text(str(int(NOW + 1800)))
     monkeypatch.setattr(usage, "snooze_path", lambda: snooze)

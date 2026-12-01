@@ -1,6 +1,6 @@
 """The lead's price per token, for the "$X saved" line in Qwen's side panel (bin/qwen-tui/saved.js).
 
-Wai, 2026-12-01: "the rate should be whatever model the leader is using". `stamp` writes the lead's
+Owner rule, 2026-12-01: the rate is whatever model the leader is using. `stamp` writes the lead's
 model and its prices to price.json beside a pane's brief (the folder bin/qwen mounts read-only at
 /opt/mates-brief), so the panel prices Qwen's tokens at what the lead would have paid. The model is
 the newest one in the lead's own transcript (CLAUDE_CODE_SESSION_ID). Best effort: an unknown model

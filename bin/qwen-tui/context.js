@@ -1,8 +1,8 @@
 // mates: the Context section of OpenCode's side panel, with "$X saved" in place of OpenCode's
-// "$0.00 spent" (a local model has no price, so that line was always $0.00). Wai, 2026-12-01:
-// "replace it with the estimated cost per token of the leader / and change the label to $X saved".
-// Saved = this session's tokens priced at the lead's model ("the rate should be whatever model the
-// leader is using"; saved.js, mates/leadprice.py). Ollama reports no caching, so each request's input is
+// "$0.00 spent" (a local model has no price, so that line was always $0.00). Owner rule, 2026-12-01:
+// replace it with the estimated cost per token of the leader, and change the label to $X saved.
+// Saved = this session's tokens priced at the lead's model (the rate is whatever model the
+// leader is using; saved.js, mates/leadprice.py). Ollama reports no caching, so each request's input is
 // split the way a cached Claude request would bill it: what the previous request already held
 // (its input and output) at the cache-read price, the rest at the input price. tui.json turns
 // OpenCode's own section off. Anything unexpected leaves the panel without this section.

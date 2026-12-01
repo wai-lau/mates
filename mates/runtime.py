@@ -6,8 +6,8 @@ folders; hash = script + the lockfiles named on its `# lockfiles:` line). Env
 additions go in $MATES_RUNTIME/env as KEY=VALUE lines.
 
 The lead writes the script; the build runs it in its own bwrap sandbox (Wai,
-2026-11-11: the sandboxed-install option, then "PII and stuff must never enter
-the sandbox"). Inside: /usr, uv, the script, and ONLY the named lockfiles from the
+2026-11-11: the sandboxed-install option, then PII and the like must never enter the sandbox). Inside:
+/usr, uv, the script, and ONLY the named lockfiles from the
 base commit (never the checkout, so no uncommitted or ignored file); the runtime
 folder at its final path; an empty home; no tokens. The one way out is
 `qwen-relay egress`: HTTPS to the package registries on its list, nothing local.

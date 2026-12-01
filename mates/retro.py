@@ -7,11 +7,11 @@ answers, and Wai's own messages, from OpenCode's sessions; never Qwen's replies,
 Qwen's words can't become lessons), plus the current lessons and the last 7 retros, and asks
 a no-tools `claude -p` for findings, lessons to add, merge and retire, and proposals. It
 writes `~/.claude/mates/retros/<day>.md`, applies the lessons to `mates/lead-lessons.md`
-itself, with no one's approval (Wai, 2026-11-16: "The agent that runs the retro should be
-the one to append the lessons, do this without waiting for approval"): new lessons are
+itself, with no one's approval (owner rule, 2026-11-16: the agent that runs the retro appends the lessons
+itself, without waiting for approval): new lessons are
 appended, overlapping ones merged (at most MERGE_MAX merges a day), at most RETIRE_MAX
-wrong ones retired a day, the list stays under LESSONS_CHARS_MAX characters (Wai,
-2026-11-16: "we should allow as many lessons as Claude can handle"), and every lesson
+wrong ones retired a day, the list stays under LESSONS_CHARS_MAX characters (owner rule, 2026-11-16: allow
+as many lessons as Claude can handle), and every lesson
 passes `check_lesson`. The file is committed only when the
 mates checkout is on main and that file is its only change. Proposals go to the
 checkout's gitignored OPEN-QUESTIONS.md. Nothing else is changed.
