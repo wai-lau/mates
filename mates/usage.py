@@ -3,8 +3,8 @@
 Wai, 2026-11-16: "remember the thing about using stronger agents for complex problems or
 increasing throughput? / enable using Claude followers if there is more than one day worth
 of usage left under the pace-snooze". The pace cap (~/.claude/hooks/pace-cap.py, snoozed
-with `pace-snooze`) works in whole days; the followers' pace line is linear instead (owner
-rule, 2026-12-01): 95 % times the share of the 7-day window elapsed. How many Claude followers
+with `pace-snooze`) and the followers share one pace line (owner rule, 2026-12-01): one day's
+share (95/7 %) at the start of the 7-day window, then rising evenly to 95 % at day 6. How many Claude followers
 may run at once (0 to MAX_FOLLOWERS) scales with how far usage is under that line (full at one
 day's share, 95/7 %, under it) times the room in the rolling 5-hour window (full up to
 FIVE_HOUR_EASY used, none past FIVE_HOUR_MAX: "above 75% turn off followers", a burst of
@@ -62,7 +62,7 @@ def headroom(data, now):
     reset = datetime.fromisoformat(sd["resets_at"]).timestamp()
     elapsed = min(WEEK, max(0.0, now - (reset - WEEK)))
     day = max(1, math.ceil(elapsed / 86400))
-    allowed = RESERVE * elapsed / WEEK
+    allowed = min(RESERVE, DAY_SHARE + RESERVE * elapsed / WEEK)  # one day's share up, then linear
     left = allowed - used
     to_reset = reset - now
     h = {"used": used, "day": day, "allowed": allowed, "left": left, "five_hour": five,
