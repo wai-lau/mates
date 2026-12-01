@@ -1,7 +1,9 @@
 # Models tried for local coding
 
 Measured on this machine (RTX 5070 Ti + GTX 1660, 39 GB RAM), 2026-11-10,
-Ollama 0.40.16, 8-bit KV cache, model spread across both GPUs, one worker.
+Ollama 0.40.16, 8-bit KV cache, model spread across both GPUs, one worker. The
+table below is that first round (64K context then); the live setup is 4-bit at
+96K, in the sections at the end.
 
 - **Output tok/s:** generation speed, thinking included (MTP drafts already
   counted).
@@ -118,6 +120,6 @@ left only about 0.5 GB free. 1.5 GB keeps about 1.4 GB. Filling the 1660 halves 
 slow card, and prompt reading is compute-bound) but speeds generation, about even on a typical
 turn. 4 threads keep about 95% of 6's speed (5.8 at 3) and leave 2 of the 6 physical cores free;
 11 threads, first considered, would have taken nearly all of them. CPU pressure stayed under 2% in
-every run. Settings: `LLAMA_ARG_FIT_TARGET=1536,0` in `bin/qwen`, the model's `num_thread` 4.
+every run. Settings: `LLAMA_ARG_FIT_TARGET=1536,1024` in `bin/qwen`, the model's `num_thread` 4. The 1660 margin went from 0 back to 1 GB the same day (owner decision: leave room for nicole): with 0, Hosaka's nicole (about 0.9 GB on the 1660) could not start again if Hosaka restarted after Qwen loaded. That is the "1.5 GB, 1 GB" row: prompt reading back to about 760 tokens/s, generation about 5.1-5.7, 55 layers on the GPUs.
 Checked on the live server after the switch: 4 threads, 58 layers, 1,387 MB free on the display card.
 
