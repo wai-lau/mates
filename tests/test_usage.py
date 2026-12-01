@@ -92,7 +92,7 @@ def test_followers_command(tmp_path, monkeypatch, capsys):
     (88, 2.5, True, 95.67),   # 2.5 h left: the line is 95 + 4 * (0.5 / 3)
     (95.5, 1.5, True, 97.0),  # past the old 95% reserve, still under the line
     (97.5, 1.5, True, 97.0),  # ahead of the old line: still on, the last 3 h spend at will (2026-12-01)
-    (100, 1.5, False, 97.0),  # nothing left to spend
+    (99.5, 1.5, False, 97.0),  # the top: the last half percent is the auto-fixer's
     (98.5, 0.1, True, 98.87),     # 6 min left: the line is nearly 99
     (88, 3.5, True, None),    # 3.5 h left: the linear line is 93.0, 5.0 under it
 ])
@@ -115,7 +115,7 @@ def test_off_lines_say_keep_working():
     only change is no new subagents, and an endgame off line drops "counts low"."""
     off = usage.report(usage.headroom(_data(80, 30), NOW))
     assert off.startswith(usage.QWEN + "Claude followers off") and "keep working" in off
-    end_off = usage.report(usage.headroom(_data(100, 1.5), NOW))
+    end_off = usage.report(usage.headroom(_data(99.5, 1.5), NOW))
     assert end_off.startswith(usage.QWEN + "Claude followers off") and "keep working" in end_off and "counts low" not in end_off
     stale = usage.report({"on": False, "why": "the usage cache is over 10 minutes old"})
     assert "keep working" in stale
