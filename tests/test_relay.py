@@ -3,6 +3,7 @@ address only; never loopback, the LAN, the WSL host, or a local service such as 
 MCP server on 127.0.0.1."""
 import importlib.machinery
 import importlib.util
+import os
 import pathlib
 import socket
 import subprocess
@@ -411,3 +412,17 @@ def test_web_lets_any_host_past_the_list(web):
 def test_allowed_host_web_only_when_asked():
     assert not relay.allowed_host("github.com")
     assert relay.allowed_host("github.com", web=True)
+
+
+def test_peer_uid_names_the_listeners_owner():
+    """The model relay forwards only to a listener this uid owns (another account could take the
+    port after the owner's Ollama stops)."""
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen()
+    c = socket.create_connection(srv.getsockname())
+    try:
+        assert relay.peer_uid(c) == os.getuid()
+    finally:
+        c.close()
+        srv.close()

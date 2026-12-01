@@ -295,6 +295,28 @@ class Claim:
             fcntl.flock(self.fd, fcntl.LOCK_UN)
 
 
+def peer_uid(sock):
+    """The uid owning the far end of a connected loopback IPv4 socket, from /proc/net/tcp (the
+    accepted socket carries the listener's uid), or None. Another account on this machine could
+    take the Ollama port after the owner's server stops; the model relay then refuses to send it
+    a chat (a security review, 2026-12-01)."""
+    (lip, lport), (rip, rport) = sock.getsockname()[:2], sock.getpeername()[:2]
+
+    def hexaddr(ip, port):
+        return f"{int.from_bytes(socket.inet_aton(ip), 'little'):08X}:{port:04X}"
+    want = (hexaddr(rip, rport), hexaddr(lip, lport))
+    try:
+        with open("/proc/net/tcp") as f:
+            next(f)
+            for line in f:
+                p = line.split()
+                if (p[1], p[2]) == want:
+                    return int(p[7])
+    except (OSError, ValueError, IndexError, StopIteration):
+        pass
+    return None
+
+
 def ready_socket(path):
     """A unix socket that is already listening, mode 600, when `path` first appears. bin/qwen and
     the tests wait for the file; bound under its own name, it appeared before listen() and before
@@ -360,6 +382,11 @@ async def main():
             try:
                 ur, uw = await asyncio.open_connection(host, int(port))
             except OSError:
+                w.close()
+                return
+            if peer_uid(uw.get_extra_info("socket")) != os.getuid():
+                _log(f"refused to forward to {host}:{port}: its listener is not ours")
+                uw.close()
                 w.close()
                 return
             uw.write(raw)
