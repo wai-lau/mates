@@ -132,8 +132,14 @@ def _hook_dirs(hooks_path):
 
 def owner_quote_lines(diff_text: str) -> list[tuple[str, str]]:
     """(path, added line) for each added line that raised an owner-quote flag."""
+    moved = _removed_texts(diff_text)
     return [(path, l) for path, added, _, _ in _files(diff_text) for l in added
-            if OWNER_WORD.search(l) and QUOTED.search(l)]
+            if OWNER_WORD.search(l) and QUOTED.search(l) and l.strip() not in moved]
+
+
+def _removed_texts(diff_text: str) -> set[str]:
+    """The text of all removed lines in the diff, for move detection."""
+    return {l.strip() for _, _, removed, _ in _files(diff_text) for l in removed}
 
 
 def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime_files=(),
@@ -142,6 +148,9 @@ def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime
     hook_dirs = _hook_dirs(hooks_path)
     runtime = set(runtime_files)
     binary = set(binary_paths)
+    # Moved lines (removed and re-added unchanged) are not new text, so they raise no
+    # owner-quote or authorship flag: that would flag 6 false positives in a split.
+    moved = _removed_texts(diff_text)
     flags = []
     for path, added, removed, modes in _files(diff_text):
         if path.startswith(".mates/") or path == ".mates":
@@ -166,9 +175,9 @@ def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime
                 flags.append(f"test-skipped:{path}")
             if any(ASSERT.search(l) for l in removed):
                 flags.append(f"assertion-removed:{path}")
-        if any(OWNER_WORD.search(l) and QUOTED.search(l) for l in added):
+        if any(OWNER_WORD.search(l) and QUOTED.search(l) and l.strip() not in moved for l in added):
             flags.append(f"owner-quote:{path}")
-        if any(AUTHORSHIP.search(l) for l in added):
+        if any(AUTHORSHIP.search(l) and l.strip() not in moved for l in added):
             flags.append(f"authorship:{path}")
     return flags
 
