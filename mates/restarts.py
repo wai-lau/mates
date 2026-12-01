@@ -7,6 +7,7 @@
 import uuid
 
 import cli
+import fsutil
 import layout
 import logrec
 import runtime
@@ -102,7 +103,7 @@ def runtime_cmd(args):
     print(f"runtime {h} from {base[:12]}: {', '.join(runtime.runtime_files(root, base))}")
     try:
         dest = str(runtime.ensure_runtime(root, base))
-    except (RuntimeError, OSError, cli.fsutil.UnsafeDir) as e:
+    except (RuntimeError, OSError, fsutil.UnsafeDir) as e:
         _log_runtime(root, base, a.reason, h, "failed", [])
         cli.die(f"runtime build failed, panes left as they were: {e}", 1)
     def built(st):  # the top-level runtime, and the old one on entries that had none
