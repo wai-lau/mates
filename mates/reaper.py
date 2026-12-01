@@ -41,6 +41,8 @@ def reap(args):
                 return 0
             while session.find_lead(root):
                 cli.reap([])  # through cli, so a patched cli.reap is what runs
+                if note := cli.loadguard.refit_if_squeezed(cli._qwen_work_open):
+                    print(f"mates: {note}", file=sys.stderr)
                 time.sleep(cli.REAP_POLL_S)
         return 0
 

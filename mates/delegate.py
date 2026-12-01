@@ -97,6 +97,8 @@ def send(args):
                 "Qwen task: mates discard N --share P, then a subagent finishes it)")
     root = cli._lead_root()
     cli._load_guard(root, a.despite_load, "send")
+    if note := cli.loadguard.refit_if_squeezed(cli._qwen_work_open):  # before the task: a reload refits
+        print(f"mates: {note}")
     state = cli._load(root)
     q = cli._qentry(state, a.n)
     pane = cli._live_pane(root, state, q)

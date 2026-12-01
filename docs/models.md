@@ -138,3 +138,9 @@ The owner asked for 128K again. Retested with today's settings (4-bit cache, 4 t
 compacts (compactions lose detail). Switched: `num_ctx` 131072 through `ollama create` from the same model,
 and `QWEN_CTX` 131072 in `bin/qwen`. Back to 96K: the same two numbers, 98304.
 
+Later that day the live server generated only 2.4 tokens/s. Windows had grown to 4.9 GB on the display
+card (1.3 GB the day before) after the model loaded, and the fit is fixed at load, so the card overfilled.
+Measured then, 128K (fewer layers on the card) ran 7.7 tokens/s and 96K only 3.0. Since then mates unloads
+the model when the display card is under 400 MB free and no Qwen task is open (`loadguard.refit_if_squeezed`,
+run by the idle-pane watcher and before each `mates send`), so the next load fits around what Windows uses.
+
