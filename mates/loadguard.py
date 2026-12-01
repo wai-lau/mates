@@ -13,6 +13,7 @@ to ~20 with little CPU use. Only when PSI cannot be read does it fall back to th
 instead of leaving it loaded for the server's OLLAMA_KEEP_ALIVE (60 minutes). Best effort:
 it never raises.
 """
+import contextlib
 import json
 import os
 import subprocess
@@ -111,8 +112,8 @@ def unload_model(hosts=None, http=_http):
 
 # The model's fit (how many layers each card takes, with LLAMA_ARG_FIT_TARGET left free) is set
 # when it loads. When Windows later takes more of the display card (4.9 GB on 2026-12-01, against
-# 1.3 GB the day before), the card overfills and generation fell from 7 to 2.4 tokens/s. Unloading
-# while no Qwen work is open makes the next load fit around what the card has now.
+# 1.3 GB the day before), the card overfills and generation fell from 7 to 2.4 tokens/s (and to 0.4
+# mid-task). Unloading between requests makes the next load fit around what the card has now.
 SQUEEZE_MIB = int(os.environ.get("MATES_VRAM_SQUEEZE_MIB", "400"))
 NVIDIA_SMI = os.environ.get("MATES_NVIDIA_SMI", "nvidia-smi")
 
@@ -129,15 +130,31 @@ def display_free_mib(run=subprocess.run):
         return None
 
 
-def refit_if_squeezed(work_open, run=subprocess.run, http=_http):
-    """Unload Qwen's model when the display card is down to SQUEEZE_MIB free and `work_open()` says
-    no Qwen task is open anywhere. Returns a line saying so, or None. Never raises."""
+def in_flight(hosts, tcp="/proc/net/tcp"):
+    """How many connections to Qwen's Ollama are open: the relay opens one per request and closes it
+    after the reply (Connection: close), so 0 means no request is being answered right now."""
+    ports = {f"{int(h.rsplit(':', 1)[1]):04X}" for h in hosts}
+    n = 0
+    with contextlib.suppress(OSError), open(tcp) as f:
+        next(f, None)
+        for line in f:
+            p = line.split()
+            # an established connection whose far end is the server (the relay's side of it)
+            if len(p) > 3 and p[3] == "01" and p[2].rsplit(":", 1)[1] in ports:
+                n += 1
+    return n
+
+
+def refit_if_squeezed(run=subprocess.run, http=_http, tcp="/proc/net/tcp"):
+    """Unload Qwen's model when the display card is down to SQUEEZE_MIB free and no request is being
+    answered, even in the middle of a task: the next request reloads it in about a minute, fitted to
+    what the card has now, instead of running at a fifth of its speed. Returns a line, or None."""
     try:
         free = display_free_mib(run)
-        if free is None or free >= SQUEEZE_MIB or work_open():
+        if free is None or free >= SQUEEZE_MIB:
             return None
         hosts = ollama_hosts()
-        if not hosts or not any(http(f"http://{h}/api/ps").get("models") for h in hosts):
+        if not hosts or in_flight(hosts, tcp) or not any(http(f"http://{h}/api/ps").get("models") for h in hosts):
             return None
         return f"display card down to {free} MiB free: {unload_model(hosts, http)}, so the next load fits around it"
     except Exception:  # best effort, like unload_model
