@@ -1,7 +1,7 @@
 # Local LLM Learning
 
 Running local LLMs on one Windows + WSL2 workstation: what runs, how to use it,
-and what was tried. Updated 2026-11-18.
+and what was tried. Updated 2026-12-01.
 
 - Daily use of the local coding model: [`docs/qwen.md`](docs/qwen.md)
 - Every model tried, with measurements: [`docs/models.md`](docs/models.md)
@@ -38,7 +38,8 @@ that spills to CPU no longer risks an OOM kill; it only gets slower (see
 | Model definition | `ollama/qwen3.8-27b-turbo-heretic-mtp-iq4xs.Modelfile` |
 
 `qwen` runs its own private Ollama server on a free port (found again by
-reading its process environment, never a fixed number). The system service is
+reading its process environment, never a fixed number); a restarted server
+keeps its last port when that is free, so open Qwen panes keep working. The system service is
 left alone. Qwen takes the 5070 Ti from Charlie (hosaka's quality voice) and
 only Charlie: hosaka TTS keeps serving nicole on the GTX 1660 beside it, and
 `qwen stop` brings Charlie back when homo was asked.
@@ -109,7 +110,8 @@ from the model's Modelfile.
 | `~/.config/qwen/digests/` | short digests of CLAUDE.md files, by hash |
 | `~/bin/mates` | symlink to `bin/mates` here |
 | `~/bin/claud` | symlink to `bin/claud` here (a Claude follower in a pane to the right) |
-| `~/.local/state/qwen/` | server log, OpenCode sessions (one folder per repo), GPU locks |
+| `~/.local/state/qwen/` | server log, OpenCode sessions (one folder per repo), GPU locks, the server's last port |
+| `~/.config/mates/runtime/<key>.sh` | runtime recipes for public repos, which keep `.mates/` out of git (`docs/runtime.md`) |
 | `~/.local/opt/opencode-1.19.5/` | OpenCode binary |
 | `~/.claude/mates/` | mates state per repo and the task log (local only) |
 | `~/.local/state/mates/` | mates runtimes and check snapshots (only the owner, Wai, can write there) |

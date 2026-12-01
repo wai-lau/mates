@@ -11,7 +11,7 @@ fixed leaves this list; its fix commit says what changed.
 chat whose newest assistant message is unfinished, or is a step that ended in tool
 calls (not on an Escape's abort error), reads busy, as long as the OpenCode now in
 the pane wrote it (the pane's process started before the chat's last write) within
-MID_REPLY_S (30 min). A killed pane's unfinished reply still reads idle (the spire
+MID_REPLY_S (30 min then; 65 min since 2026-11-17). A killed pane's unfinished reply still reads idle (the spire
 bug of 2026-11-12 that made the screen decide alone).
 
 At about 23:40, `mates wait 1` and `mates wait 2` each printed `idle` while both
