@@ -4,7 +4,7 @@ in "/"; "ro:PATH" marks an owner-run folder to bind read-only), for bin/qwen to 
 launch has the web. A name list (mask_secrets) misses secrets and personal data with plain names:
 a survey of every repo under ~/src (2026-12-01) found API keys in credentials.json, a VPN config
 named US-NJ#61, account exports as CSV, notes as PDF. Tool folders (virtualenvs, node_modules,
-build output) stay usable.
+build output) stay usable, and so do folders listed in ~/.config/qwen/keep.
 
 git runs with every setting that could run a program switched off (fsmonitor, hooks, the
 untracked cache), since the repo is Qwen's and git runs as Wai here. Exits 1 on any error, so
@@ -38,6 +38,18 @@ def _tool_dir(mount, rel):
     return False
 
 
+def keep_list():
+    """Folders Wai listed in ~/.config/qwen/keep (QWEN_KEEP_FILE): one per line, absolute or relative
+    to ~/src (`transparent-radio/cache`), # comments; each stays visible and writable."""
+    out = []
+    with contextlib.suppress(OSError, KeyError), open(os.environ["QWEN_KEEP_FILE"]) as f:
+        for raw in f:
+            entry = raw.split("#", 1)[0].strip()
+            if entry:
+                out.append(os.path.realpath(os.path.join(os.path.expanduser("~/src"), os.path.expanduser(entry))))
+    return out
+
+
 def ignored(mount):
     env = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
            "GIT_TERMINAL_PROMPT": "0"}
@@ -45,7 +57,7 @@ def ignored(mount):
                         "--directory", "--no-empty-directory"], capture_output=True, env=env, timeout=60)
     if r.returncode != 0:
         raise OSError(r.stderr.decode(errors="replace").strip() or f"git exited {r.returncode}")
-    out = []
+    out, keep = [], keep_list()
     ro = {d for d in READ_ONLY if os.path.isdir(os.path.join(mount, d)) and not os.path.islink(os.path.join(mount, d))}
     for raw in r.stdout.split(b"\0"):
         rel = raw.decode("utf-8", "surrogateescape")
@@ -61,6 +73,8 @@ def ignored(mount):
         if _tool_dir(mount, rel):
             continue
         path = os.path.join(mount, rel)
+        if any(path.rstrip("/") == k or path.startswith(k + "/") for k in keep):
+            continue
         if os.path.islink(path.rstrip("/")):
             continue  # bwrap binds over the link's target otherwise; a link Qwen reads leads nowhere new
         out.append(path)
