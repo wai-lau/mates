@@ -2,7 +2,9 @@
 log-route's warnings, and the retro keeping the lead's briefs whole."""
 import pytest
 
-from test_cli import Mates, Retro, _asst, _env, _lead_transcript, _sent, _usage  # noqa: F401  (_env is an autouse fixture)
+from test_cli import Mates, _asst, _env, _lead_transcript, _usage  # noqa: F401  (_env is an autouse fixture)
+from test_retro_cmd import Retro
+from test_retro_messages import _sent
 
 
 @pytest.fixture

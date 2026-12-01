@@ -5,7 +5,7 @@ import json
 import pytest
 
 import retro
-from test_cli import Retro
+from test_retro_cmd import Retro
 
 
 @pytest.fixture
