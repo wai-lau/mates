@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-01 | warrz's Whisper subtitle job runs on the GTX 1660 (int8), and Qwen leaves 4 GB free there, accepting about 11 fewer GPU layers. | Subtitles may run at any time without slowing a loaded Qwen to a crawl |
 | 2026-12-01 | A hand-launched Qwen asks the repo's Claude lead, not the owner, when it needs a hidden folder; the lead adds it to the keep list only if it holds no secrets or personal data. | The owner should not be the one deciding routine access |
 | 2026-12-01 | When the owner launches Qwen by hand (with web), every git-ignored path except tool folders is hidden: files read as empty, folders are read-only. Folders listed in `~/.config/qwen/keep` stay visible and writable. | A survey of every repo found secrets and personal data under names no list predicts; read-only folders make a blocked write fail loudly instead of vanishing |
 | 2026-12-01 | The pace cap on the owner's own prompts rises evenly from one day's share (95/7 %) at the start of the usage week to 95 %; Claude followers stay on the even line (95 % times the share of the week elapsed), without that extra day. | No burst at each midnight and never stricter than the old steps for the owner; helpers spend no faster than an even pace |
