@@ -157,7 +157,11 @@ async def egress(r, w, web=False):
         return refuse(f"failed {target} (no answer)", b"502 Bad Gateway")
     _log(f"allowed {target} -> {sa[0]}")
     w.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
-    await w.drain()
+    try:
+        await w.drain()
+    except ConnectionError:  # the client left while we connected: not worth a traceback
+        uw.close()
+        return
     await asyncio.gather(pipe(r, uw), pipe(ur, w))
 
 
@@ -359,7 +363,12 @@ async def main():
                 w.close()
                 return
             uw.write(raw)
-            await uw.drain()
+            try:
+                await uw.drain()
+            except ConnectionError:  # Ollama went away mid-send (a restart): the client retries
+                uw.close()
+                w.close()
+                return
             reply = asyncio.create_task(pipe(ur, w))  # the reply only: nothing more goes upstream
             while cut_when_live and not reply.done():
                 await asyncio.wait({reply}, timeout=PRIORITY_POLL_S)
@@ -377,7 +386,8 @@ async def main():
             raw, refusal = await model_request(r)
             if refusal:
                 w.write(b"HTTP/1.1 " + refusal + b"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                await w.drain()
+                with contextlib.suppress(ConnectionError):
+                    await w.drain()
                 w.close()
                 return
             chat = raw.startswith(CHAT)
