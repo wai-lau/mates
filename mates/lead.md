@@ -113,8 +113,12 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   for its own sake, count model cost low, move work off Qwen to Claude subagents).
   So this is turbo mode: while followers are on, every task goes to Claude subagents,
   none to Qwen (`mates send` refuses), and open Qwen tasks are handed over: `mates
-  discard N --share P`, then a subagent finishes from Qwen's diff. Real work only: run
-  followers in parallel up to the number `mates followers` gives, pick the model by
+  discard N --share P`, then a subagent finishes from Qwen's diff. Real work only, and
+  you may propose it yourself without asking Wai, as long as it is low-risk and productive:
+  refactoring that tests hold, documentation brought up to date, files split under the
+  line limit, tests for untested code. Nothing that changes behaviour Wai would notice,
+  needs her decision, or reaches outside the repo. Run followers in parallel up to the
+  number `mates followers` gives, pick the model by
   quality and speed (sonnet or opus where they beat haiku). No make-work; when it says
   off (the week used up, or the 5-hour window full), go back to Qwen and your own work.
 - Model: the cheapest that can do the task (per token, haiku is 1/40 of opus,
