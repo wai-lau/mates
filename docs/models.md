@@ -3,7 +3,7 @@
 Measured on this machine (RTX 5070 Ti + GTX 1660, 39 GB RAM), 2026-11-10,
 Ollama 0.40.16, 8-bit KV cache, model spread across both GPUs, one worker. The
 table below is that first round (64K context then); the live setup is 4-bit at
-96K, in the sections at the end.
+128K, in the sections at the end.
 
 - **Output tok/s:** generation speed, thinking included (MTP drafts already
   counted).
@@ -16,7 +16,7 @@ table below is that first round (64K context then); the live setup is 4-bit at
 
 ## Current pick
 
-**`qwen3.8-27b-turbo-heretic:mtp-iq4xs`**, 96K context with a 4-bit context cache (was 64K, 8-bit, until 2026-11-30; test below).
+**`qwen3.8-27b-turbo-heretic:mtp-iq4xs`**, 128K context with a 4-bit context cache (64K, 8-bit until 2026-11-30, then 96K until 2026-12-01; tests below).
 
 - Source: DavidAU's merge "Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX", quant `MTP-IQ4_XS` (17.03 GB).
 - Uncensored (abliterated with Heretic) and partly trained on Claude Opus outputs, so it may claim to be Claude. It isn't: every request goes to local Ollama, and its sandbox has no network.
@@ -122,4 +122,19 @@ turn. 4 threads keep about 95% of 6's speed (5.8 at 3) and leave 2 of the 6 phys
 11 threads, first considered, would have taken nearly all of them. CPU pressure stayed under 2% in
 every run. Settings: `LLAMA_ARG_FIT_TARGET=1536,1024` in `bin/qwen`, the model's `num_thread` 4. The 1660 margin went from 0 back to 1 GB the same day (owner: "yes, leave room for nicole"): with 0, Hosaka's nicole (about 0.9 GB on the 1660) could not start again if Hosaka restarted after Qwen loaded. That is the "1.5 GB, 1 GB" row: prompt reading back to about 760 tokens/s, generation about 5.1-5.7, 55 layers on the GPUs.
 Checked on the live server after the switch: 4 threads, 58 layers, 1,387 MB free on the display card.
+
+## 128K (2026-12-01)
+
+The owner asked for 128K again. Retested with today's settings (4-bit cache, 4 threads, 1.5 GB kept free on the
+5070 Ti and 1 GB on the 1660 for nicole), CPU pressure under 10 %, the same 12-fact recall probe:
+
+| Context | Prompt | Layers on GPU | Recall | Prompt tok/s | Generation tok/s |
+|---|---|---|---|---|---|
+| 96K | 53K tokens | 55 of 66 | 12/12 | 578 | 8.1 |
+| 128K | 53K tokens | 52 of 66 | 12/12 | 505 | 7.0 |
+| 128K | 75K tokens | 52 of 66 | 12/12 | 420 | 5.3 |
+
+128K costs 3 layers and about 13 % speed at the same prompt length, for a third more room before OpenCode
+compacts (compactions lose detail). Switched: `num_ctx` 131072 through `ollama create` from the same model,
+and `QWEN_CTX` 131072 in `bin/qwen`. Back to 96K: the same two numbers, 98304.
 

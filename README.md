@@ -32,7 +32,7 @@ that spills to CPU no longer risks an OOM kill; it only gets slower (see
 | Piece | What |
 |---|---|
 | Runtime | Ollama 0.40.16, system service on `127.0.0.1:11434` (settings in `/etc/systemd/system/ollama.service.d/override.conf`) |
-| Coding model | `qwen3.8-27b-turbo-heretic:mtp-iq4xs`, 96K context (why: `docs/models.md`) |
+| Coding model | `qwen3.8-27b-turbo-heretic:mtp-iq4xs`, 128K context (why: `docs/models.md`) |
 | Coding agent | OpenCode 1.19.5 (`~/.local/opt/opencode-1.19.5/`), run through `qwen` inside a bubblewrap sandbox |
 | Old default | `gpt-oss:20b` (still installed: emet's extractor and hosaka use it, with `nomic-embed-text`) |
 | Model definition | `ollama/qwen3.8-27b-turbo-heretic-mtp-iq4xs.Modelfile` |

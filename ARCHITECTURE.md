@@ -390,8 +390,8 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   environment of each running `ollama serve`, or starts one under a lock
   (`find_server`, `start_server`), on its last port when that is free so open
   panes' relays keep working (`free_port`, `$STATE/server.port`). The server has
-  one request slot, a 4-bit KV cache (`q4_0`), a 96K context (the model's
-  `num_ctx` 98304), 4 CPU threads (`num_thread`), both GPUs with 1.5 GB left free
+  one request slot, a 4-bit KV cache (`q4_0`), a 128K context (the model's
+  `num_ctx` 131072), 4 CPU threads (`num_thread`), both GPUs with 1.5 GB left free
   on the 5070 Ti for the screens and 1 GB on the 1660 for nicole
   (`LLAMA_ARG_FIT_TARGET=1536,1024`), and a 60-minute keep-alive. The server and every
   OpenCode run hold a GPU lock (`~/.local/state/qwen/locks/<pid>`); while one is

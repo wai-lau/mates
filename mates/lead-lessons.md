@@ -23,7 +23,7 @@
 - Keep each brief in a file that survives a restart and send it once, whole, into a fresh chat; leftover context from the last task or a second paste leaves Qwen re-reading.
 - When Qwen writes docs or history, write the quotes, dates and numbers yourself and read those diffs line by line. Any brief that lets Qwen touch code, commits, a README or a doc line forbids author or credit lines; three code briefs that allowed a README line drew authorship flags.
 - Keep owner names and attributed decisions out of the text Qwen builds from unless the code must carry them; Qwen copies them into comments and READMEs, which fires owner-quote flags that then need reading against the brief.
-- Size each task to fit Qwen's 96K context: one plan task, a few functions, pointers (plan sections, line ranges, grep patterns) into big files; compactions lose detail. A new module plus its wiring returns with only the checked part done: give each step a check case or split the send.
+- Size each task to fit Qwen's 128K context: one plan task, a few functions, pointers (plan sections, line ranges, grep patterns) into big files; compactions lose detail. A new module plus its wiring returns with only the checked part done: give each step a check case or split the send.
 - Refer to owner quotes in a brief only in neutral words ('existing quoted comments move unchanged'), never by showing their form, not even inside a rule against inventing them; a move brief that showed the form drew a new, dated, invented quote.
 
 ### Review, merge and logging
