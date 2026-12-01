@@ -10,7 +10,7 @@ import pytest
 import fsutil
 import retro
 import session
-from test_cli import Retro
+from test_retro_cmd import Retro
 
 ROOT = Path(__file__).resolve().parent.parent
 
