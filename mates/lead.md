@@ -83,10 +83,12 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   ("yes claud is a me-only command, the claude followers should continue using the
   old path which is checked by pace", Wai, 2026-11-27).
 
-- On: run `mates followers` before each one. It says on only while more than one
-  day of usage is left under Wai's pace cap and the 5-hour window is at most 75% used:
+- On: run `mates followers` before each one. It says how many Claude followers may run
+  at once (0 to 4): more the further the week's usage is under a linear pace line (95%
+  spread evenly over the 7 days; all 4 at one day's share under it), fewer as the 5-hour
+  window fills (full up to 25% used, none at 75%):
   > "above 75% turn off followers"
-- While on, be aggressive: run independent work in parallel followers.
+- Run up to that many independent followers in parallel, and no more.
   > "remember to be more aggressive with subagents when we have >1d worth of usage before hitting pace"
 - Qwen is a follower too, and it has no pace: send to Qwen on any day, at any usage,
   within the 3-task cap (Wai: "qwen is always allowed as a follower! qwen needs no pace").

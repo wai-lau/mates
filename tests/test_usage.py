@@ -1,8 +1,7 @@
-"""Claude followers only while there is more than one day of Claude usage left under Wai's
-pace cap (Wai, 2026-11-16: "enable using Claude followers if there is more than one day
-worth of usage left under the pace-snooze"). Same arithmetic as ~/.claude/hooks/pace-cap.py:
-the cap allows ceil(days elapsed in the 7-day window) * 95/7 % (never past 95); the headroom
-is that minus the week's usage, and followers are on while it is over one day's share."""
+"""How many Claude followers may run at once, from Wai's Claude usage. The pace line is linear
+(owner rule, 2026-12-01): 95 % times the share of the 7-day window elapsed. Aggressiveness is how
+far usage is under the line (full at one day's share, 95/7 %) times the 5-hour window's room (full
+up to 25 %, none past 75 %); followers = round(aggressiveness * 4)."""
 import json
 import os
 import time
@@ -22,23 +21,37 @@ def _data(used, hours_to_reset, five=10):
                       "five_hour": {"utilization": five, "resets_at": reset}}}
 
 
-@pytest.mark.parametrize("used,hours,on,day,left", [
-    (71, 23.7, True, 7, 24.0),    # day 7: 95 allowed, 24 left
-    (75, 30, False, 6, 6.4),      # day 6: 81.4 allowed, 6.4 left
-    (0, 150, False, 1, 13.6),     # day 1: exactly one day's share is not more than one
-    (20, 80, True, 4, 34.3),      # day 4: 54.3 allowed
-    (90, 4, False, 7, 5.0),       # 4 h before the reset, past the endgame: 5 left of 95
+@pytest.mark.parametrize("used,hours,day,allowed,followers", [
+    (71, 23.7, 7, 81.6, 3),   # 10.6 under the line: aggressiveness 0.78
+    (75, 30, 6, 78.0, 1),     # 3.0 under: 0.22
+    (80, 30, 6, 78.0, 0),     # over the line
+    (0, 150, 1, 10.2, 0),     # day 1: none, however far under
+    (20, 80, 4, 49.8, 4),     # 29.8 under: full
+    (90, 4, 7, 92.7, 1),      # just past the endgame: 2.7 under
+    (77, 30, 6, 78.0, 0),     # 1.0 under: 0.07, rounds to none
 ])
-def test_headroom(used, hours, on, day, left):
+def test_followers_scale_with_the_distance_under_a_linear_pace_line(used, hours, day, allowed, followers):
     h = usage.headroom(_data(used, hours), NOW)
-    assert (h["on"], h["day"], round(h["left"], 1)) == (on, day, left)
+    assert (h["day"], round(h["allowed"], 1), h["followers"], h["on"]) == (day, allowed, followers, followers > 0)
 
 
-def test_five_hour_window_over_75_turns_followers_off():
-    """Wai, 2026-11-16: "above 75% turn off followers"."""
-    assert usage.headroom(_data(20, 80, five=75), NOW)["on"] is True
-    h = usage.headroom(_data(20, 80, five=76), NOW)
-    assert h["on"] is False and "over the 75% limit" in usage.report(h)
+def test_the_line_has_no_steps():
+    """An hour later the line is 95/168 % higher, not a whole day's share at midnight."""
+    a, b = (usage.headroom(_data(50, hrs), NOW)["allowed"] for hrs in (100, 99))
+    assert round(b - a, 4) == round(95 / 168, 4)
+
+
+@pytest.mark.parametrize("five,followers", [(10, 4), (25, 4), (50, 2), (70, 0), (75, 0), (76, 0)])
+def test_the_five_hour_window_scales_followers_down(five, followers):
+    """Full room up to 25 %, none at 75 % (Wai, 2026-11-16: "above 75% turn off followers")."""
+    assert usage.headroom(_data(20, 80, five=five), NOW)["followers"] == followers
+
+
+def test_on_and_off_lines():
+    on = usage.report(usage.headroom(_data(20, 80, five=50), NOW))
+    assert "up to 2 at once" in on and "linear pace line" in on
+    off = usage.report(usage.headroom(_data(20, 80, five=76), NOW))
+    assert "Claude followers off" in off and "keep working" in off
 
 
 def _write(tmp_path, data, age_s=0):
@@ -66,7 +79,7 @@ def test_followers_command(tmp_path, monkeypatch, capsys):
     p.write_text(json.dumps({"usage": {"seven_day": {"utilization": 90, "resets_at": reset},
                                        "five_hour": {"utilization": 20, "resets_at": reset}}}))
     assert cli.main(["followers"]) == 1
-    assert capsys.readouterr().out.startswith(usage.QWEN + "Claude followers off:")
+    assert capsys.readouterr().out.startswith(usage.QWEN + "Claude followers off")
 
 
 # --- the last 3 hours before the weekly reset (Wai, 2026-11-17: "when there are 3 hours before
@@ -80,7 +93,7 @@ def test_followers_command(tmp_path, monkeypatch, capsys):
     (95.5, 1.5, True, 97.0),  # past the old 95% reserve, still under the line
     (97.5, 1.5, False, 97.0), # ahead of the pace: off until the line catches up
     (98.5, 0.1, True, 98.87),     # 6 min left: the line is nearly 99
-    (88, 3.5, False, None),   # 3.5 h left: the normal day rule (7% left of 95) applies
+    (88, 3.5, True, None),    # 3.5 h left: the linear line is 93.0, 5.0 under it
 ])
 def test_endgame_pace_line(used, hours, on, line):
     h = usage.headroom(_data(used, hours), NOW)
@@ -99,7 +112,7 @@ def test_endgame_still_minds_the_five_hour_window():
 def test_off_lines_say_keep_working():
     """Leads read a bare "off" as "wait for the reset" (2026-11-17): every off line says the
     only change is no new subagents, and an endgame off line drops "counts low"."""
-    off = usage.report(usage.headroom(_data(75, 30), NOW))
+    off = usage.report(usage.headroom(_data(80, 30), NOW))
     assert off.startswith(usage.QWEN + "Claude followers off") and "keep working" in off
     end_off = usage.report(usage.headroom(_data(97.5, 1.5), NOW))
     assert end_off.startswith(usage.QWEN + "Claude followers off") and "keep working" in end_off and "counts low" not in end_off
@@ -119,9 +132,9 @@ def test_a_snoozed_pace_cap_means_work_through_it_but_followers_still_follow_the
     snooze = tmp_path / "pace-snooze"
     snooze.write_text(str(int(NOW + 1800)))
     monkeypatch.setattr(usage, "snooze_path", lambda: snooze)
-    h = usage.headroom(_data(75, 30), NOW)  # day 6: over pace, followers off
+    h = usage.headroom(_data(80, 30), NOW)  # day 6: over pace, followers off
     assert h["on"] is False and h["snoozed_until"] == NOW + 1800
     line = usage.report(h)
     assert line.startswith(usage.QWEN + "pace cap snoozed") and "never wait for the allowance" in line and "followers off" in line
     snooze.write_text(str(int(NOW - 60)))  # an expired snooze says nothing
-    assert "snoozed" not in usage.report(usage.headroom(_data(75, 30), NOW))
+    assert "snoozed" not in usage.report(usage.headroom(_data(80, 30), NOW))

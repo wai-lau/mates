@@ -967,18 +967,24 @@ off again.
 `mates/usage.py:headroom` decides on or off from the statusline's usage cache
 (`~/.claude/cache/statusline_usage.json`):
 
-$$\text{allowed} = \min\left(d \cdot \tfrac{95}{7},\ 95\right),\qquad \text{left} = \text{allowed} - \text{used}$$
+$$\text{allowed} = 95 \cdot \tfrac{e}{7\ \text{days}},\qquad \text{left} = \text{allowed} - \text{used}$$
 
-Here $d$ is the number of days since the 7-day window began, rounded up and at
-least 1, and every value is a percentage of the week's usage. Followers are on
-while left is more than one day's share, $95/7 \approx 13.6$, and the rolling
-5-hour window is at most 75 % used (`FIVE_HOUR_MAX`). A cache that is missing, unreadable or over
+$$\text{aggr} = \text{clamp}\left(\tfrac{\text{left}}{95/7}\right) \cdot \text{clamp}\left(\tfrac{75 - \text{five}}{75 - 25}\right),\qquad \text{followers} = \text{round}(4 \cdot \text{aggr})$$
+
+Here $e$ is the time since the 7-day window began, so the pace line rises
+smoothly, with no step at midnight; every value is a percentage of the week's
+usage, and clamp limits to 0..1. Aggressiveness is full one day's share
+($95/7 \approx 13.6$) under the line and falls to none at the line; the rolling
+5-hour window gives full room up to 25 % used (`FIVE_HOUR_EASY`) and none at
+75 % (`FIVE_HOUR_MAX`). Up to `followers` (0 to `MAX_FOLLOWERS`, 4) Claude
+followers may run at once; day 1 of the week has none. In the endgame the
+line is the endgame line and the pace factor is 1 under it, 0 over it.
+A cache that is missing, unreadable or over
 10 minutes old means off (`read`). `mates followers` prints the numbers and
 exits 0 when on, 1 when off.
 
-The module comment quotes Wai: "enable using Claude followers if there is more
-than one day worth of usage left under the pace-snooze", and "above 75% turn
-off followers".
+(Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window;
+the linear line and the dial since 2026-12-01.)
 
 ## 6. The learning loop
 
