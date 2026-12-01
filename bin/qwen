@@ -400,7 +400,7 @@ stage_digests() {
 # A fresh sandbox home with the copy-in files.
 make_home() {
   local home=$1 line src dest
-  mkdir -p "$home"
+  mkdir -p "$home"; chmod 700 "$home"  # private whatever the umask: a 775 home made mates' folder checks refuse it
   while IFS= read -r line; do
     line=${line%%#*}; line=${line//[[:space:]]/}; [ -n "$line" ] || continue
     src=${line%%:*}; dest=${line#*:}; [ "$dest" = "$line" ] && dest=${src#\~/}
