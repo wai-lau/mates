@@ -23,7 +23,7 @@ start_server() {
   if host=$(find_server); then exec {lk}>&-; echo "$host"; return; fi
   # Qwen takes the 5070 Ti from Charlie only; nicole (GTX 1660) keeps serving: a lock must exist before hosaka
   # restarts, so it comes up nicole-only (hosaka scripts/start_server.sh); a TUI run already holds one ($$).
-  # LLAMA_ARG_FIT_TARGET, MiB left free per card (5070 Ti first): 1536 keeps ~1.4 GB for the screens, 1024 room for nicole.
+  # LLAMA_ARG_FIT_TARGET, MiB left free per card (5070 Ti first): 1536 keeps ~1.4 GB for the screens; 4096 on the 1660 for nicole (0.9 GB) and warrz's Whisper subtitles (int8, about 2.5 GB), owner decision 2026-12-01.
   local tmp_lock=""
   mkdir -p "$STATE/locks"
   if hosaka_charlie_loaded; then
@@ -33,7 +33,7 @@ start_server() {
   fi
   host=127.0.0.1:$(free_port)
   OLLAMA_HOST=$host OLLAMA_MODELS=/usr/share/ollama/.ollama/models OLLAMA_NOPRUNE=1 \
-  OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0 OLLAMA_SCHED_SPREAD=1 LLAMA_ARG_FIT_TARGET=1536,1024 \
+  OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0 OLLAMA_SCHED_SPREAD=1 LLAMA_ARG_FIT_TARGET=1536,4096 \
   OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_KEEP_ALIVE=60m \
     setsid nohup ollama serve >> "$STATE/serve.log" 2>&1 < /dev/null {lk}>&- &  # the server must not hold the lock
   # The server holds a GPU lock for as long as it lives (headless sends and `qwen warm` too), so

@@ -120,7 +120,7 @@ left only about 0.5 GB free. 1.5 GB keeps about 1.4 GB. Filling the 1660 halves 
 slow card, and prompt reading is compute-bound) but speeds generation, about even on a typical
 turn. 4 threads keep about 95% of 6's speed (5.8 at 3) and leave 2 of the 6 physical cores free;
 11 threads, first considered, would have taken nearly all of them. CPU pressure stayed under 2% in
-every run. Settings: `LLAMA_ARG_FIT_TARGET=1536,1024` in `bin/qwen`, the model's `num_thread` 4. The 1660 margin went from 0 back to 1 GB the same day (owner: "yes, leave room for nicole"): with 0, Hosaka's nicole (about 0.9 GB on the 1660) could not start again if Hosaka restarted after Qwen loaded. That is the "1.5 GB, 1 GB" row: prompt reading back to about 760 tokens/s, generation about 5.1-5.7, 55 layers on the GPUs.
+every run. Settings: `LLAMA_ARG_FIT_TARGET=1536,1024` in `bin/qwen`, the model's `num_thread` 4. The 1660 margin went from 0 back to 1 GB the same day (owner decision: leave room for nicole): with 0, Hosaka's nicole (about 0.9 GB on the 1660) could not start again if Hosaka restarted after Qwen loaded. That is the "1.5 GB, 1 GB" row: prompt reading back to about 760 tokens/s, generation about 5.1-5.7, 55 layers on the GPUs.
 Checked on the live server after the switch: 4 threads, 58 layers, 1,387 MB free on the display card.
 
 ## 128K (2026-12-01)
@@ -143,4 +143,12 @@ card (1.3 GB the day before) after the model loaded, and the fit is fixed at loa
 Measured then, 128K (fewer layers on the card) ran 7.7 tokens/s and 96K only 3.0. Since then mates unloads
 the model when the display card is under 400 MB free and no Qwen task is open (`loadguard.refit_if_squeezed`,
 run by the idle-pane watcher and before each `mates send`), so the next load fits around what Windows uses.
+
+## Room for subtitles on the GTX 1660 (2026-12-01)
+
+warrz's `movie-subs` ran Whisper large-v3 on the RTX 5070 Ti; whenever it started a movie after Qwen had
+loaded, it squeezed the card and Qwen fell to 0.4-3 tokens/s. The owner chose to move Whisper to the GTX
+1660 (int8, about 2.5 GB) and have Qwen leave 4 GB free there (`LLAMA_ARG_FIT_TARGET=1536,4096`), knowing
+it costs Qwen about 11 layers: 41 of 66 on the GPUs instead of 52, measured at load. Subtitles run any
+time; Qwen is slower, but no longer squeezed.
 
