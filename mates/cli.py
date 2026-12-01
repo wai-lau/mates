@@ -5,7 +5,8 @@ that starts the Qwen panes, saves the state and prints the lead's `claude` argv
 NUL-separated, which `bin/mates` runs as its child. The other subcommands are
 the lead's tools and refuse unless MATES_LEAD=1 or the caller is a Claude Code session
 (CLAUDECODE=1), except launch, list, log, retro and followers. `mates start` makes a Claude session that was
-started as plain `claude` the lead.
+started as plain `claude` the lead. The commands live in delegate, review, landing,
+launch, restarts, reaper, screen, tasklog and panes; cli re-exports their names (cli.<name>).
 """
 import argparse
 import contextlib
@@ -415,7 +416,7 @@ git_lead = gitsafe.git_lead
 merge, sync, discard, keep_work, stop_pane, commit_subject = (
     landing.merge, landing.sync, landing.discard, landing.keep_work,
     landing.stop_pane, landing.commit_subject)
-_qwen_live = landing._qwen_live
+_qwen_live, STOP_ARM_S, STOP_S = landing._qwen_live, landing.STOP_ARM_S, landing.STOP_S  # tests patch the times
 _rmtree, _unpacked, _check_args, _sweep_checks, run_check, check = (review._rmtree, review._unpacked,
         review._check_args, review._sweep_checks, review.run_check, review.check)
 _diff_parts, _binary_paths, _snapshot_diff, diff = (review._diff_parts, review._binary_paths,
