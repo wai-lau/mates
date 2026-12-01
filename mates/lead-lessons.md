@@ -15,6 +15,7 @@
 - When a change moves files, fixtures or data that another suite reads (end-to-end, browser), put that suite in the check; a unit-only check passed while 7 end-to-end tests broke and the lead's fix cost four times the hand-off.
 - When a contract fakes fetch or another platform API, make the fake reject what the real one rejects (a signal that is not an AbortSignal, a bad header or URL); a fake that accepted anything passed a call that threw on every real request.
 - Confirm the sent check is red for the asked reason (its cases failing), not because a file it names is missing, and close on that same command with its suite; one send named a contract that was not there and the task closed on the contract alone.
+- In a refactor that moves code, make the check pin what the suite cannot: every moved name still reachable from its old module (a probe that imports each) and no more owner-quote or author lines than base; a green suite passed a crash in two commands and an invented dated quote.
 
 ### Writing briefs
 
@@ -23,13 +24,13 @@
 - When Qwen writes docs or history, write the quotes, dates and numbers yourself and read those diffs line by line. Any brief that lets Qwen touch code, commits, a README or a doc line forbids author or credit lines; three code briefs that allowed a README line drew authorship flags.
 - Keep owner names and attributed decisions out of the text Qwen builds from unless the code must carry them; Qwen copies them into comments and READMEs, which fires owner-quote flags that then need reading against the brief.
 - Size each task to fit Qwen's 96K context: one plan task, a few functions, pointers (plan sections, line ranges, grep patterns) into big files; compactions lose detail. A new module plus its wiring returns with only the checked part done: give each step a check case or split the send.
+- Refer to owner quotes in a brief only in neutral words ('existing quoted comments move unchanged'), never by showing their form, not even inside a rule against inventing them; a move brief that showed the form drew a new, dated, invented quote.
 
 ### Review, merge and logging
 
 - Probe every accept against the spec; if the check fails, send it back or finish it yourself and log that.
-- Read Qwen's whole change before finishing it yourself and closing it as fixed: its text merges under your commit either way, and two fixed closes were logged as not fully read.
+- Read Qwen's whole change before closing a task: before finishing it as fixed (its text merges under your commit), and before discarding one pulled for an outside cause (load, a crash), passing what is usable on and giving the share reached; share 0 on unread work blames Qwen for the machine.
 - Log each task you do yourself when it ends, not in a batch at the end of the session: a batch puts the whole window's tokens on the first row and zero on the rest, so the cost of self work cannot be compared with a hand-off.
-- When you pull a Qwen task for an outside cause (CPU load, a crash), read its partial change before discarding it, pass what is usable to whoever finishes, and give the share it reached; a share-0 failure on unread work blames Qwen for the machine.
 
 ### Running the panes
 
