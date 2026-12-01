@@ -15,6 +15,7 @@ it never raises.
 """
 import json
 import os
+import subprocess
 import urllib.request
 from pathlib import Path
 
@@ -106,3 +107,38 @@ def unload_model(hosts=None, http=_http):
         return f"unloaded the Qwen model ({', '.join(names)}) from memory" if names else "no Qwen model loaded"
     except Exception as e:  # best effort: a failed unload must never fail the command
         return f"could not unload the Qwen model ({type(e).__name__}: {e}); it unloads itself after its keep-alive"
+
+
+# The model's fit (how many layers each card takes, with LLAMA_ARG_FIT_TARGET left free) is set
+# when it loads. When Windows later takes more of the display card (4.9 GB on 2026-12-01, against
+# 1.3 GB the day before), the card overfills and generation fell from 7 to 2.4 tokens/s. Unloading
+# while no Qwen work is open makes the next load fit around what the card has now.
+SQUEEZE_MIB = int(os.environ.get("MATES_VRAM_SQUEEZE_MIB", "400"))
+NVIDIA_SMI = os.environ.get("MATES_NVIDIA_SMI", "nvidia-smi")
+
+
+def display_free_mib(run=subprocess.run):
+    """Free MiB on the card with the most memory (the RTX 5070 Ti here, which drives the screens),
+    or None when nvidia-smi cannot say."""
+    try:
+        out = run([NVIDIA_SMI, "--query-gpu=memory.total,memory.free", "--format=csv,noheader,nounits"],
+                  capture_output=True, text=True, timeout=10).stdout
+        cards = [tuple(int(x) for x in line.split(",")) for line in out.splitlines() if line.strip()]
+        return max(cards)[1] if cards else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def refit_if_squeezed(work_open, run=subprocess.run, http=_http):
+    """Unload Qwen's model when the display card is down to SQUEEZE_MIB free and `work_open()` says
+    no Qwen task is open anywhere. Returns a line saying so, or None. Never raises."""
+    try:
+        free = display_free_mib(run)
+        if free is None or free >= SQUEEZE_MIB or work_open():
+            return None
+        hosts = ollama_hosts()
+        if not hosts or not any(http(f"http://{h}/api/ps").get("models") for h in hosts):
+            return None
+        return f"display card down to {free} MiB free: {unload_model(hosts, http)}, so the next load fits around it"
+    except Exception:  # best effort, like unload_model
+        return None
