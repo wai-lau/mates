@@ -421,7 +421,7 @@ def _run_wrapper(tmp_path, monkeypatch, go_rc, tag):
 
 def test_wrapper_starts_qwen_only_after_go_and_a_tag(tmp_path, monkeypatch):
     calls, ran, err = _run_wrapper(tmp_path, monkeypatch, 0, "r:1")
-    assert ran and not any("@mates-failed" in c for c in calls)
+    assert ran and not any("@mates-failed" in c for c in calls) and "set-option -p -t %9 allow-passthrough off" in calls
 
 
 def test_wrapper_does_not_start_qwen_without_the_go_signal(tmp_path, monkeypatch):

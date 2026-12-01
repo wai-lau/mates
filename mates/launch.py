@@ -87,7 +87,7 @@ def qwen_cmd(worktree, opencode_session=None, runtime_dir=None, root=None):
               'echo "mates: no go signal within 30s; qwen not started" >&2; rc=1; '
               'elif [ -z "$(tmux display -p -t "$TMUX_PANE" \'#{@mates}\')" ]; then '
               'echo "mates: this pane is not tagged; qwen not started" >&2; rc=1; '
-              'else '
+              'else tmux set-option -p -t "$TMUX_PANE" allow-passthrough off 2>/dev/null; '  # no drawing past the pane
               f'cd {shlex.quote(str(worktree))} && tmux set-option -p -t "$TMUX_PANE" {cli.QWEN_LIVE} 1 && '
               f'{" ".join(run)}; rc=$?; fi; '
               f'tmux set-option -p -u -t "$TMUX_PANE" {cli.QWEN_LIVE}; '

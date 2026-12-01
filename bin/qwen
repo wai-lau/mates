@@ -561,10 +561,10 @@ run_sandboxed() {
   [ -n "$pf" ] && A+=(--ro-bind "$pf" /opt/proofs --setenv MATES_PROOFS /opt/proofs)
   [ -n "$bf" ] && A+=(--ro-bind "$bf" /opt/mates-brief)
   [ -n "$OPENCODE" ] && [ -x "$OPENCODE" ] && A+=(--ro-bind "$OPENCODE" /opt/opencode/opencode)
-  local f etc=(passwd group nsswitch.conf ld.so.cache ld.so.conf ld.so.conf.d ssl ca-certificates alternatives localtime)
-  for f in "${etc[@]}"; do
-    [ -e "/etc/$f" ] && A+=(--ro-bind "/etc/$f" "/etc/$f")
-  done
+  printf 'qwen:x:%s:%s::/home/qwen:/bin/bash\n' "$(id -u)" "$(id -g)" > "$RUN/passwd"; printf 'qwen:x:%s:\n' "$(id -g)" > "$RUN/group"
+  A+=(--ro-bind "$RUN/passwd" /etc/passwd --ro-bind "$RUN/group" /etc/group)  # one account: the host's list stays out
+  local f etc=(nsswitch.conf ld.so.cache ld.so.conf ld.so.conf.d ssl ca-certificates alternatives localtime)
+  for f in "${etc[@]}"; do [ -e "/etc/$f" ] && A+=(--ro-bind "/etc/$f" "/etc/$f"); done
   local e; for e in "${SANDBOX_ENV[@]}"; do A+=(--setenv "${e%%=*}" "${e#*=}"); done
   # Runtime env: the line filter of mates/runtime.py runtime_env (tests/test_qwen_bin.sh feeds
   # both one file). PATH= goes in front of the default PATH; the rest is set after the defaults.
