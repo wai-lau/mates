@@ -126,3 +126,15 @@ def test_a_qwen_row_records_its_base_and_whether_the_lead_moved(m):
     m.git("add", "lead.txt"); m.git("commit", "-qm", "lead work after the send")
     assert m.run("discard", 1, "--failed")[0] == 0
     assert m.log()[-1]["lead_moved"] is True
+
+
+def test_log_route_warns_when_a_self_row_measures_hours(m, monkeypatch):
+    """The retro for 11-30: two self rows each took 1.1M tokens of hours of unrelated, unlogged work."""
+    import time as _time
+    assert m.run("log-route", "claude-self", "one", "r")[0] == 0
+    real = _time.time
+    monkeypatch.setattr(_time, "time", lambda: real() + 2 * 3600)
+    code, _, err = m.run("log-route", "claude-self", "two", "r")
+    assert code == 0 and "h of the lead's work since the previous row" in err
+    monkeypatch.setattr(_time, "time", lambda: real() + 600)
+    assert "since the previous row; if other" not in m.run("log-route", "claude-self", "three", "r")[2]
