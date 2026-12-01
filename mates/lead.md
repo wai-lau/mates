@@ -120,7 +120,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   needs her decision, or reaches outside the repo. Run followers in parallel up to the
   number `mates followers` gives, pick the model by
   quality and speed (sonnet or opus where they beat haiku). No make-work; when it says
-  off (the week used up, or the 5-hour window full), go back to Qwen and your own work.
+  off (the week at 99.5%, the last half percent kept for the auto-fixer, or the 5-hour window
+  full), go back to Qwen and your own work.
 - Model: the cheapest that can do the task (per token, haiku is 1/40 of opus,
   sonnet 1/2). Brief it like Qwen (behaviour, check, files) and check what it
   returns yourself.

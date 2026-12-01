@@ -31,6 +31,7 @@ MAX_FOLLOWERS = 4  # Claude followers at once at full aggressiveness
 # while usage is under it. (The owner's own prompt cap, ~/.claude/hooks/pace-cap.py, has its own line,
 # which rises to 100 % at the reset since 2026-12-01.)
 ENDGAME_S = 3 * 3600
+TOP = 99.5  # followers stop here even in the endgame: the rest is the auto-fixer's (owner rule, 2026-12-01)
 ENDGAME_TARGET = 99.0
 STALE_S = 600  # the statusline refreshes the cache every 60 s; the cap ignores it past 10 min
 
@@ -70,7 +71,7 @@ def headroom(data, now):
          "endgame": 0 < to_reset <= ENDGAME_S, "to_reset": to_reset, "snoozed_until": _snoozed_until(now)}
     if h["endgame"]:
         h["line"] = endgame_line(to_reset)
-        pace = 1.0 if used < 100 else 0.0  # the last 3 h: spend what is left at will (owner rule, 2026-12-01)
+        pace = 1.0 if used < TOP else 0.0  # the last 3 h: spend what is left at will (owner rule, 2026-12-01)
     else:
         pace = min(1.0, max(0.0, left / DAY_SHARE))
         if day == 1:
@@ -127,7 +128,7 @@ def _report(h):
         five = "under" if h["five_hour"] <= FIVE_HOUR_MAX else "over"
         return (f"Claude followers {state}" + (f": up to {h['followers']} at once" if h["on"] else "")
                 + f". Endgame, {h['to_reset'] / 3600:.1f} h to the weekly reset, 7-day usage {h['used']:.0f}%: "
-                f"spend what is left at will on real work (no pace line until the reset); 5-hour usage "
+                f"spend what is left at will on real work, up to {TOP}% (no pace line until the reset); 5-hour usage "
                 f"{h['five_hour']:.0f}%, {five} the {FIVE_HOUR_MAX:.0f}% limit. "
                 + ("Turbo mode until the reset: Claude's cost counts low, so move all work off Qwen to "
                    "Claude subagents (mates send refuses; hand open Qwen tasks over); real work only, no "
