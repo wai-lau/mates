@@ -40,7 +40,7 @@ Environment overrides:
 flowchart TD
   A[qwen] --> B{private Ollama running?}
   B -- yes: found via OLLAMA_HOST in its /proc environ --> D
-  B -- no --> C[Charlie off if loaded, start ollama serve on a free port]
+  B -- no --> C[Charlie off if loaded, start ollama serve on its last port if free, else any]
   C --> D[digest ~/.claude/CLAUDE.md and repo CLAUDE.md if changed]
   D --> E[build a throwaway sandbox home: copy-in files + digests]
   E --> F[relay: unix socket to the Ollama port]
@@ -79,7 +79,8 @@ OpenCode never stops for an approval prompt: no prompt may wait on Wai. Edits
 and shell are allowed. Everything OpenCode would otherwise ask about is denied:
 paths outside the repo and `/tmp`, reading `.env` files, a repeated identical
 call, its question tool and plan mode. Web fetch is denied, and there is no
-network anyway. A refused call tells Qwen to ask instead (the lead, in
+network anyway, in mates panes and checks. A hand launch (no `QWEN_ROOT`) gets
+an HTTPS-only proxy and web fetch (see the README). A refused call tells Qwen to ask instead (the lead, in
 `.mates/question.md`, for a mates task). The sandbox is the guard; these rules
 only keep Qwen from waiting on a human.
 When Qwen needs a web page or docs it asks (in chat, or in
@@ -138,6 +139,7 @@ lapsed, the digest is skipped with a warning and `qwen` runs without it.
 |---|---|
 | `~/.local/state/qwen/serve.log` | private Ollama server log |
 | `~/.local/state/qwen/opencode/<repo key>/` | OpenCode sessions for one repo and its worktrees (persist between runs); `qwen opencode-dir` prints it |
+| `~/.local/state/qwen/server.port` | the last server's port, reused when free so open panes' relays keep working |
 | `~/.local/state/qwen/locks/<pid>` | one per running OpenCode session, and one for the server: while a live pid holds one, hosaka runs nicole-only and refuses homo (Charlie) |
 | `~/.config/qwen/copy-in` | files copied in |
 | `~/.config/qwen/digests/` | CLAUDE.md digests |

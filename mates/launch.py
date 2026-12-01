@@ -1,3 +1,4 @@
+"""Launch and start, the Qwen pane wrapper (qwen_cmd) and the launch plan (no tmux, no git)."""
 import contextlib
 import copy
 import json
