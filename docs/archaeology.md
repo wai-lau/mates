@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-01 | When the owner launches Qwen by hand (with web), every git-ignored path except tool folders is hidden: files read as empty, folders are read-only. Folders listed in `~/.config/qwen/keep` stay visible and writable. | A survey of every repo found secrets and personal data under names no list predicts; read-only folders make a blocked write fail loudly instead of vanishing |
 | 2026-12-01 | The pace cap on the owner's own prompts rises evenly from one day's share (95/7 %) at the start of the usage week to 95 %; Claude followers stay on the even line (95 % times the share of the week elapsed), without that extra day. | No burst at each midnight and never stricter than the old steps for the owner; helpers spend no faster than an even pace |
 | 2026-12-01 | Claude followers follow a linear pace line (95 % of the week spread evenly over its 7 days) instead of whole-day steps, and how many may run at once (0 to 4) scales with how far usage is under that line and with room left in the 5-hour window. | A step line allowed a burst at each midnight and an on/off switch ignored how far ahead or behind the week was |
 | 2026-12-01 | A task pulled for a cause outside Qwen (CPU load, a restart) is logged `withdrawn`, not failed; every Qwen row records its base commit and whether the lead's branch moved since. | Outside causes and the lead's own commits were counting against Qwen |
