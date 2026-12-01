@@ -100,74 +100,11 @@ trap cleanup EXIT
 
 die() { echo "qwen: $*" >&2; exit 1; }
 
-find_server() {
-  local pid host
-  for pid in $(pgrep -u "$(id -u)" -x ollama 2>/dev/null); do
-    tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | grep -qx serve || continue
-    host=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^OLLAMA_HOST=//p')
-    [ -n "$host" ] || continue
-    host=${host#http://}
-    curl -fsS -m 2 "http://$host/api/version" >/dev/null 2>&1 && { echo "$host"; return 0; }
-  done
-  return 1
-}
-
+HOSAKA_STATE=${XDG_STATE_HOME:-$HOME/.local/state}/hosaka
 # The last server's port if free (an open pane's relay keeps its --to address), else any; kept in $STATE/server.port.
 free_port() { local o; o=$(cat "$STATE/server.port" 2>/dev/null); python3 -I -c 'import socket,sys; o=int(sys.argv[1]) if sys.argv[1].isdigit() else 0; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", o if o and socket.socket().connect_ex(("127.0.0.1", o)) else 0)); print(s.getsockname()[1])' "$o" | tee "$STATE/server.port"; }
-
-# Find-or-start runs under flock on $STATE/server.lock, so `qwen warm` and a pane's qwen
-# starting together wait for one server instead of each starting their own.
-start_server() {
-  local host lk
-  exec {lk}>> "$STATE/server.lock"
-  flock -w 120 "$lk" || die "another qwen held the server lock for 2 minutes ($STATE/server.lock)"
-  if host=$(find_server); then exec {lk}>&-; echo "$host"; return; fi
-  # Qwen takes the 5070 Ti from Charlie only; nicole (GTX 1660) keeps serving: a lock must exist before hosaka
-  # restarts, so it comes up nicole-only (hosaka scripts/start_server.sh); a TUI run already holds one ($$).
-  # LLAMA_ARG_FIT_TARGET, MiB left free per card (5070 Ti first): 1536 keeps ~1.4 GB for the screens, 1024 room for nicole.
-  local tmp_lock=""
-  mkdir -p "$STATE/locks"
-  if hosaka_charlie_loaded; then
-    [ -e "$STATE/locks/$$" ] || { echo qwen-start > "$STATE/locks/$$"; tmp_lock=$STATE/locks/$$; }
-    systemctl --user restart hosaka-server 2>/dev/null \
-      && echo "qwen: hosaka TTS restarted nicole-only (Charlie gives the 5070 Ti to Qwen; 'qwen stop' brings Charlie back)" >&2 || true
-  fi
-  host=127.0.0.1:$(free_port)
-  OLLAMA_HOST=$host OLLAMA_MODELS=/usr/share/ollama/.ollama/models OLLAMA_NOPRUNE=1 \
-  OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0 OLLAMA_SCHED_SPREAD=1 LLAMA_ARG_FIT_TARGET=1536,1024 \
-  OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_KEEP_ALIVE=60m \
-    setsid nohup ollama serve >> "$STATE/serve.log" 2>&1 < /dev/null {lk}>&- &  # the server must not hold the lock
-  # The server holds a GPU lock for as long as it lives (headless sends and `qwen warm` too), so
-  # Charlie cannot load onto the 5070 Ti under a loaded model; hosaka drops it once the pid is gone.
-  echo ollama-server > "$STATE/locks/$!"
-  [ -n "$tmp_lock" ] && rm -f -- "$tmp_lock"
-  for _ in $(seq 60); do
-    curl -fsS -m 2 "http://$host/api/version" >/dev/null 2>&1 && { exec {lk}>&-; echo "$host"; return; }
-    sleep 0.5
-  done
-  die "server did not start (log: $STATE/serve.log)"
-}
-
-stop_server() {
-  local pid
-  for pid in $(pgrep -u "$(id -u)" -x ollama 2>/dev/null); do
-    tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -q '^OLLAMA_HOST=' && kill "$pid" \
-      && rm -f -- "$STATE/locks/$pid" && echo "qwen: stopped server pid $pid"
-  done
-  # nicole stayed up beside Qwen; restart hosaka only to bring Charlie back (homo was asked) or when it is down.
-  if [ "$(systemctl --user is-active hosaka-server 2>/dev/null)" != active ]; then
-    systemctl --user start hosaka-server 2>/dev/null && echo "qwen: hosaka TTS back up" || true
-  elif [ "$(cat "$HOSAKA_STATE/gpu-mode" 2>/dev/null)" = homo ]; then
-    systemctl --user restart hosaka-server 2>/dev/null && echo "qwen: hosaka TTS restarted with Charlie" || true
-  fi
-}
-
-# Charlie (hosaka's 5070 Ti voice) loaded now: hosaka-server up with its charlie flag on, and no
-# lock forcing it nicole-only when it started (it reads the flag only at start).
-HOSAKA_STATE=${XDG_STATE_HOME:-$HOME/.local/state}/hosaka
-hosaka_charlie_loaded() {
-  [ "$(systemctl --user is-active hosaka-server 2>/dev/null)" = active ] && [ "$(cat "$HOSAKA_STATE/charlie" 2>/dev/null)" = on ]
-}
+# shellcheck source-path=SCRIPTDIR source=qwen-server.sh
+. "$HERE/qwen-server.sh"  # private Ollama server functions (find, start, stop, charlie status)
 
 # This repo's OpenCode state folder: $STATE/opencode/<key>, the key being the main
 # checkout's path (the parent of the shared git dir, so worktrees share it) with every
@@ -181,117 +118,12 @@ opencode_dir() {
   echo "$STATE/opencode/$(printf '%s' "$main" | sed 's/[^A-Za-z0-9]/-/g')"
 }
 
-# --- Finding the repo, without trusting anything Qwen can write -------------------------
-# The rule: on the host, the folder qwen mounts is hostile. No interpreter is started from
-# it (see CWD above) and no path inside it is followed (see digest: a CLAUDE.md link).
-# Host git is never run to discover the repo: a .git file or config planted in a folder
-# Qwen writes (for example <worktree>/.mates/, which `mates check` runs from) would steer
-# it to another checkout or to $HOME. Instead:
-#   - the top is QWEN_ROOT when set (mates sets it), and the cwd must be inside it; plain
-#     `qwen` finds the nearest .git above the cwd, and refuses inside any .mates folder;
-#   - a .git dir must not be a symlink or carry a commondir file; a .git file must point
-#     at <shared git dir>/worktrees/<name> whose gitdir file points back at this .git, or
-#     at a submodule git dir whose core.worktree is this top;
-#   - core.worktree, wherever set, must be this top, and the configs may not use include;
-#   - the top and the git dirs may not be /, $HOME or above it, or a secret path.
 rp() { realpath -e -- "$1" 2>/dev/null; }
 rel_to() { case $2 in /*) printf '%s\n' "$2" ;; *) printf '%s\n' "$1/$2" ;; esac; }
 first_line() { local l; IFS= read -r l < "$1" || [ -n "$l" ] || return 1; l=${l%"${l##*[![:space:]]}"}; printf '%s\n' "$l"; }
-forbidden_dir() { # status 0 if this folder must never be mounted
-  [ "$1" = / ] && return 0
-  case "$HOME/" in "$1"/*) return 0 ;; esac
-  refuse_secret "$1"
-}
-# lead_checkout <folder> <shared git dir>: status 0 if <folder>/.git is a plain gitfile that
-# points at <shared git dir> (a submodule's own main checkout).
-lead_checkout() {
-  local line
-  [ -n "$1" ] && [ -f "$1/.git" ] && [ ! -L "$1/.git" ] || return 1
-  line=$(first_line "$1/.git") && [ "${line#gitdir: }" != "$line" ] || return 1
-  [ "$(rp "$(rel_to "$1" "${line#gitdir: }")")" = "$2" ]
-}
-check_git_config() { # <config file> <git dir its relative paths start from> <top> [<shared git dir>]
-  # With a 4th argument (the shared config, seen from a linked worktree): git ignores the
-  # shared core.worktree there, so it may also name the main checkout of that git dir
-  # (a submodule's own checkout), and nothing else.
-  local f=$1 v w
-  [ -e "$f" ] || return 0
-  git config --file "$f" --list >/dev/null 2>&1 || die "refusing: cannot parse $f"
-  git config --file "$f" --name-only --list | grep -qiE '^include(if)?\.' && die "refusing: $f uses include"
-  while IFS= read -r v; do
-    w=$(rp "$(rel_to "$2" "$v")")
-    [ "$w" = "$3" ] && continue
-    [ -n "${4:-}" ] && lead_checkout "$w" "$4" && continue
-    die "refusing: core.worktree in $f points away from $3 ($v)"
-  done < <(git config --file "$f" --get-all core.worktree || true)
-}
 TOP="" GITADMIN="" GITDIR=""
-resolve_repo() { # sets TOP, GITADMIN (this checkout's git dir), GITDIR (the shared git dir)
-  local cwd=$CWD root d adm common line src
-  if [ -n "${QWEN_ROOT:-}" ]; then
-    root=$(rp "$QWEN_ROOT") && [ -d "$root" ] || die "QWEN_ROOT is not a folder: $QWEN_ROOT"
-    case "$cwd/" in "$root"/*) ;; *) die "refusing: $cwd is not inside QWEN_ROOT ($root)" ;; esac
-  else
-    case "$cwd/" in */.mates/*) die "refusing to find the repo from inside a .mates folder (set QWEN_ROOT)" ;; esac
-    # Run by hand, qwen mounts only a git repo under ~/src (Wai, 2026-11-18: "only allow subfolders
-    # under ~/src, otherwise refusal is correct", then "qwen should not be running in ~/src
-    # directly, only subfolders that are git repos": a repo's history shows and undoes every edit).
-    # QWEN_SRC moves that folder, for the tests. The .git search stops at the project's top folder,
-    # ~/src/<name>: above it is $HOME, itself a repo.
-    src=$(rp "${QWEN_SRC:-$HOME/src}") || die "run qwen from a project under ~/src (there is no ${QWEN_SRC:-$HOME/src})"
-    case "$cwd/" in "$src"/?*/) ;; *) die "run qwen from a project under $src: only those may be mounted ($cwd is not in one)" ;; esac
-    d=$cwd
-    until [ -e "$d/.git" ] || [ -L "$d/.git" ]; do
-      if [ "$(dirname "$d")" = "$src" ]; then d=""; break; fi
-      d=$(dirname "$d")
-    done
-    [ -n "$d" ] || die "run qwen inside a git repo under $src ($cwd is in none; git init it first)"
-    root=$d
-  fi
-  forbidden_dir "$root" && die "refusing to mount $root (/, your home or above it, or a secret path)"
-  if [ -L "$root/.git" ]; then die "refusing: $root/.git is a symlink"
-  elif [ -d "$root/.git" ]; then
-    adm=$root/.git; common=$adm
-    [ ! -e "$adm/commondir" ] || die "refusing: $adm has a commondir file"
-  elif [ -f "$root/.git" ]; then
-    line=$(first_line "$root/.git") && [ "${line#gitdir: }" != "$line" ] || die "refusing: $root/.git is not a gitfile"
-    adm=$(rp "$(rel_to "$root" "${line#gitdir: }")") && [ -d "$adm" ] || die "refusing: $root/.git points at no folder"
-    if [ -e "$adm/commondir" ]; then
-      line=$(first_line "$adm/commondir") && common=$(rp "$(rel_to "$adm" "$line")") || die "refusing: bad $adm/commondir"
-      [ "$(dirname "$adm")" = "$common/worktrees" ] || die "refusing: $adm is not a worktree folder of $common"
-      line=$(first_line "$adm/gitdir" 2>/dev/null) && [ "$(rp "$(rel_to "$adm" "$line")")" = "$root/.git" ] \
-        || die "refusing: $adm belongs to another worktree, not $root"
-    else
-      common=$adm  # a submodule's git dir: it must name this top as its work tree
-      [ -n "$(git config --file "$adm/config" --get-all core.worktree 2>/dev/null)" ] \
-        || die "refusing: $root/.git points at $adm, which is neither a worktree nor this submodule's git dir"
-    fi
-  else die "refusing: $root/.git is neither a folder nor a file"
-  fi
-  for d in "$adm" "$common"; do
-    forbidden_dir "$d" && die "refusing to mount git dir $d (/, your home or above it, or a secret path)"
-  done
-  # Relative core.worktree values in the shared files start from the shared git dir.
-  if [ "$adm" = "$common" ]; then check_git_config "$common/config" "$common" "$root"
-  else check_git_config "$common/config" "$common" "$root" "$common"; fi
-  check_git_config "$common/config.worktree" "$common" "$root"
-  [ "$adm" = "$common" ] || { check_git_config "$adm/config" "$adm" "$root"; check_git_config "$adm/config.worktree" "$adm" "$root"; }
-  TOP=$root GITADMIN=$adm GITDIR=$common
-}
-
-# GPU lock for hosaka (it will not start while a live pid holds one). TUI runs only.
-take_lock() {
-  mkdir -p "$STATE/locks"
-  LOCK=$STATE/locks/$$
-  echo opencode > "$LOCK"
-}
-
-refuse_secret() { # path -> status 0 if it must not go in
-  local p; p=$(readlink -f "$1" 2>/dev/null || echo "$1")
-  case $p in "$HOME"/.ssh*|"$HOME"/.gnupg*|"$HOME"/.secrets*|"$HOME"/.claude*|"$HOME"/.config/gh*) return 0 ;; esac
-  case ${p##*/} in .env|.env.*|*.pem|*.key|.credentials*) return 0 ;; esac
-  return 1
-}
+# shellcheck source-path=SCRIPTDIR source=qwen-repo.sh
+. "$HERE/qwen-repo.sh"  # repo resolution, git safety, secrets, locks, ancestry checks
 
 [ -f "$CONF/copy-in" ] || cat > "$CONF/copy-in" <<'EOF'
 # Files copied into the qwen sandbox's home at every launch.
@@ -310,105 +142,10 @@ EOF
 HIDE
 sed -i '\#^~/.claude/CLAUDE.md#d' "$CONF/copy-in"  # replaced by digests (it was refused as a secret path anyway)
 
-# safe_ancestry <path>: status 0 if it and every folder above it is owned by us or root and
-# writable by no one else (mates/fsutil.py safe_ancestry, the same rule).
-safe_ancestry() {
-  local p u m me; me=$(id -u)
-  p=$(realpath -e -- "$1" 2>/dev/null) || return 1
-  while :; do
-    read -r u m < <(stat -c '%u %a' -- "$p" 2>/dev/null) || return 1
-    { [ "$u" = 0 ] || [ "$u" = "$me" ]; } && (( (8#$m & 8#022) == 0 )) || return 1
-    [ "$p" = / ] && return 0
-    p=$(dirname "$p")
-  done
-}
 
-# private_dir: print a fresh mode-700 folder under the user runtime folder (mates/fsutil.py
-# private_cwd's rule): not /tmp, where another account could plant files the call reads.
-private_dir() {
-  local b
-  for b in "${XDG_RUNTIME_DIR:-}" "/run/user/$(id -u)"; do
-    [ -n "$b" ] && [ -d "$b" ] && safe_ancestry "$b" && { mktemp -d "${b%/}/qwen-digest.XXXXXX"; return; }
-  done
-  return 1
-}
 
-# repo_claude_md <out>: copy the repo's CLAUDE.md to <out> without following any path Qwen
-# can write. In a worktree (every mates pane) it is the main checkout's committed file, read
-# from git objects; elsewhere $TOP/CLAUDE.md, only if it is a plain file (no link, no fifo).
-repo_claude_md() {
-  if [ "$GITADMIN" != "$GITDIR" ] && [ "$(dirname "$GITADMIN")" = "$GITDIR/worktrees" ]; then
-    [ "$(git --git-dir="$GITDIR" cat-file -t HEAD:CLAUDE.md 2>/dev/null)" = blob ] || return 1
-    git --git-dir="$GITDIR" cat-file blob HEAD:CLAUDE.md > "$1" 2>/dev/null
-  else
-    python3 -I -c '
-import os, stat, sys
-fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-st = os.fstat(fd)
-if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
-    sys.exit(1)
-with os.fdopen(fd, "rb") as f, open(sys.argv[2], "wb") as out:
-    out.write(f.read(1 << 20))' "$TOP/CLAUDE.md" "$1" 2>/dev/null
-  fi
-}
-
-# digest <private dir> <label> <source copy>: print the path of its cached short version,
-# writing it with Claude if missing. The source is already a private copy.
-digest() {
-  local dir=$1 label=$2 src=$3 sum out
-  [ -s "$src" ] || return 1
-  mkdir -p "$CONF/digests"
-  sum=$(sha256sum "$src" | cut -c1-16); out=$CONF/digests/$sum.md
-  if [ ! -s "$out" ]; then
-    echo "qwen: writing a short digest of $label (one small Claude call; cached until it changes)" >&2
-    mkdir -p "$dir/cwd"  # empty and private: no CLAUDE.md or settings get auto-loaded into the call
-    if ! (cd "$dir/cwd" && env -u ANTHROPIC_API_KEY claude -p --output-format text --tools "" --strict-mcp-config \
-          --setting-sources project --system-prompt-file "$HERE/qwen-digest-prompt.md" < "$src" > "$out.tmp" 2>/dev/null) \
-       || [ ! -s "$out.tmp" ]; then
-      rm -f "$out.tmp"; echo "qwen: digest failed for $label, continuing without it" >&2; return 1
-    fi
-    # the prompt asks for at most 150 words; cut any excess here (Qwen's context stays small)
-    awk 'n >= 150 { exit } { if (n + NF <= 150) { print; n += NF } else { l = ""; for (i = 1; n < 150; i++) { l = l (l == "" ? "" : " ") $i; n++ }; print l; exit } }' \
-      "$out.tmp" > "$out.cut" && mv "$out.cut" "$out.tmp"
-    mv "$out.tmp" "$out"
-  fi
-  echo "$out"
-}
-
-# Put the global and repo digests in the sandbox home as ~/.qwen/{global,repo}.md.
-stage_digests() {
-  local home=$1 d
-  mkdir -p "$home/.qwen"
-  cp "$HERE/qwen-sandbox.md" "$home/.qwen/sandbox.md"  # no internet, repo-only: so it doesn't try
-  if by_hand; then  # by hand it has the network: say so instead
-    sed -i -e 's/^- No internet:.*/- Web over HTTPS only (a proxy; no local hosts, no ssh): curl, web fetch and git over https work. Git-ignored files read as empty and ignored folders are read-only (secrets stay off the web). If you need one, append a line (the folder, and why) to \/run\/qwen\/requests.md for the Claude lead, never Wai, and write elsewhere meanwhile./' -e 's/, web page or docs//' "$home/.qwen/sandbox.md"
-  fi
-  DTMP=$(private_dir) || { DTMP=""; echo "qwen: no private runtime folder (XDG_RUNTIME_DIR); no digests" >&2; return 0; }
-  cat -- "$HOME/.claude/CLAUDE.md" > "$DTMP/global.src" 2>/dev/null || true  # Wai's own file
-  # shellcheck disable=SC2088  # the label is shown in a message, never used as a path
-  d=$(digest "$DTMP" "~/.claude/CLAUDE.md" "$DTMP/global.src") && cp "$d" "$home/.qwen/global.md"
-  if repo_claude_md "$DTMP/repo.src"; then
-    d=$(digest "$DTMP" "the repo's CLAUDE.md" "$DTMP/repo.src") && cp "$d" "$home/.qwen/repo.md"
-  elif [ -e "$TOP/CLAUDE.md" ] || [ -L "$TOP/CLAUDE.md" ]; then
-    echo "qwen: $TOP/CLAUDE.md is not a plain committed file; no repo digest" >&2
-  fi
-  rm -rf -- "$DTMP"; DTMP=""
-  return 0
-}
-
-# A fresh sandbox home with the copy-in files.
-make_home() {
-  local home=$1 line src dest
-  mkdir -p "$home"; chmod 700 "$home"  # private whatever the umask: a 775 home made mates' folder checks refuse it
-  while IFS= read -r line; do
-    line=${line%%#*}; line=${line//[[:space:]]/}; [ -n "$line" ] || continue
-    src=${line%%:*}; dest=${line#*:}; [ "$dest" = "$line" ] && dest=${src#\~/}
-    src=${src/#\~/$HOME}; dest=${dest#/}
-    [ -e "$src" ] || { echo "qwen: copy-in skipped (missing): $src" >&2; continue; }
-    refuse_secret "$src" && { echo "qwen: copy-in REFUSED (secret): $src" >&2; continue; }
-    mkdir -p "$home/$(dirname "$dest")"; cp -rL "$src" "$home/$dest"
-  done < "$CONF/copy-in"
-}
+# shellcheck source-path=SCRIPTDIR source=qwen-home.sh
+. "$HERE/qwen-home.sh"  # sandbox home, CLAUDE.md digests, copy-in files
 
 # run_sandboxed <server host:port | -> <cmd...>: the only way anything Qwen-facing runs.
 # shellcheck source-path=SCRIPTDIR source=qwen-mask.sh
