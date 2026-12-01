@@ -199,8 +199,8 @@ def stop_pane(q, db, pane):
     shows, or after STOP_ARM_S, and only while the pane still reads busy (one press is
     enough when it was armed already); then up to STOP_S for the reply to stop."""
     cli._tmux_out("send-keys", "-t", pane, "Escape")
-    second, quiet = time.time() + STOP_ARM_S, 0
-    end = second + STOP_S
+    second, quiet = time.time() + cli.STOP_ARM_S, 0  # cli's names: tests patch them
+    end = second + cli.STOP_S
     while time.time() < end:
         lines = cli._screen(pane)
         if not cli.busy(q, db, pane, lines=lines):

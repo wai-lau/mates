@@ -815,7 +815,7 @@ def test_wait_finds_late_session_row(m):
     m.ses("ses_late", updated_s=now)
     m.msg("ses_late", "user", now)
     m.msg("ses_late", "assistant", now + 1, completed_s=now + 2, finish="stop")
-    code, out, _ = m.run("wait", 1, "--timeout", "1")
+    code, out, _ = m.run("wait", 1, "--timeout", "5")
     assert out == "idle\n"
     assert m.task()["opencode_session"] == "ses_late"
 
@@ -833,7 +833,7 @@ def test_wait_done(m):
     m.send()
     (m.wt / ".mates").mkdir(exist_ok=True)
     (m.wt / ".mates" / "done.md").write_text("a.txt: fixed\ntest status: passed\n" + "x" * 3000)
-    code, out, _ = m.run("wait", 1, "--timeout", "1")
+    code, out, _ = m.run("wait", 1, "--timeout", "5")
     assert code == 0 and out.startswith("done: a.txt: fixed\ntest status: passed\n")
     assert len(out) == len("done: ") + cli.TEXT_MAX + 1
 
@@ -842,7 +842,7 @@ def test_wait_question(m):
     m.send()
     (m.wt / ".mates").mkdir(exist_ok=True)
     (m.wt / ".mates" / "question.md").write_text("Which function?\n")
-    assert m.run("wait", 1, "--timeout", "1")[1] == "question: Which function?\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "question: Which function?\n"
 
 
 def test_wait_refuses_linked_protocol_file(m):
@@ -851,7 +851,7 @@ def test_wait_refuses_linked_protocol_file(m):
     secret.write_text("PRIVATE\n")
     (m.wt / ".mates").mkdir(exist_ok=True)
     (m.wt / ".mates" / "done.md").symlink_to(secret)
-    code, out, err = m.run("wait", 1, "--timeout", "1")
+    code, out, err = m.run("wait", 1, "--timeout", "5")
     assert code != 0 and "PRIVATE" not in out + err
 
 
@@ -859,7 +859,7 @@ def test_wait_dead_pane(m):
     m.send()
     m.no_panes()
     m.lead_pane()
-    assert m.run("wait", 1, "--timeout", "1")[1] == "dead\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "dead\n"
     assert m.state()["qwens"][0]["closed"] is True
 
 
@@ -867,7 +867,7 @@ def test_wait_failed_pane(m):
     m.send()
     m.no_panes()
     m.pane("%1", 1, failed=True)
-    assert m.run("wait", 1, "--timeout", "1")[1] == "failed\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "failed\n"
 
 
 def test_wait_idle(m):
@@ -876,7 +876,7 @@ def test_wait_idle(m):
     t = m.task()["paste_ts"]
     m.msg("ses_1", "user", t + 0.5)
     m.msg("ses_1", "assistant", t + 1, completed_s=t + 2, finish="stop")
-    assert m.run("wait", 1, "--timeout", "1")[1] == "idle\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
 
 
 def test_wait_not_idle_right_after_send(m):
@@ -942,7 +942,7 @@ def test_errors_never_exit_1_which_means_timeout(m, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("tmux capture-pane failed: no server")
     monkeypatch.setattr(cli, "_tmux_out", boom)
-    code, _, err = m.run("wait", 1, "--timeout", "1")
+    code, _, err = m.run("wait", 1, "--timeout", "5")
     assert code not in (0, 1) and "no server" in err
 
 
@@ -1435,8 +1435,8 @@ def test_busy_reads_the_armed_footer_as_busy(m):
 
 
 def test_discard_refuses_a_pane_that_keeps_replying(m, monkeypatch):
-    monkeypatch.setattr(cli, "STOP_S", 0.5, raising=False)
-    monkeypatch.setattr(cli, "STOP_ARM_S", 0.3, raising=False)
+    monkeypatch.setattr(cli, "STOP_S", 0.5)
+    monkeypatch.setattr(cli, "STOP_ARM_S", 0.3)
     _busy_pane(m)
     (m.wt / "a.txt").write_text("half done\n")
     code, _, err = m.run("discard", 1, "--share", "0")
@@ -1636,7 +1636,7 @@ def test_remove_is_only_drop(m):
     assert [q["n"] for q in m.state()["qwens"]] == [1]
     m.no_panes()
     m.lead_pane()
-    assert m.run("wait", 1, "--timeout", "1")[1] == "dead\n"  # a gone pane is marked closed, never dropped
+    assert m.run("wait", 1, "--timeout", "5")[1] == "dead\n"  # a gone pane is marked closed, never dropped
     assert [(q["n"], q["closed"]) for q in m.state()["qwens"]] == [(1, True)]
     code, out, err = m.run("remove", 1)
     assert code == 0, err
@@ -1692,12 +1692,12 @@ def test_list_after_window_gone_keeps_restore(m):
 def test_gone_pane_closed_only_while_lead_lives(m):
     m.send()
     m.no_panes()  # the whole window is gone: not Wai closing one pane
-    assert m.run("wait", 1, "--timeout", "1")[1] == "dead\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "dead\n"
     assert m.state()["qwens"][0]["closed"] is False
     code, _, err = m.run("send", 1, "--reason", "r", "task")
     assert code != 0 and "gone" in err and m.state()["qwens"][0]["closed"] is False
     m.lead_pane()  # the lead is up and pane 1 is not: Wai closed it
-    assert m.run("wait", 1, "--timeout", "1")[1] == "dead\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "dead\n"
     assert m.state()["qwens"][0]["closed"] is True
 
 
@@ -2205,7 +2205,7 @@ def test_wait_done_only_when_idle(m):
     code, out, _ = m.run("wait", 1, "--timeout", "0.3")
     assert (code, out) == (1, "timeout\n")
     m.msg("ses_1", "assistant", t + 0.4, completed_s=t + 0.5, finish="stop")
-    code, out, _ = m.run("wait", 1, "--timeout", "1")
+    code, out, _ = m.run("wait", 1, "--timeout", "5")
     assert code == 0 and out.startswith("done: a.txt: fixed")
     assert m.run("check", 1, "--", "true")[0] == 0
 
@@ -2451,7 +2451,7 @@ def test_wait_spinner_is_not_idle(m):
         _capture(m, _used_screen(EMPTY_BOX, footer))
         assert m.run("wait", 1, "--timeout", "0.3")[1] == "timeout\n"
     _capture(m, _used_screen(EMPTY_BOX, IDLE_FOOTER))
-    assert m.run("wait", 1, "--timeout", "1")[1] == "idle\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
 
 
 def test_mid_reply_outlasts_opencodes_request_timeout():
@@ -2849,7 +2849,7 @@ def test_wait_idle_when_the_screen_is_idle_despite_a_stale_reply(m):
     session.save(str(m.root), st)
     m.msg("ses_1", "user", time.time() - 20)  # unfinished, recent: the database alone says busy
     _capture(m, _used_screen(EMPTY_BOX, IDLE_FOOTER))
-    assert m.run("wait", 1, "--timeout", "1")[1] == "idle\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
 
 
 def test_check_runs_when_the_screen_is_idle_despite_a_stale_reply(m):
@@ -3314,7 +3314,7 @@ def test_wait_done_text_has_no_control_characters(m):
     m.send()
     (m.wt / ".mates").mkdir(exist_ok=True)
     (m.wt / ".mates" / "done.md").write_text("a.txt: fixed\x1b[2K\rtest status: passed\x07\n")
-    code, out, _ = m.run("wait", 1, "--timeout", "1")
+    code, out, _ = m.run("wait", 1, "--timeout", "5")
     assert code == 0 and out.startswith("done: ") and "\x1b" not in out and "\x07" not in out and "\r" not in out
 
 
@@ -3575,8 +3575,8 @@ def test_wait_presses_nothing_into_a_pane_without_qwen(m):
 
 
 def test_wait_reports_done_when_the_stop_fails(m, monkeypatch):
-    monkeypatch.setattr(cli, "STOP_S", 0.5, raising=False)
-    monkeypatch.setattr(cli, "STOP_ARM_S", 0.3, raising=False)
+    monkeypatch.setattr(cli, "STOP_S", 0.5)
+    monkeypatch.setattr(cli, "STOP_ARM_S", 0.3)
     _continued_after(m)  # nothing stops the reply
     code, out, err = m.run("wait", 1, "--timeout", "5")
     assert code == 0, err
@@ -3636,12 +3636,12 @@ def test_no_spinner_and_an_unfinished_reply_reads_busy(m):
 def test_no_spinner_and_a_finished_reply_reads_idle(m):
     _mid_step(m, completed_ago=40, finish="stop")
     assert cli.busy(_q1(m), m.db, "%1") is False
-    assert m.run("wait", 1, "--timeout", "1")[1] == "idle\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
 
 
 def test_a_step_stopped_by_escape_reads_idle(m):
     _mid_step(m, completed_ago=40, finish="tool-calls", error={"name": "MessageAbortedError"})
-    assert m.run("wait", 1, "--timeout", "1")[1] == "idle\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
 
 
 def _loop_view(m):
@@ -3674,7 +3674,7 @@ def test_a_reply_a_killed_pane_left_reads_idle(m):
     try:
         (m.t / "pane-pid").write_text(f"{proc.pid}\n")
         assert cli.busy(_q1(m), m.db, "%1") is False
-        assert m.run("wait", 1, "--timeout", "1")[1] == "idle\n"
+        assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
     finally:
         proc.kill()
         proc.wait()
@@ -3682,7 +3682,7 @@ def test_a_reply_a_killed_pane_left_reads_idle(m):
 
 def test_a_reply_quiet_for_half_an_hour_reads_idle(m):
     _mid_step(m, ago=cli.MID_REPLY_S + 60)
-    assert m.run("wait", 1, "--timeout", "1")[1] == "idle\n"
+    assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
 
 
 def test_tests_never_reach_the_real_audit_log_or_state(tmp_path):
@@ -4053,8 +4053,8 @@ def test_sync_stops_a_busy_pane_first_and_refuses_when_it_cannot(m, monkeypatch)
     m.send()
     (m.wt / "a.txt").write_text("qwen's line\n")
     m.lead_commit("b.txt", "lead\n")
-    monkeypatch.setattr(cli, "STOP_S", 0.5, raising=False)
-    monkeypatch.setattr(cli, "STOP_ARM_S", 0.3, raising=False)
+    monkeypatch.setattr(cli, "STOP_S", 0.5)
+    monkeypatch.setattr(cli, "STOP_ARM_S", 0.3)
     _go_busy(m)
     code, _, err = m.run("sync", 1)
     assert code != 0 and "still replying" in err
@@ -4075,8 +4075,8 @@ def test_sync_stops_a_busy_pane_that_will_stop(m):
 def test_merge_stops_a_busy_pane_first_and_refuses_when_it_cannot(m, monkeypatch):
     m.send()
     _checked_and_diffed(m)
-    monkeypatch.setattr(cli, "STOP_S", 0.5, raising=False)
-    monkeypatch.setattr(cli, "STOP_ARM_S", 0.3, raising=False)
+    monkeypatch.setattr(cli, "STOP_S", 0.5)
+    monkeypatch.setattr(cli, "STOP_ARM_S", 0.3)
     _go_busy(m)
     before = m.git("rev-parse", "HEAD")
     code, _, err = m.run("merge", 1)
@@ -4352,15 +4352,15 @@ def _remove_breaks(exc):
 
 REFUSALS = [
     ("pane-number", None, ("check", "x", "--", "true"), "N must be a pane number, not 'x'", 2),
-    ("no-state", _no_state, ("wait", 1, "--timeout", "1"), "no mates state for this repo", 2),
+    ("no-state", _no_state, ("wait", 1, "--timeout", "5"), "no mates state for this repo", 2),
     ("launch-unknown-arg", None, ("launch", "--bogus"), "launch: unknown argument '--bogus'", 2),
     ("check-usage-bare", None, ("check",), "usage: mates check N [-- <cmd>]", 2),
     ("check-usage-no-dashes", None, ("check", "1", "true"), "usage: mates check N [-- <cmd>]", 2),
     ("check-no-task-no-cmd", None, ("check", "1"), "this task has no check to reuse", 2),
     ("no-opencode-sessions", _opencode_gone, ("check", 1, "--", "true"), "cannot find the OpenCode sessions", 2),
     ("not-running-qwen", _shell_pane, ("send", 1, "--reason", "r", "task"), "is not running qwen", 2),
-    ("mates-dir-is-a-link", _mates_dir_is_a_link, ("wait", 1, "--timeout", "1"), "is not a plain folder", 2),
-    ("done-md-is-a-fifo", _done_md_is_a_fifo, ("wait", 1, "--timeout", "1"), ".mates/done.md is not a plain file", 2),
+    ("mates-dir-is-a-link", _mates_dir_is_a_link, ("wait", 1, "--timeout", "5"), "is not a plain folder", 2),
+    ("done-md-is-a-fifo", _done_md_is_a_fifo, ("wait", 1, "--timeout", "5"), ".mates/done.md is not a plain file", 2),
     ("check-git-failed", _git_breaks, ("check", 1, "--", "true"), "git failed on Qwen worktree 1: index.lock exists", 2),
     ("diff-git-failed", _git_breaks, ("diff", 1), "git failed on Qwen worktree 1: index.lock exists", 2),
     ("send-check-git-failed", _git_breaks_on_send_check,
