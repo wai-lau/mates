@@ -256,6 +256,8 @@ def _followers_now():
     (1-7) of the usage week (the retro for 11-18 could not tell whether two followers were allowed)."""
     h = usage.read()
     rec = {"state": "endgame" if h.get("endgame") else "on" if h.get("on") else "off", "day": h.get("day")}
+    if h.get("followers") is not None:
+        rec["max"] = h["followers"]  # how many could run at once
     if "why" in h:
         rec["why"] = h["why"]
     return rec

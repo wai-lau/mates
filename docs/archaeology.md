@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-01 | Claude followers follow a linear pace line (95 % of the week spread evenly over its 7 days) instead of whole-day steps, and how many may run at once (0 to 4) scales with how far usage is under that line and with room left in the 5-hour window. | A step line allowed a burst at each midnight and an on/off switch ignored how far ahead or behind the week was |
 | 2026-12-01 | A task pulled for a cause outside Qwen (CPU load, a restart) is logged `withdrawn`, not failed; every Qwen row records its base commit and whether the lead's branch moved since. | Outside causes and the lead's own commits were counting against Qwen |
 | 2026-11-30 | Runtime builds may reach the Go module proxy, its checksum database, and Google Cloud Storage, where the proxy sends every download. | Go repos had no way to give Qwen checkable work; the build sandbox runs only committed recipes and holds no personal data, and it already reaches open registries |
 | 2026-11-30 | Qwen's context cache dropped from 8-bit to 4-bit, and its context grew from 64K to 96K (128K was tested too). | 43% of Qwen tasks ran out of context; recall held 12/12 in every test; 96K was no slower, while 128K pushed 2 more layers onto the CPU and generated 15-33% slower | 43% of Qwen tasks ran out of context; the cache is small for this model, so 4-bit doubles the room in the same memory |

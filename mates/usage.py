@@ -3,11 +3,12 @@
 owner rule, 2026-11-16: use stronger agents for complex problems or for more throughput; enable Claude
 followers if there is more than one day's worth of usage left under the pace-snooze. The pace cap
 (~/.claude/hooks/pace-cap.py, snoozed
-with `pace-snooze`) allows ceil(days elapsed in the 7-day window) * 95/7 % of the week's
-usage, never past 95 %. The headroom is that minus what the week has used; followers are on
-while it is more than one day's share (95/7 %), and the rolling 5-hour window is at most
-FIVE_HOUR_MAX used (owner rule, 2026-11-16: above 75% turn off followers: a burst of followers
-fills that window, and then every session stalls). Usage comes from the statusline's cache,
+with `pace-snooze`) works in whole days; the followers' pace line is linear instead (owner
+rule, 2026-12-01): 95 % times the share of the 7-day window elapsed. How many Claude followers
+may run at once (0 to MAX_FOLLOWERS) scales with how far usage is under that line (full at one
+day's share, 95/7 %, under it) times the room in the rolling 5-hour window (full up to
+FIVE_HOUR_EASY used, none past FIVE_HOUR_MAX: above 75% turn off followers, a burst of
+followers fills that window, and then every session stalls). Usage comes from the statusline's cache,
 as for the cap; missing, stale or unreadable usage means off (never spend blind).
 """
 import json
@@ -21,6 +22,8 @@ RESERVE = 95.0  # the cap's reserve line: the last 5 % is spent only by a snooze
 WEEK = 7 * 86400
 DAY_SHARE = RESERVE / 7
 FIVE_HOUR_MAX = 75.0
+FIVE_HOUR_EASY = 25.0  # the 5-hour window allows full aggressiveness up to here, then less, linearly
+MAX_FOLLOWERS = 4  # Claude followers at once at full aggressiveness
 # The last ENDGAME_S before the weekly reset (owner rule, 2026-11-17: when there are 3 hours before weekly
 # usage refreshes, set a pace to reach 99% usage at the refresh; do not burn arbitrarily, but significantly
 # downweight model costs during this time): a pace line
@@ -51,22 +54,30 @@ def cache_path():
 
 
 def headroom(data, now):
-    """{"on", "used", "day", "allowed", "left", "five_hour"} from the statusline's usage data."""
+    """{"on", "followers", "aggr", "used", "day", "allowed", "left", "five_hour", ...} from the
+    statusline's usage data. allowed is the linear pace line, left how far usage is under it."""
     sd = data["usage"]["seven_day"]
     five = float(data["usage"]["five_hour"]["utilization"])
     used = float(sd["utilization"])
     reset = datetime.fromisoformat(sd["resets_at"]).timestamp()
-    day = max(1, math.ceil(max(0.0, now - (reset - WEEK)) / 86400))
-    allowed = min(day * RESERVE / 7, RESERVE)
+    elapsed = min(WEEK, max(0.0, now - (reset - WEEK)))
+    day = max(1, math.ceil(elapsed / 86400))
+    allowed = RESERVE * elapsed / WEEK
     left = allowed - used
     to_reset = reset - now
     h = {"used": used, "day": day, "allowed": allowed, "left": left, "five_hour": five,
          "endgame": 0 < to_reset <= ENDGAME_S, "to_reset": to_reset, "snoozed_until": _snoozed_until(now)}
     if h["endgame"]:
         h["line"] = endgame_line(to_reset)
-        h["on"] = used < h["line"] and five <= FIVE_HOUR_MAX
+        pace = 1.0 if used < h["line"] else 0.0
     else:
-        h["on"] = left > DAY_SHARE and five <= FIVE_HOUR_MAX
+        pace = min(1.0, max(0.0, left / DAY_SHARE))
+        if day == 1:
+            pace = 0.0  # no Claude followers on day 1 of the week (owner rule, 2026-11-20)
+    room = min(1.0, max(0.0, (FIVE_HOUR_MAX - five) / (FIVE_HOUR_MAX - FIVE_HOUR_EASY)))
+    h["aggr"] = pace * room
+    h["followers"] = math.floor(h["aggr"] * MAX_FOLLOWERS + 0.5)  # under 1/8 aggressiveness: none
+    h["on"] = h["followers"] > 0
     return h
 
 
@@ -120,9 +131,12 @@ def _report(h):
                 + ("Turbo mode until the reset: Claude's cost counts low, so move all work off Qwen to "
                    "Claude subagents (mates send refuses; hand open Qwen tasks over); real work only, no "
                    "make-work" if h["on"] else KEEP_WORKING))
-    than = "more" if h["left"] > DAY_SHARE else "not more"
-    five = "under" if h["five_hour"] <= FIVE_HOUR_MAX else "over"
-    return (f"Claude followers {state}: 7-day usage {h['used']:.0f}%, the pace cap allows {h['allowed']:.1f}% "
-            f"(day {h['day']} of 7), so {h['left']:.1f}% is left, {than} than one day's share "
-            f"({DAY_SHARE:.1f}%); 5-hour usage {h['five_hour']:.0f}%, {five} the {FIVE_HOUR_MAX:.0f}% limit"
+    where = (f"{h['left']:.1f}% under it ({h['left'] / DAY_SHARE * 24:.0f} h of pace)" if h["left"] > 0
+             else f"{-h['left']:.1f}% over it")
+    head = (f"Claude followers on: up to {h['followers']} at once (aggressiveness {h['aggr'] * 100:.0f}%)"
+            if h["on"] else "Claude followers off")
+    day1 = ", and day 1 of the week has none" if h["day"] == 1 else ""
+    return (f"{head}. 7-day usage {h['used']:.0f}%, the linear pace line {h['allowed']:.1f}% (day {h['day']} of 7): "
+            f"{where}; full aggressiveness at {DAY_SHARE:.1f}% under{day1}. 5-hour usage {h['five_hour']:.0f}%: "
+            f"full up to {FIVE_HOUR_EASY:.0f}%, less to none at {FIVE_HOUR_MAX:.0f}%"
             + ("" if h["on"] else f". {KEEP_WORKING}"))
