@@ -3,4 +3,3 @@
 689 bin/qwen
 5022 tests/test_cli.py
 515 tests/test_qwen_bin.sh
-506 tests/test_session.py

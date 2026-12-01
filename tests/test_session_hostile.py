@@ -8,7 +8,8 @@ import pytest
 
 import opencode
 import session
-from test_session import _asst, _oc_db, _ses
+from test_opencode import _asst
+from test_session import _oc_db, _ses
 
 LOOP = "WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM r) "
 
