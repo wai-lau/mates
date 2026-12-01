@@ -149,14 +149,16 @@ def answered_by():
 def _costs(root, entry, t):
     """The cost fields of the attempt on entry's task `t` that just finished."""
     now = time.time()
-    tokens = compactions = last = None
+    tokens = compactions = last = stalled = None
     try:  # every session in the worktree: a pane restart or a lost session id still counts
-        tokens, compactions, last = cli.session.opencode_usage(entry["worktree"], cli.session.opencode_db(root),
-                                                               t["attempt_ts"])
+        db = cli.session.opencode_db(root)
+        tokens, compactions, last = cli.session.opencode_usage(entry["worktree"], db, t["attempt_ts"])
+        stalled = cli.session.opencode_stalls(entry["worktree"], db, t["attempt_ts"])  # hung streams, timeouts
     except (OSError, subprocess.CalledProcessError, sqlite3.Error) as e:
         print(f"mates: cannot read Qwen's tokens: {e}", file=sys.stderr)
     # finish: Qwen's last reply in this attempt; with none (Wai's own work), now
-    rec = {"worker_wall_s": round(max(0.0, (last or now) - t["attempt_ts"]), 1), "worker_tokens": tokens,
+    rec = {"worker_wall_s": round(max(0.0, (last or now) - t["attempt_ts"]), 1), "worker_stalled_s": stalled,
+           "worker_tokens": tokens,
            "compactions": compactions, "answered_by": answered_by()}
     state = cli.session.load(root) or {}
     # the lead's work on this attempt: since the send (lead_since is set there), split by kind

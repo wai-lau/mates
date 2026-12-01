@@ -243,3 +243,29 @@ def opencode_usage(worktree, db, since):
         if isinstance(done, (int, float)) and done and (last is None or done / 1000 > last):
             last = done / 1000
     return tokens, compactions, last
+
+
+STALL_GAP_S = 600  # a silence longer than this is a stall: a streaming reply writes far more often
+
+
+def opencode_stalls(worktree, db, since):
+    """Seconds since `since` (epoch s) in which OpenCode wrote nothing to any top-level session of
+    `worktree` for over STALL_GAP_S: a hung stream or a timeout, kept apart from Qwen's working time
+    (one step's 3.9 h of an OpenCode stream timeout counted as Qwen's work, 2026-11-30)."""
+    if not Path(db).exists():
+        return 0
+    with _ro(db) as con:
+        rows = con.execute(
+            "SELECT t FROM (SELECT m.time_created AS t FROM message m JOIN session s ON m.session_id = s.id "
+            "WHERE s.directory = ? AND s.parent_id IS NULL UNION ALL SELECT m.time_updated FROM message m "
+            "JOIN session s ON m.session_id = s.id WHERE s.directory = ? AND s.parent_id IS NULL UNION ALL "
+            "SELECT p.time_updated FROM part p JOIN session s ON p.session_id = s.id "
+            "WHERE s.directory = ? AND s.parent_id IS NULL) WHERE t >= ? ORDER BY t",
+            (str(worktree), str(worktree), str(worktree), int(since * 1000))).fetchall()
+    stalled, prev = 0.0, since
+    for (t,) in rows:
+        gap = t / 1000 - prev
+        if gap > STALL_GAP_S:
+            stalled += gap
+        prev = max(prev, t / 1000)
+    return round(stalled)

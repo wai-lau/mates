@@ -123,3 +123,20 @@ def test_mid_reply_ignores_user_messages_and_missing_data(tmp_path):
     assert session.opencode_mid_reply("s", p) is None
     assert session.opencode_mid_reply(None, p) is None
     assert session.opencode_mid_reply("s", tmp_path / "missing.db") is None
+
+
+# Time OpenCode wrote nothing for over STALL_GAP_S (a hung stream, a timeout) is kept apart from
+# Qwen's working time: one step's 14,102 s held about 3.9 h of an OpenCode stream timeout (2026-11-30).
+def test_stalled_time_is_the_sum_of_long_silences(tmp_path):
+    from opencode import STALL_GAP_S, opencode_stalls
+    p = tmp_path / "opencode.db"
+    db = _oc_db(p)
+    _ses(db, "s", "/w/1", 1000)
+    t0 = 1_000_000.0
+    _msg(db, "m1", "s", t0 + 10, "assistant", completed_s=t0 + 60)
+    _part(db, "p1", "m1", "s", t0 + 300)            # 4 min after the message: work
+    _msg(db, "m2", "s", t0 + 300 + 7200, "assistant", completed_s=t0 + 7600)  # 2 h of silence first
+    _part(db, "p2", "m2", "s", t0 + 7600 + STALL_GAP_S - 1)  # just under the gap: work
+    assert opencode_stalls("/w/1", p, t0) == 7200
+    assert opencode_stalls("/w/2", p, t0) == 0      # another worktree's sessions do not count
+    assert opencode_stalls("/w/1", tmp_path / "none.db", t0) == 0
