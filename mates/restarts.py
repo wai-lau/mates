@@ -4,6 +4,7 @@
 # .mates/runtime.sh (or a public repo's local recipe); this builds it in the build sandbox
 # (runtime.py: only its lockfiles go in, only package registries come out), logs why, and restarts
 # the Qwen panes on it.
+import time
 import uuid
 
 import cli
@@ -41,6 +42,8 @@ def restart_cmd(args):
         cli.die(f"Qwen pane {a.n} is {why}; run mates restart {a.n} again when it is idle", 3)
     sid = session.opencode_session(q["worktree"], db)
     _restart_pane(root, hit[0], q, sid, q.get("runtime") or state.get("runtime"))
+    if q.get("task"):  # `mates answer` reminds the lead to resend the whole brief (the retro for 11-30)
+        cli._patch_task(root, a.n, q["task"]["id"], restarted_at=time.time())
     print(f"restarted Qwen pane {a.n} ({hit[0]})" + (" with its chat" if sid else ", new chat"))
     return 0
 
