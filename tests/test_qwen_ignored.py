@@ -19,7 +19,13 @@ def repo(tmp_path):
     r = tmp_path / "r"
     r.mkdir()
     subprocess.run([*GIT, "init", "-q", str(r)], check=True)
-    (r / ".gitignore").write_text("secret.db\napi/\n.venv/\nnode_modules/\nlink\n")
+    (r / ".gitignore").write_text("secret.db\napi/\n.venv/\n.venv-server/\nenvs/\nnode_modules/\nlink\n"
+                                  ".claude/settings.local.json\n")
+    for d in (".venv-server", "envs/py"):
+        (r / d).mkdir(parents=True)
+    (r / "envs" / "py" / "pyvenv.cfg").write_text("home = /usr/bin\n")
+    (r / ".claude").mkdir()
+    (r / ".claude" / "settings.local.json").write_text("{}")
     (r / "secret.db").write_text("s")
     (r / "api").mkdir()
     (r / "api" / "token.json").write_text("t")
@@ -38,7 +44,9 @@ def test_lists_ignored_files_and_folders_but_not_tool_folders(repo):
     code, paths, _ = listed(repo)
     root = os.path.realpath(repo)
     assert code == 0
-    assert paths == [f"{root}/api/", f"{root}/secret.db"]  # .venv, node_modules, the link and tracked files stay
+    # .venv, .venv-server, a virtualenv by any name, node_modules, the link and tracked files stay;
+    # .claude (hooks and settings run as the owner) is listed to go read-only
+    assert paths == [f"{root}/api/", f"{root}/secret.db", f"ro:{root}/.claude"]
 
 
 def test_repo_config_cannot_run_a_program(repo, tmp_path):
