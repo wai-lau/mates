@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""qwen-ignored MOUNT: the git-ignored files and folders under MOUNT, NUL-separated (folders end
+in "/"), for bin/qwen to cover when a hand launch has the web: a name list (mask_secrets) misses
+databases and local configs with plain names (a security review, 2026-12-01: credentials.json,
+token.json, an app's .db and config.xml with API keys). Build and tool folders stay usable.
+
+git runs with every setting that could run a program switched off (fsmonitor, hooks, the
+untracked cache), since the repo is Qwen's and git runs as Wai here. Exits 1 on any error, so
+bin/qwen refuses the web rather than leave the files open.
+"""
+import os
+import subprocess
+import sys
+
+KEEP = {".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache",
+        ".mates", ".claude", "dist", "build", ".tox", ".next", "target", ".gradle"}
+SAFE = ["-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.hooksPath=/dev/null",
+        "-c", "safe.directory=*"]
+
+
+def ignored(mount):
+    env = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+           "GIT_TERMINAL_PROMPT": "0"}
+    r = subprocess.run(["git", *SAFE, "-C", mount, "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
+                        "--directory", "--no-empty-directory"], capture_output=True, env=env, timeout=60)
+    if r.returncode != 0:
+        raise OSError(r.stderr.decode(errors="replace").strip() or f"git exited {r.returncode}")
+    out = []
+    for raw in r.stdout.split(b"\0"):
+        rel = raw.decode("utf-8", "surrogateescape")
+        if not rel or rel.startswith("../") or any(part in KEEP for part in rel.rstrip("/").split("/")):
+            continue
+        path = os.path.join(mount, rel)
+        if os.path.islink(path.rstrip("/")):
+            continue  # bwrap binds over the link's target otherwise; a link Qwen reads leads nowhere new
+        out.append(path)
+    return out
+
+
+if __name__ == "__main__":
+    try:
+        found = ignored(os.path.realpath(sys.argv[1]))
+    except (OSError, subprocess.SubprocessError, IndexError) as e:
+        sys.exit(f"qwen-ignored: {e}")
+    sys.stdout.buffer.write(b"".join(p.encode("utf-8", "surrogateescape") + b"\0" for p in found))

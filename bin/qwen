@@ -154,8 +154,7 @@ stop_server() {
     tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -q '^OLLAMA_HOST=' && kill "$pid" \
       && rm -f -- "$STATE/locks/$pid" && echo "qwen: stopped server pid $pid"
   done
-  # nicole stayed up beside Qwen; restart hosaka only to bring Charlie back (homo was asked)
-  # or when it is down.
+  # nicole stayed up beside Qwen; restart hosaka only to bring Charlie back (homo was asked) or when it is down.
   if [ "$(systemctl --user is-active hosaka-server 2>/dev/null)" != active ]; then
     systemctl --user start hosaka-server 2>/dev/null && echo "qwen: hosaka TTS back up" || true
   elif [ "$(cat "$HOSAKA_STATE/gpu-mode" 2>/dev/null)" = homo ]; then
@@ -431,13 +430,15 @@ hide_paths() {
 mask_secrets() {
   local mnt=$1 gitdir=$2 f n=0
   : > "$RUN/empty"; chmod 444 "$RUN/empty"
-  while IFS= read -r -d '' f; do
-    n=$((n + 1)); [ "$n" -le 2000 ] || die "refusing the web: over 2000 secret-looking files in $mnt"
-    A+=(--ro-bind "$RUN/empty" "$f")
+  python3 -I "$HERE/qwen-ignored" "$mnt" > "$RUN/ignored" || die "refusing the web: cannot list the ignored files in $mnt"
+  while IFS= read -r -d '' f; do  # secret-looking names, then every git-ignored path (bin/qwen-ignored)
+    n=$((n + 1)); [ "$n" -le 2000 ] || die "refusing the web: over 2000 ignored or secret-looking paths in $mnt"
+    if [[ $f == */ ]]; then A+=(--tmpfs "${f%/}"); else A+=(--ro-bind "$RUN/empty" "$f"); fi
   done < <(find "$mnt" -xdev \( -name .git -o -name node_modules \) -prune -o -type f \( \
     -name .env -o -name '.env.*' ! -name .env.example -o -name '*.pem' -o -name '*.key' -o -name '.credentials*' \
     -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'id_ecdsa*' -o -name 'id_dsa*' -o -name '*.p12' -o -name '*.pfx' \
-    -o -name .netrc -o -name .npmrc -o -name .pypirc -o -name '*.kdbx' -o -name .git-credentials \) -print0 2>/dev/null)
+    -o -name .netrc -o -name .npmrc -o -name .pypirc -o -name '*.kdbx' -o -name .git-credentials \) -print0 2>/dev/null
+    cat "$RUN/ignored")
   if [ -n "$gitdir" ] && [ -f "$gitdir/config" ]; then
     sed -E 's#(://)[^/@[:space:]]+@#\1#g' "$gitdir/config" > "$RUN/gitconfig"
     A+=(--ro-bind "$RUN/gitconfig" "$gitdir/config")
@@ -492,8 +493,7 @@ run_sandboxed() {
     safe_ancestry "$pf" || die "QWEN_PROOFS refused (it or a folder above it is writable by another account): $pf"
   fi
   # The lead's brief, shown at the top of OpenCode's side panel by the mates-brief TUI plugin
-  # (Wai, 2026-11-18): read-only, so Qwen cannot change what the panel says it was asked. A
-  # check gets none.
+  # (Wai, 2026-11-18): read-only, so Qwen cannot change what the panel says it was asked. A check gets none.
   if [ -n "${QWEN_BRIEF:-}" ] && [ "$host" != - ]; then
     bf=$(readlink -f -- "$QWEN_BRIEF" 2>/dev/null) && [ -d "$bf" ] || die "QWEN_BRIEF is not a folder: $QWEN_BRIEF"
     case "$HOME/" in "$bf"/*) die "QWEN_BRIEF refused (it holds your home folder): $bf" ;; esac
@@ -547,8 +547,8 @@ run_sandboxed() {
   else mkdir -p "$ocdir"; A+=(--bind "$ocdir" /home/qwen/.local/share/opencode); fi
   if [ -n "$gitdir" ]; then
     case $gitdir in "$top"/*) ;; *) A+=(--bind "$gitdir" "$gitdir") ;; esac
-    [ -d "$gitdir/hooks" ] && A+=(--ro-bind "$gitdir/hooks" "$gitdir/hooks")
-    [ -f "$gitdir/config" ] && A+=(--ro-bind "$gitdir/config" "$gitdir/config")
+    # Every config file and hooks/info folder, also a submodule's (modules/*) or worktree's: one set
+    local p; while IFS= read -r -d '' p; do A+=(--ro-bind "$p" "$p"); done < <(find "$gitdir" -maxdepth 4 -name objects -prune -o \( -name hooks -type d -o -name info -type d -o -name 'config*' -type f \) -print0 2>/dev/null)
     # Read-only git: bwrap's later bind wins, so these come after the $top and $gitdir binds.
     # Any value but empty or 0 turns it on (fail closed).
     case ${QWEN_GIT_RO:-0} in
