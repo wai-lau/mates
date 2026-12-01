@@ -37,7 +37,7 @@ Wai's goals for mates, in order:
 | Goal | Mainly enforced by |
 |---|---|
 | PII security | `bin/qwen:run_sandboxed`, `bin/qwen-relay`, `mates/gitsafe.py:git_safe`, `mates/runtime.py:_bwrap_argv`, `mates/cli.py:read_protocol` |
-| Output fidelity | `mates/cli.py:send` (the check must fail on the base), `check`, `diff`, `merge`; `mates/guard.py:guard_flags` |
+| Output fidelity | `mates/delegate.py:send` (the check must fail on the base), `review.py:check`, `diff`, `landing.py:merge`; `mates/guard.py:guard_flags` |
 | Cost saving | the routing rules in `mates/lead.md`, `mates/cli.py:QWEN_TASK_CAP`, `mates/usage.py:headroom`, the cost fields of the audit log (`mates/cli.py:_costs`) |
 
 ### The four zones
@@ -48,7 +48,7 @@ Everything mates does runs in one of four places.
 |---|---|---|---|---|
 | Wai, no sandbox | Wai, `bin/mates`, systemd | the lead (`claude`), every `mates` command, all git on the lead repo and the worktrees, the reaper, the outside ends of the relays, the private Ollama server, the daily retro | everything Wai can | normal |
 | Qwen sandbox | `bin/qwen` (`run_sandboxed` with a server) | OpenCode and every tool call Qwen makes | its worktree (read-write), the shared git dir (read-only), `/usr`, the OpenCode binary, a fresh home, the runtime and proof files (read-only), this repo's OpenCode state | the model relay and the clipboard relay |
-| Check sandbox | `qwen exec`, called by `mates/cli.py:run_check` | the check command | one unpacked snapshot at `/work/check`, `/usr`, a fresh home, the runtime and proof files (read-only) | none |
+| Check sandbox | `qwen exec`, called by `mates/review.py:run_check` | the check command | one unpacked snapshot at `/work/check`, `/usr`, a fresh home, the runtime and proof files (read-only) | none |
 | Runtime build sandbox | `mates/runtime.py:_build` | `.mates/runtime.sh` | the script, the lockfiles it names (read from a commit), the runtime folder it fills, `/usr`, `uv` | the egress proxy |
 
 Each sandbox starts with `--unshare-all` (its own empty network, process and
@@ -220,7 +220,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Piece | File | Job |
 |---|---|---|
 | Launcher | `bin/mates` | picks or makes the tmux window, runs the lead as its child, passes subcommands to `cli.py` |
-| Lead tools | `mates/cli.py`, `mates/panes.py` | send, wait, answer, check, diff, merge and the rest |
+| Lead tools | `mates/cli.py` (entry point and shared helpers) and the modules it dispatches to: `delegate.py` (send, wait, answer), `review.py` (check, diff), `landing.py` (merge, sync, discard), `launch.py` (launch, start, the pane wrapper and launch plan), `restarts.py` (restart, runtime, parallel), `reaper.py` (idle pane closing), `screen.py` (reading and typing to panes), `tasklog.py` (task files and the log), `panes.py` (add, remove, list, log-route) | send, wait, answer, check, diff, merge and the rest. Every moved name stays reachable as `cli.<name>`, so tests patch them there |
 | State and lookups | `mates/session.py` | the per-repo state file; finds panes by tag, OpenCode sessions, the lead's transcript |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
@@ -296,19 +296,19 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `send N` | no | start or resend a task | `cli.py:send` |
 | `wait N` | no | block until the pane stops, print why | `cli.py:wait` |
 | `answer N` | no | answer a question, or send notes back with `--sendback` | `cli.py:answer` |
-| `check N` | no | run a check on a snapshot of the worktree | `cli.py:check` |
-| `diff N` | no | print the snapshot's diff and its flags | `cli.py:diff` |
-| `merge N` | no | commit the checked snapshot onto the lead's branch | `cli.py:merge` |
-| `sync N` | no | move an open task onto the lead's new HEAD | `cli.py:sync` |
-| `discard N` | no | keep the work on a ref, reset the worktree, close the task | `cli.py:discard` |
+| `check N` | no | run a check on a snapshot of the worktree | `review.py:check` |
+| `diff N` | no | print the snapshot's diff and its flags | `review.py:diff` |
+| `merge N` | no | commit the checked snapshot onto the lead's branch | `landing.py:merge` |
+| `sync N` | no | move an open task onto the lead's new HEAD | `landing.py:sync` |
+| `discard N` | no | keep the work on a ref, reset the worktree, close the task | `landing.py:discard` |
 | `add` | no | open a Qwen pane | `panes.py:add` |
 | `remove N` | no | remove a pane, its worktree and its branch | `panes.py:remove` |
 | `list` | yes | the panes, as a table | `panes.py:list_` |
 | `log` | yes | the audit log, as a table | `panes.py:log` |
 | `log-route` | no | log work the lead did itself or gave a subagent | `panes.py:log_route` |
-| `runtime` | no | build `.mates/runtime.sh`, restart idle panes on it | `cli.py:runtime_cmd` |
-| `parallel` | no | `on` or `off`: allow more than one open task in this repo | `cli.py:parallel_cmd` |
-| `reap` | no | close idle Qwen panes; `--watch` keeps doing it | `cli.py:reap` |
+| `runtime` | no | build `.mates/runtime.sh`, restart idle panes on it | `restarts.py:runtime_cmd` |
+| `parallel` | no | `on` or `off`: allow more than one open task in this repo | `restarts.py:parallel_cmd` |
+| `reap` | no | close idle Qwen panes; `--watch` keeps doing it | `reaper.py:reap` |
 | `followers` | yes | whether Claude subagents may run now | `cli.py:followers` |
 | `retro` | yes | the daily retro | `retro.py:main` |
 
@@ -388,7 +388,7 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
 
 ### The reaper
 
-`mates/cli.py:start_reaper` starts `cli.py reap --watch` in the background,
+`mates/reaper.py:start_reaper` starts `cli.py reap --watch` in the background,
 from both `launch` and `start`. One watcher per repo holds a lock
 (`reaper_lock`) and runs `reap` every 300 s while the repo's lead pane exists.
 
@@ -542,7 +542,7 @@ one line:
 | `done: <text>` | `done.md` exists, same rule | 0 |
 | `done: <text>` or `question: <text>`, then a `mates:` line | the file exists, the pane is still replying, and every user message since the file was written is OpenCode's own (after an automatic compaction it sends itself an empty message and "Continue if you have next steps, ..."): wait stops the pane first (`stop_pane`) and says whether it stopped | 0 |
 | `idle` | no protocol file, and no reply running since the paste, two polls in a row | 0 |
-| `stalled` | the pane reads busy, but OpenCode wrote no message or part in any session of the worktree for `STALL_S` (30 min), counted from the paste at the earliest (`cli.py:_quiet_s`, `session.py:last_activity`); a `mates:` line on stderr says how long | 0 |
+| `stalled` | the pane reads busy, but OpenCode wrote no message or part in any session of the worktree for `STALL_S` (30 min), counted from the paste at the earliest (`delegate.py:_quiet_s`, `session.py:last_activity`); a `mates:` line on stderr says how long | 0 |
 | `timeout` | past `--timeout` (default 1800 s) | 1 |
 
 The lead runs it under its Monitor tool. Because `timeout` exits 1, an
@@ -589,7 +589,7 @@ for notes after a failed check or a bad diff.
 
 ### Check
 
-`mates check N [-- <cmd>]` (`mates/cli.py:check`) reuses the send check when no
+`mates check N [-- <cmd>]` (`mates/review.py:check`) reuses the send check when no
 command is given. It refuses while a live pane is replying, since Qwen could
 change files mid-snapshot; a crashed, failed or closed pane's work stays
 checkable. With no task (Wai's own work with Qwen), it opens a "direct" task
@@ -609,7 +609,7 @@ The snapshot (`mates/cli.py:snapshot`):
 3. Only then do the objects move into the shared store, which Qwen panes can
    read (`gitsafe.py:promote`).
 
-The run (`mates/cli.py:run_check`, also used by `send --check`):
+The run (`mates/review.py:run_check`, also used by `send --check`):
 
 - `_unpacked` writes the tree out with `checkout-index` into a fresh folder
   under `~/.local/state/mates/checks/`, which only Wai can write. It does not use
@@ -636,7 +636,7 @@ Exit 0 records the snapshot as the task's `checked_tree` and the command as its
 
 ### Diff
 
-`mates diff N [--part K]` (`mates/cli.py:diff`) takes a fresh snapshot and prints,
+`mates diff N [--part K]` (`mates/review.py:diff`) takes a fresh snapshot and prints,
 in this order, the stat, the guard flags (`mates/guard.py:guard_flags`) and the
 full diff against the task base (`--text`, so a binary-looking file still
 shows). The stat and flags come first because Claude Code may show the lead only
@@ -671,7 +671,7 @@ is not the checked snapshot.
 
 ### Merge
 
-`mates merge N [-m "<message>"] [--ack kind,...]` (`mates/cli.py:merge`)
+`mates merge N [-m "<message>"] [--ack kind,...]` (`mates/landing.py:merge`)
 refuses unless:
 
 - a check passed (`checked_tree` is set), and for a task sent with `--check`,
@@ -698,7 +698,7 @@ it will not stop. Edits Qwen made after the check are kept on a
 
 ### Sync
 
-When the lead has moved, `mates sync N` (`mates/cli.py:sync`) commits a
+When the lead has moved, `mates sync N` (`mates/landing.py:sync`) commits a
 snapshot on the old base and merges it with the lead's HEAD in memory
 (`git merge-tree --write-tree`). On a conflict it prints `conflict` and the
 paths and changes nothing. Otherwise it resets the worktree to the lead's HEAD,
@@ -709,7 +709,7 @@ sync completes, and stays if writing fails halfway.
 
 ### Discard
 
-`mates discard N (--share P | --fixed --share P | --failed)` (`mates/cli.py:discard`)
+`mates discard N (--share P | --fixed --share P | --failed)` (`mates/landing.py:discard`)
 needs the share of the task Qwen completed whenever a task is open, so no
 escalation is logged without one; the refusal points to `--fixed` for Qwen work
 the lead finishes. It first stops a busy Qwen
@@ -741,8 +741,8 @@ keeping a snapshot on a ref (`panes.py:remove`).
 | `<repo>/.mates/runtime.sh` | the runtime recipe, committed with `git add -f` | the lead |
 | `<repo>/.mates/proofs/` | proof files that checks read | the lead |
 | `~/.local/state/mates/runtimes/<repo folder>/<hash>/` | built runtimes, with `<hash>.ok`, `.log` and `.lock` | `runtime.py:ensure_runtime` |
-| `~/.local/state/mates/checks/` | unpacked check snapshots, removed after each check | `cli.py:_unpacked` |
-| `~/.local/state/mates/reap-<key>.lock` | one reaper per repo | `cli.py:reap` |
+| `~/.local/state/mates/checks/` | unpacked check snapshots, removed after each check | `review.py:_unpacked` |
+| `~/.local/state/mates/reap-<key>.lock` | one reaper per repo | `reaper.py:reap` |
 | `~/.local/state/qwen/opencode/<key>/` | the repo's OpenCode state, shared by its worktrees | OpenCode, inside the sandbox |
 | `~/.config/qwen/copy-in`, `digests/` | the copy-in list and the CLAUDE.md digests | Wai, `bin/qwen` |
 | `mates/lead-lessons.md` in the mates checkout | the lessons | `retro.py:run_day` |
@@ -797,7 +797,7 @@ the repo. The lead commits a recipe, `.mates/runtime.sh`, whose
   since the runtime's `PATH` runs in every pane and check.
 - `KEY=VALUE` lines in `$MATES_RUNTIME/env` are set in the Qwen sandbox and in
   checks; a `PATH=` line goes in front (`bin/qwen:run_sandboxed`).
-- `mates runtime --reason` (`cli.py:runtime_cmd`) is the only command that
+- `mates runtime --reason` (`restarts.py:runtime_cmd`) is the only command that
   builds. It logs route `runtime` and restarts the idle Qwen panes on the new
   runtime with their chat kept (`_restart_pane`). A launch only looks up an
   existing build.
@@ -915,7 +915,7 @@ At most three open lead tasks run across every repo on the machine
 a task that is not Wai's own work, on a pane that is not closed. Sending an open
 task again does not count twice. `send` refuses early on the count, then counts
 again and writes the task under one machine-wide `flock`
-(`cli.py:cap_lock_path`), so two leads sending at once cannot both take the last
+(`delegate.py:cap_lock_path`), so two leads sending at once cannot both take the last
 slot. The code comment gives the reason: the server
 has one model slot, and with 5 panes each reply waited about 7.5 minutes. Wai
 chose the cap of 3 on 2026-11-13 ([`docs/archaeology.md`](docs/archaeology.md)).
