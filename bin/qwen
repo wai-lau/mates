@@ -429,8 +429,7 @@ hide_paths() {
 # copy with user:password@ blanked. Adds to A. Files Qwen creates later are its own.
 mask_secrets() {
   local mnt=$1 gitdir=$2 f n=0
-  : > "$RUN/empty"; chmod 444 "$RUN/empty"
-  python3 -I "$HERE/qwen-ignored" "$mnt" > "$RUN/ignored" || die "refusing the web: cannot list the ignored files in $mnt"
+  : > "$RUN/empty"; chmod 444 "$RUN/empty"; python3 -I "$HERE/qwen-ignored" "$mnt" > "$RUN/ignored" || die "refusing the web: cannot list the ignored files in $mnt"
   while IFS= read -r -d '' f; do  # secret-looking names, then every git-ignored path (bin/qwen-ignored)
     n=$((n + 1)); [ "$n" -le 2000 ] || die "refusing the web: over 2000 ignored or secret-looking paths in $mnt"
     if [[ $f == */ ]]; then A+=(--tmpfs "${f%/}"); else A+=(--ro-bind "$RUN/empty" "$f"); fi
@@ -589,8 +588,9 @@ run_sandboxed() {
     A+=(--setenv NO_PROXY "127.0.0.1,localhost" --setenv no_proxy "127.0.0.1,localhost" --setenv QWEN_WEB 1)
     mask_secrets "$mnt" "$gitdir"
   fi
-  A+=("${renv[@]}" --chdir "$cwd")
-  bwrap "${A[@]}" -- /bin/bash -c '
+  A+=("${renv[@]}" --chdir "$cwd"); local cap=()  # memory and process caps: a runaway or fork bomb in here cannot take the machine
+  systemd-run --user --scope --quiet true 2>/dev/null && cap=(systemd-run --user --scope --quiet -p "MemoryMax=${QWEN_MEM_MAX:-16G}" -p "TasksMax=${QWEN_TASKS_MAX:-8192}")
+  "${cap[@]}" bwrap "${A[@]}" -- /bin/bash -c '
     if [ -z "${QWEN_NO_RELAY:-}" ]; then
       python3 /opt/qwen-relay in --sock /run/qwen/ollama.sock --listen 127.0.0.1:11434 2>/dev/null &
       for _ in $(seq 50); do (exec 3<>/dev/tcp/127.0.0.1/11434) 2>/dev/null && break; sleep 0.1; done
