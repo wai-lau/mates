@@ -7,7 +7,7 @@ local Qwen workers in panes stacked on its right. Each Qwen pane runs OpenCode
 check can prove, checks and reads what comes back, and merges it. Wai can type
 into any pane herself.
 
-This file describes the code as of main at `d0609c1`. Each mechanism names the
+This file describes the code as of main at `e2bf426`. Each mechanism names the
 `file:function` (or constant) that implements it, so you can check it. Where
 this file and the code disagree, the code is right.
 
@@ -298,7 +298,7 @@ cleared, so `mates add` never reopens a pane with an old task.
 
 ### Commands
 
-`mates/retro.py:main` refuses every command outside `OPEN_COMMANDS` unless
+`mates/cli.py:main` refuses every command outside `OPEN_COMMANDS` unless
 `MATES_LEAD=1` (a lead that `bin/mates` started) or `CLAUDECODE=1` (any Claude
 Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 
@@ -322,6 +322,8 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `runtime` | no | build `.mates/runtime.sh`, restart idle panes on it | `restarts.py:runtime_cmd` |
 | `parallel` | no | `on` or `off`: allow more than one open task in this repo | `restarts.py:parallel_cmd` |
 | `reap` | no | close idle Qwen panes; `--watch` keeps doing it | `reaper.py:reap` |
+| `restart N` | no | put an idle pane on the current `qwen` code, its chat kept (exit 3 when busy) | `restarts.py:restart_cmd` |
+| `requests` | no | show, or with `--clear` clear, what hand-launched Qwens asked of the lead | `leadrequests.py:requests_cmd` |
 | `followers` | yes | whether Claude subagents may run now | `launch.py:followers` |
 | `retro` | yes | the daily retro | `retro.py:main` |
 
@@ -726,7 +728,7 @@ sync completes, and stays if writing fails halfway.
 
 ### Discard
 
-`mates discard N (--share P | --fixed --share P | --failed)` (`mates/landing.py:discard`)
+`mates discard N (--share P | --fixed --share P | --failed | --withdrawn --cause "<why>")` (`mates/landing.py:discard`)
 needs the share of the task Qwen completed whenever a task is open, so no
 escalation is logged without one; the refusal points to `--fixed` for Qwen work
 the lead finishes. It first stops a busy Qwen
