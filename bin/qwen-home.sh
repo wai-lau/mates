@@ -77,3 +77,22 @@ make_home() {
     mkdir -p "$home/$(dirname "$dest")"; cp -rL "$src" "$home/$dest"
   done < "$CONF/copy-in"
 }
+
+# sweep_runs: remove the run folders of qwen processes that died without their EXIT trap (a killed
+# pane, a crash): 38 had piled up by 2026-12-01. A folder goes when the pid in its .pid file beside
+# it is dead, or, with no .pid (made before 2026-12-02), when it is over 7 days old. A live pid,
+# even a reused one, keeps it.
+sweep_runs() {
+  local d p
+  for d in "$STATE"/run.??????; do
+    if [ ! -d "$d" ] || [ -L "$d" ]; then continue; fi
+    if [ -f "$d.pid" ]; then
+      p=$(head -c 16 "$d.pid"); case $p in ''|*[!0-9]*) continue ;; esac
+      kill -0 "$p" 2>/dev/null && continue
+    else
+      [ -n "$(find "$d" -maxdepth 0 -mtime +7)" ] || continue
+    fi
+    rm -rf -- "$d"; rm -f -- "$d.pid"
+  done
+}
+

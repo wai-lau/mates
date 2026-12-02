@@ -91,7 +91,7 @@ cd /
 RUN="" RELAY="" CLIP="" WEB="" LOCK="" DTMP=""
 cleanup() {
   local p; for p in $RELAY $CLIP $WEB; do kill "$p" 2>/dev/null || true; done
-  [ -z "$RUN" ] || rm -rf -- "$RUN"
+  [ -z "$RUN" ] || rm -rf -- "$RUN" "$RUN.pid"
   [ -z "$DTMP" ] || rm -rf -- "$DTMP"
   [ -z "$LOCK" ] || rm -f -- "$LOCK"
   return 0
@@ -229,7 +229,7 @@ run_sandboxed() {
     refuse_secret "$bf" && die "QWEN_BRIEF refused (secret path): $bf"
     safe_ancestry "$bf" || die "QWEN_BRIEF refused (it or a folder above it is writable by another account): $bf"
   fi
-  RUN=$(mktemp -d "$STATE/run.XXXXXX")
+  sweep_runs; RUN=$(mktemp -d "$STATE/run.XXXXXX"); echo $$ > "$RUN.pid"  # owner beside it: Qwen can write inside
   make_home "$RUN/home"
   if [ -n "$net" ] && [ -f "$RUN/home/.gitconfig" ]; then
     # The web is HTTPS only: a url.*.insteadOf rule that turns https into ssh would break git.
