@@ -46,6 +46,7 @@ step lint scripts/lint
 step "unit tests" "$PY" -m pytest -q -p no:cacheprovider -m 'not e2e' -rs tests
 step "launcher tests" bash tests/test_launcher.sh
 step "qwen bin tests" bash tests/test_qwen_bin.sh
+step "qwen hand tests" bash tests/test_qwen_hand.sh
 step "e2e tests" "$PY" -m pytest -q -p no:cacheprovider -m e2e -rs tests
 
 echo

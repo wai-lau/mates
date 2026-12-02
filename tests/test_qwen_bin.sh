@@ -5,41 +5,8 @@
 # and XDG_STATE_HOME/XDG_CONFIG_HOME are temp dirs.
 #   bash tests/test_qwen_bin.sh
 # shellcheck disable=SC2034  # variables read inside check '...' strings, which eval runs
-set -uo pipefail
-HERE=$(cd "$(dirname "$0")/.." && pwd)
-QWEN=$HERE/bin/qwen
-command -v bwrap >/dev/null || { echo "SKIP: bwrap not installed"; exit 0; }
-
-T=$(mktemp -d)
-RT=""
-cleanup() { pkill -f "$T/stub/ollama" 2>/dev/null; rm -rf "$T"; [ -z "$RT" ] || rm -rf "$RT"; [ -z "${RT2:-}" ] || rm -rf "$RT2"; [ -z "${PF:-}" ] || rm -rf "$PF"; }
-trap cleanup EXIT
-
-mkdir -p "$T/stub" "$T/state" "$T/config"
-stub() { printf '#!/bin/sh\n%s\n' "$2" > "$T/stub/$1"; chmod +x "$T/stub/$1"; }
-stub pgrep 'exit 1'
-stub ollama "touch '$T/ollama-started'; sleep 3"  # no exec: pkill -f finds it by path
-stub curl "echo \"\$*\" >> '$T/curl.log'; exit 0"
-stub systemctl "echo \"\$*\" >> '$T/systemctl.log'; exit 0"
-stub claude 'exit 1'
-stub pbcopy "cat > '$T/pbcopy.out'"
-printf '#!/bin/sh\nsleep 2\n' > "$T/opencode"; chmod +x "$T/opencode"
-export PATH="$T/stub:$PATH" XDG_STATE_HOME=$T/state XDG_CONFIG_HOME=$T/config QWEN_OPENCODE=$T/opencode
-export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
-unset QWEN_GIT_RO QWEN_RUNTIME
-export QWEN_SRC=$T  # run by hand, qwen mounts only a project under ~/src: here, under $T
-
-mkrepo() { git init -q "$1" && echo hi > "$1/a.txt" && git -C "$1" add a.txt && git -C "$1" commit -qm init; }
-mkrepo "$T/repo"; mkdir "$T/repo/sub"
-git -C "$T/repo" worktree add -q -b wt "$T/wt"
-mkrepo "$T/other"
-
-fail=0
-ok() { echo "PASS $1"; }
-bad() { echo "FAIL $1"; fail=1; }
-# check <name> <condition string>: eval the condition. Capture $? into rc first; check cannot see it.
-check() { local name=$1; shift; if eval "$*"; then ok "$name"; else bad "$name"; fi; }
-in_() { local d=$1; shift; (cd "$d" && "$@"); }
+# shellcheck source-path=SCRIPTDIR source=qwen-test-setup.sh
+. "$(dirname "$0")/qwen-test-setup.sh"
 
 # --- exec ---------------------------------------------------------------
 in_ "$T/repo" "$QWEN" exec -- sh -c 'exit 7' 2>/dev/null; rc=$?
@@ -288,8 +255,10 @@ rm -rf "$T/claude-in" "$T/config/qwen/digests"
 (cd "$PR" && exec "$QWEN" >/dev/null 2>&1)
 check "plain repo CLAUDE.md -> secret: refused, the secret never reaches claude -p" 'absent SECRET-LINE-42 "$T/claude-in"'
 rm -f "$PR/CLAUDE.md"; echo "plain rules" > "$PR/CLAUDE.md"; rm -rf "$T/claude-in" "$T/config/qwen/digests"
+# By hand Qwen works in a fresh copy of the commit (mates/hand.py): the digest is of the committed file.
+git -C "$PR" add CLAUDE.md && git -C "$PR" -c user.name=t -c user.email=t@t commit -qm rules
 (cd "$PR" && exec "$QWEN" >/dev/null 2>&1)
-check "plain repo with a regular CLAUDE.md: it is digested" 'grep -q "plain rules" "$T/claude-in"'
+check "plain repo with a committed CLAUDE.md: it is digested" 'grep -q "plain rules" "$T/claude-in"'
 stub claude "cat >/dev/null; seq 1 400 | tr '\\n' ' '; echo"
 rm -rf "$T/config/qwen/digests"
 (cd "$PR" && exec "$QWEN" >/dev/null 2>&1)
@@ -327,25 +296,27 @@ check "a mates pane: its model relay shares the slots folder as a follower (no -
 # Panes share one slot, so a request can queue behind another pane's 10-minute reply; OpenCode's
 # default 5-minute header timeout dropped such requests (2026-11-11 11:24 and 11:33).
 printf '#!/bin/sh\nprintf %%s "$OPENCODE_CONFIG_CONTENT" > ./oc-config.json\ncat "$OPENCODE_TUI_CONFIG" > ./oc-tui.json\ncat /opt/qwen-tui/no-logo.js > ./oc-nologo.js\n' > "$T/opencode"
+# By hand, Qwen runs in the hand worktree (mates/hand.py), so the stub writes there.
+HW=$T/repo/.claude/worktrees/mates-qwen-0
 (cd "$T/repo" && exec "$QWEN" >/dev/null 2>&1)
-ed=$(python3 -c 'import json,sys; print(*sorted(json.load(open(sys.argv[1]))["permission"]["external_directory"]))' "$T/repo/oc-config.json" 2>/dev/null)
+ed=$(python3 -c 'import json,sys; print(*sorted(json.load(open(sys.argv[1]))["permission"]["external_directory"]))' "$HW/oc-config.json" 2>/dev/null)
 check "no runtime: the config parses and allows only /tmp and the proofs" '[ "$ed" = "* /opt/proofs/* /tmp/*" ]'
 (cd "$T/repo" && QWEN_RUNTIME=$RT exec "$QWEN" >/dev/null 2>&1)
-ed=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["permission"]["external_directory"].get(sys.argv[2] + "/*"))' "$T/repo/oc-config.json" "$(readlink -f "$RT")" 2>/dev/null)
+ed=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["permission"]["external_directory"].get(sys.argv[2] + "/*"))' "$HW/oc-config.json" "$(readlink -f "$RT")" 2>/dev/null)
 # Some leads keep proofs in the runtime (spire, 2026-11-12): OpenCode's read tool and its bash
 # both refused them until the read-only runtime got an allow rule.
 check "OpenCode tools may read the runtime folder" '[ "$ed" = allow ]'
-ht=$(python3 -c 'import json,sys; o=json.load(open(sys.argv[1]))["provider"]["ollama"]["options"]; print(o.get("headerTimeout"), o.get("chunkTimeout"))' "$T/repo/oc-config.json" 2>/dev/null)
+ht=$(python3 -c 'import json,sys; o=json.load(open(sys.argv[1]))["provider"]["ollama"]["options"]; print(o.get("headerTimeout"), o.get("chunkTimeout"))' "$HW/oc-config.json" 2>/dev/null)
 check "OpenCode waits up to an hour for a queued reply and between chunks (header/chunkTimeout 3600000)" '[ "$ht" = "3600000 3600000" ]'
 # grep and glob run the system ripgrep; without one OpenCode downloads it, which fails with no
 # network (every call a wasted turn), so they are off on a host with no /usr/bin/rg.
-tl=$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["tools"]; print(t.get("grep"), t.get("glob"))' "$T/repo/oc-config.json" 2>/dev/null)
+tl=$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["tools"]; print(t.get("grep"), t.get("glob"))' "$HW/oc-config.json" 2>/dev/null)
 if [ -x /usr/bin/rg ]; then want="None None"; else want="False False"; fi
 check "OpenCode grep and glob tools follow the host's /usr/bin/rg ($want)" '[ "$tl" = "$want" ]'
 # Wai, 2026-11-12: no big OpenCode logo on a fresh pane. A TUI plugin empties the logo slot.
-tp=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["plugin"])' "$T/repo/oc-tui.json" 2>/dev/null)
+tp=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["plugin"])' "$HW/oc-tui.json" 2>/dev/null)
 check "the TUI config loads the no-logo, brief and context plugins" '[ "$tp" = "['\''file:///opt/qwen-tui/no-logo.js'\'', '\''file:///opt/qwen-tui/brief.js'\'', '\''file:///opt/qwen-tui/context.js'\'']" ]'
-check "the no-logo plugin is readable in the sandbox" 'grep -q home_logo "$T/repo/oc-nologo.js"'
+check "the no-logo plugin is readable in the sandbox" 'grep -q home_logo "$HW/oc-nologo.js"'
 # No OpenCode prompt may wait on Wai (owner rule, 2026-11-11: Qwen asks Claude, not her): every "ask"
 # becomes "deny", and Qwen asks the lead. The real OpenCode resolves the rules (last match wins).
 # The lead's proofs (/opt/proofs, read-only) must be readable by OpenCode's tools, not only by bash.
@@ -431,28 +402,6 @@ check "sandbox-test: the clipboard relay still works (write reached pbcopy)" 'gr
 check "sandbox-test: clipboard read stays blocked" 'grep -qF "clipboard read: blocked" <<<"$st"'
 check "sandbox-test left no probe files in git" '[ -z "$(find "$T/repo/.git" -name '\''qwen-probe*'\'')" ]'
 
-# --- run by hand: only a git repo under ~/src (owner rule, 2026-11-18: only git repos under ~/src;
-# otherwise refusing is correct; qwen should not be running in ~/src directly, only in subfolders
-# that are git repos) ---------------------------------------------------------------------------
-mkdir -p "$T/plain/deep"; echo x > "$T/plain/deep/f.txt"
-( cd "$T/plain/deep" && "$QWEN" exec -- true ) 2>"$T/plain.err"; rc=$?
-check "by hand, a folder under ~/src in no repo: refused" '[ "$rc" != 0 ] && grep -q "run qwen inside a git repo under" "$T/plain.err"'
-( cd "$T/repo/sub" && "$QWEN" exec -- cat ../a.txt ) > "$T/sub.out" 2>&1; rc=$?
-check "by hand, a subfolder of a repo under ~/src: the repo is mounted" '[ "$rc" = 0 ] && grep -qx hi "$T/sub.out"'
-( cd "$T" && "$QWEN" exec -- true ) 2>"$T/src.err"; rc=$?
-check "by hand, ~/src itself: refused" '[ "$rc" != 0 ] && grep -q "run qwen from a project under" "$T/src.err"'
-O=$(mktemp -d); mkrepo "$O/r"
-( cd "$O/r" && "$QWEN" exec -- true ) 2>"$T/out.err"; rc=$?; rm -rf "$O"
-check "by hand, a repo outside ~/src: refused" '[ "$rc" != 0 ] && grep -q "run qwen from a project under" "$T/out.err"'
-H2=$T/h2; mkrepo "$H2"; mkdir -p "$H2/src/proj"; mkrepo "$H2/src/repo"
-( cd "$H2/src/proj" && HOME=$H2 QWEN_SRC=$H2/src "$QWEN" exec -- true ) 2>"$T/h2.err"; rc=$?
-check "by hand, a folder in ~/src with no repo, \$HOME a repo: refused, \$HOME never found" \
-  '[ "$rc" != 0 ] && grep -q "run qwen inside a git repo under" "$T/h2.err"'
-( cd "$H2/src/repo" && HOME=$H2 QWEN_SRC=$H2/src "$QWEN" exec -- cat a.txt ) > "$T/h2.out" 2>&1; rc=$?
-check "by hand, a repo in ~/src, \$HOME a repo: mounted" '[ "$rc" = 0 ] && grep -qx hi "$T/h2.out"'
-( cd "$H2" && HOME=$H2 QWEN_SRC=$H2/src "$QWEN" exec -- true ) 2>/dev/null; rc=$?
-check "by hand, \$HOME itself: refused" '[ "$rc" != 0 ]'
-
 # --- the hide list: personal data inside a checkout never enters the sandbox ---------------
 check "hide list: made with emet's data/ in it" 'grep -qx "~/src/emet/data" "$T/config/qwen/hide"'
 mkdir -p "$T/repo/private"; echo SECRET > "$T/repo/private/log.ndjson"; echo SECRET > "$T/repo/notes.txt"
@@ -463,35 +412,6 @@ check "hide list: still there on the host" 'grep -qx SECRET "$T/repo/private/log
 ( cd "$T/repo" && "$QWEN" exec -- cat a.txt ) > "$T/hide2.out" 2>&1; rc=$?
 check "hide list: the rest of the repo is untouched" '[ "$rc" = 0 ] && grep -qx hi "$T/hide2.out"'
 rm -rf "$T/repo/private" "$T/repo/notes.txt"
-
-# --- run by hand: the web (owner rule, 2026-11-18: a Qwen she starts on her own gets network access),
-# through the egress proxy only; mates (QWEN_ROOT) and exec stay offline --------------
-hostnet=$(readlink /proc/self/ns/net)
-echo 'TOKEN=s3cret' > "$T/repo/.env"; mkdir -p "$T/repo/sub/k"; echo 'PRIVATE' > "$T/repo/sub/k/id_ed25519"
-echo 'keep' > "$T/repo/.env.example"
-git -C "$T/repo" remote add origin https://user:tok3n@example.com/r.git
-probe='readlink /proc/self/ns/net; echo "web=${QWEN_WEB:-} proxy=${HTTPS_PROXY:-} relay=${QWEN_NO_RELAY:-}"
-  (exec 3<>/dev/tcp/127.0.0.1/3128) 2>/dev/null && echo PROXY-LISTENING
-  (exec 3<>/dev/tcp/127.0.0.1/11434) 2>/dev/null && echo MODEL-LISTENING
-  echo "env=[$(cat .env)] key=[$(cat sub/k/id_ed25519)] example=[$(cat .env.example)]"
-  git config --get remote.origin.url'
-nsby=$(in_ "$T/repo" "$QWEN" shell -c "$probe" 2>/dev/null)
-check "by hand, shell: still its own network (not the host's)" '[ -n "$nsby" ] && ! grep -qxF "$hostnet" <<<"$nsby"'
-check "by hand, shell: the web proxy on 3128, the model relay on 11434" \
-  'grep -qx "web=1 proxy=http://127.0.0.1:3128 relay=" <<<"$nsby" && grep -qx PROXY-LISTENING <<<"$nsby" && grep -qx MODEL-LISTENING <<<"$nsby"'
-check "by hand, shell: .env and key files read empty, .env.example kept" 'grep -qxF "env=[] key=[] example=[keep]" <<<"$nsby"'
-check "by hand, shell: git remote credentials blanked" 'grep -qx "https://example.com/r.git" <<<"$nsby"'
-check "by hand: the .env on disk is untouched" 'grep -qx TOKEN=s3cret "$T/repo/.env"'
-check "by hand: each launch is logged in web.log" 'grep -q "^== .* $T/repo$" "$T/state/qwen/web.log"'
-nsm=$(QWEN_ROOT=$T/repo in_ "$T/repo" "$QWEN" shell -c "$probe" 2>/dev/null)
-check "mates (QWEN_ROOT), shell: no web, secrets as they are" \
-  'grep -qx "web= proxy= relay=" <<<"$nsm" && ! grep -qx PROXY-LISTENING <<<"$nsm" && grep -qxF "env=[TOKEN=s3cret] key=[PRIVATE] example=[keep]" <<<"$nsm"'
-nse=$(in_ "$T/repo" "$QWEN" exec -- bash -c "$probe" 2>/dev/null)
-check "by hand, exec: no web" 'grep -q "^web= proxy= relay=1$" <<<"$nse" && ! grep -qx PROXY-LISTENING <<<"$nse"'
-sth=$(in_ "$T/repo" "$QWEN" sandbox-test 2>/dev/null)
-check "by hand, sandbox-test: home blocked, raw internet blocked, host loopback via proxy blocked" \
-  'grep -qF "your home (~/.ssh): blocked" <<<"$sth" && grep -qF "internet 1.1.1.1:443: blocked" <<<"$sth" && grep -qF "host loopback via proxy: blocked" <<<"$sth"'
-git -C "$T/repo" remote remove origin; rm -rf "$T/repo/.env" "$T/repo/.env.example" "$T/repo/sub/k"
 
 # --- hosaka: Qwen takes the 5070 Ti from Charlie only (Wai, 2026-11-27) -------------
 hosaka_case() {  # charlie flag -> runs qwen warm with hosaka "active"

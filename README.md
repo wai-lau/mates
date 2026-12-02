@@ -112,6 +112,7 @@ from the model's Modelfile.
 | `~/bin/claud` | symlink to `bin/claud` here (a Claude follower in a pane to the right) |
 | `~/.local/state/qwen/` | server log, OpenCode sessions (one folder per repo), GPU locks, the server's last port |
 | `~/.config/qwen/keep` | git-ignored folders a hand-launched Qwen may read and write (it sees the rest read-only and empty) |
+| `<repo>/.claude/worktrees/mates-qwen-0` | where a hand-launched Qwen works (it never writes your checkout); the repo's lead merges it as entry 0 |
 | `~/.config/mates/runtime/<key>.sh` | runtime recipes for public repos, which keep `.mates/` out of git (`docs/runtime.md`) |
 | `~/.local/opt/opencode-1.19.5/` | OpenCode binary |
 | `~/.claude/mates/` | mates state per repo and the task log (local only) |

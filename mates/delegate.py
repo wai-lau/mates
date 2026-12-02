@@ -101,6 +101,8 @@ def send(args):
         print(f"mates: {note}")
     state = cli._load(root)
     q = cli._qentry(state, a.n)
+    if q.get("hand"):
+        cli.die(f"entry {a.n} is the hand-launched Qwen's worktree, not a pane: check, diff, merge or discard it")
     pane = cli._live_pane(root, state, q)
     _stamp_idle(root, a.n)  # before the base check, which can take 30 minutes
     db = cli._db(root)
