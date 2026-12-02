@@ -99,11 +99,11 @@ Into the Qwen sandbox:
   `.git/config` are read-only even without it.
 - The sandbox home gets copies of the files listed in `~/.config/qwen/copy-in`
   (by default `~/.gitconfig` and the global git ignore file), with secret paths
-  refused (`bin/qwen:make_home`, `refuse_secret`).
+  refused (`bin/qwen-home.sh:make_home`, `bin/qwen-repo.sh:refuse_secret`).
 - Qwen reads two short digests, one of `~/.claude/CLAUDE.md` and one of the
   repo's committed `CLAUDE.md`. A no-tools `claude -p` outside the sandbox
   writes each one once per change of its source, and they are cached in
-  `~/.config/qwen/digests/` (`bin/qwen:stage_digests`, `digest`). The prompt in
+  `~/.config/qwen/digests/` (`bin/qwen-home.sh:stage_digests`, `digest`). The prompt in
   `bin/qwen-digest-prompt.md` keeps only code rules and drops people and
   workflow.
 - The runtime and the proof files come in read-only (`QWEN_RUNTIME`,
@@ -117,7 +117,9 @@ Out of the Qwen sandbox:
   passes only `POST /v1/chat/completions`, `GET /v1/models`, `GET /api/version`
   and `GET /api/tags` (`bin/qwen-relay:MODEL_ROUTES`, `model_request`). It takes
   one request per connection, read in full first, with no chunked bodies and at
-  most 64 MiB. Anything else gets 403: `/api/pull`, for example, would make
+  most 64 MiB, and it forwards only to a listener this account owns (the
+  accepted socket's uid in `/proc/net/tcp`, `peer_uid`), so another account
+  that takes Ollama's port after a server stop gets no chats. Anything else gets 403: `/api/pull`, for example, would make
   Wai's Ollama fetch from whatever host a model name names.
 - Clipboard text goes out, and nothing comes back. `xclip` inside is
   `bin/qwen-clip`, which sends its stdin over a socket and refuses `xclip -o`.
@@ -153,11 +155,18 @@ the build log. Adding a registry means changing the code.
 ### What never crosses
 
 - Wai's home. `/home` is an empty tmpfs in every sandbox, holding only a
-  fresh `/home/qwen` (or `/home/build`). `bin/qwen:forbidden_dir` refuses to
+  fresh `/home/qwen` (or `/home/build`). `bin/qwen-repo.sh:forbidden_dir` refuses to
   mount `/`, `$HOME` or any folder above it.
 - Secrets. `~/.ssh`, `~/.gnupg`, `~/.secrets`, `~/.claude`, `~/.config/gh`,
   `.env*`, `*.pem`, `*.key` and `.credentials*` are refused as copy-in files and
-  as runtime or proof folders (`bin/qwen:refuse_secret`).
+  as runtime or proof folders (`bin/qwen-repo.sh:refuse_secret`).
+- The machine's account list. The Qwen sandbox's `/etc/passwd` and `/etc/group`
+  name only `qwen` (`run_sandboxed`), not the host's accounts.
+- Unbounded resources. Each sandbox runs in a systemd user scope capped at 16 GB
+  of memory and 8,192 processes (`QWEN_MEM_MAX`, `QWEN_TASKS_MAX`), so a runaway
+  process or a fork bomb cannot take the machine.
+- The outer terminal. A Qwen pane turns tmux `allow-passthrough` off before qwen
+  starts (`launch.py:qwen_cmd`), so nothing in the pane draws past it.
 - The environment and its tokens. Every sandbox starts from `--clearenv`. The
   lead, the digest call and the retro run with `ANTHROPIC_API_KEY` removed:
   they use Wai's Claude subscription login, which stays outside.
@@ -171,7 +180,7 @@ the build log. Adding a registry means changing the code.
   LAN, the WSL host and Ollama's raw API stay out. Every tunnel is logged to
   `~/.local/state/qwen/web.log`. Secret-looking files in the mount (`.env*`,
   keys, `.netrc`, `.npmrc`, `.pypirc`) and every git-ignored path read as empty
-  (`bin/qwen-ignored`; ignored folders become empty scratch space), except tool
+  (`bin/qwen-ignored`; ignored folders become empty and read-only), except tool
   folders: virtualenvs (any folder with `pyvenv.cfg`), `node_modules` and build
   output. Names alone miss too much: secrets and personal files often sit under
   plain names. Owner-run folders
@@ -615,6 +624,11 @@ With `--sendback` it also logs the attempt as `sent-back`, starts a new attempt
 and clears the review (the checked and diffed snapshots and the flags): this is
 for notes after a failed check or a bad diff.
 
+After `mates restart N` the task is marked restarted (`restarts.py:restart_cmd`): an
+answer without `--sendback` still goes, and reminds the lead that the chat may have
+lost the brief and that the rules ask for a `--sendback` restating the goal, files
+and check. A sendback clears the mark.
+
 ### Check
 
 `mates check N [-- <cmd>]` (`mates/review.py:check`) reuses the send check when no
@@ -696,6 +710,9 @@ is not the checked snapshot.
 | `runtime-input` | `.mates/runtime.sh`, a lockfile it names, or a manifest or lockfile such as `pyproject.toml` or `package.json` |
 | `owner-quote` | an added line with a quoted string and a word such as Wai, owner, approved or decided |
 | `authorship` | an added line naming a model or AI (qwen, claude, gpt, llm and so on) |
+
+The last two count only new text: a line removed elsewhere in the same diff and
+re-added unchanged (a comment carried by a move) raises neither.
 
 ### Merge
 
@@ -898,7 +915,7 @@ over every assistant message since this repo's last log line
 transcript is this lead's own session, named by `CLAUDE_CODE_SESSION_ID`
 (`panes.py:lead_transcript`), else the title lookup. `lead_measure` says which
 window was used: `since the previous row`, `since the session began`, or
-`unmeasured` (no transcript found; the cost fields are then null). A takeover's window starts before its Qwen task's
+`unmeasured` (no transcript found; the cost fields are then null). A `claude-self` row whose window spans over an hour (`LONG_WINDOW_S`) gets a warning to log the work in between first, so one small task does not carry hours of unlogged work. A takeover's window starts before its Qwen task's
 closing line, since the lead fixes Qwen's diff before it discards. That
 window can include tokens a Qwen row already counted, so compare rows, do not
 sum them. A `claude-subagent` line also records `followers`: the `mates
@@ -979,11 +996,12 @@ had, whenever a red check proves it done. A bare "followers off" read as Qwen of
 too: both leads sent Qwen nothing from 11-19 13:20 to 11-20 01:30.
 
 In the endgame, the last 3 hours before the weekly reset, `mates followers`
-says "endgame". Wai sets a pace to reach 99 % of the week's usage at the reset
-and wants model costs counted low in that window, without burning budget for
-its own sake. The lead then runs real work in parallel followers and picks the
-model by quality and speed rather than price. Past the pace line the switch says
-off again.
+says "endgame". There is no pace line then: what is left of the week is spent at
+will on low-risk, productive work the lead may propose itself (refactors the
+tests hold, documentation, file splits, tests), with model cost counted low,
+until the week reaches 99.5 % (`TOP`; the last half percent is kept for the
+auto-fixer) or the 5-hour window fills. The lead runs that work in parallel
+followers and picks the model by quality and speed rather than price.
 
 `mates/usage.py:headroom` decides on or off from the statusline's usage cache
 (`~/.claude/cache/statusline_usage.json`):
@@ -999,7 +1017,7 @@ usage, and clamp limits to 0..1. Aggressiveness is full one day's share
 5-hour window gives full room up to 25 % used (`FIVE_HOUR_EASY`) and none at
 75 % (`FIVE_HOUR_MAX`). Up to `followers` (0 to `MAX_FOLLOWERS`, 4) Claude
 followers may run at once; day 1 of the week has none. In the endgame the
-line is the endgame line and the pace factor is 1 under it, 0 over it.
+pace factor is 1 below 99.5 % and 0 at it.
 A cache that is missing, unreadable or over
 10 minutes old means off (`read`). `mates followers` prints the numbers and
 exits 0 when on, 1 when off.
