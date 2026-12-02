@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-02 | Qwen stays off while CPU pressure is over 10%, even with the GPUs free. | Measured beside a running simulation, Qwen slowed to about 1 token/s at 4 or 2 threads, so a task would take hours; the lead is faster |
 | 2026-12-01 | A refused merge lists the flagged files but prints no ready-made `--ack` line; the lead types each one. | A pasted line would ack a surprise file unread, the gap path acks close |
 | 2026-12-01 | A hand-launched Qwen with web access gets the checkout read-only and works in a throwaway worktree, merged through `mates merge` like a pane. | Web content could otherwise plant a file that runs as the owner on her next command, with no review |
 | 2026-12-01 | Merge acks name the paths they accept (`--ack owner-side:Makefile`), not whole kinds; the lead still decides them. | One ack for an expected file no longer covers a surprise one in the same diff |
