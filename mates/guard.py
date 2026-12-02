@@ -182,9 +182,16 @@ def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime
     return flags
 
 
-def needs_ack(flags) -> list[str]:
-    """The flags merge refuses until `--ack` names their kind."""
-    return [f for f in flags if f.split(":", 1)[0] in ACK_KINDS
+def reads_proofs(check_cmd) -> bool:
+    """Whether a check reads the lead's proof files, which Qwen cannot edit."""
+    return bool(check_cmd) and ("MATES_PROOFS" in check_cmd or ".mates/proofs" in check_cmd)
+
+
+def needs_ack(flags, check_cmd=None) -> list[str]:
+    """The flags merge refuses until `--ack` names each one, kind and path. A changed test file
+    counts when the check reads no proof file: Qwen could have edited the test it passes."""
+    kinds = ACK_KINDS if reads_proofs(check_cmd) else (*ACK_KINDS, "test-file")
+    return [f for f in flags if f.split(":", 1)[0] in kinds
             and not (f.startswith("hook-path:") and posixpath.basename(f.split(":", 1)[1]) == ".gitignore")]
 
 

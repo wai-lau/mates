@@ -430,6 +430,7 @@ def run_day(day, lines, names, chats):
         _write(lessons_path, new)
     committed = commit_lessons(day, new != old)
     append_proposals(day, proposals, fixes)
+    __import__("lessonsweek").weekly(day)  # a late import: lessonsweek imports retro
     out = [f"# Retro {day}\n", findings.strip() + "\n",
            f"## Lessons\n\nAdded {len(added)}, merged {len(merges)}, retired {len(taken)}; {len(kept)} in "
            f"{LESSONS_REL}; {committed}.\n"]

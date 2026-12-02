@@ -4,6 +4,12 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-02 | Qwen may start while CPU pressure is up to 30% (was 10%), and runs on 2 CPU threads instead of 4 while pressure is over 10%. | Qwen sat idle with free GPUs whenever a long simulation ran; fewer threads keep the simulation's slowdown small |
+| 2026-12-01 | A refused merge lists the flagged files but prints no ready-made `--ack` line; the lead types each one. | A pasted line would ack a surprise file unread, the gap path acks close |
+| 2026-12-01 | A hand-launched Qwen with web access gets the checkout read-only and works in a throwaway worktree, merged through `mates merge` like a pane. | Web content could otherwise plant a file that runs as the owner on her next command, with no review |
+| 2026-12-01 | Merge acks name the paths they accept (`--ack owner-side:Makefile`), not whole kinds; the lead still decides them. | One ack for an expected file no longer covers a surprise one in the same diff |
+| 2026-12-01 | The daily retro keeps changing lessons unattended, and once a week the lessons diff is shown to the owner, who can strike any lesson. | Lessons reach every lead's prompt, and a word-list guard alone can be paraphrased past |
+| 2026-12-01 | When a check reads no proof file and the diff changes a test file the check runs, merge needs `--ack test-file`. | A check run from inside the tree can be passed by editing its own test |
 | 2026-12-01 | Neither the owner's prompt cap nor Claude followers go past 99.5% of the week, even in the last 3 hours. | The last half percent keeps the auto-fixer working until the reset |
 | 2026-12-01 | The owner's prompt cap rises evenly from 95% at day 6 to 100% at the weekly reset (no reserve held for snoozes), and lifts entirely in the last 3 hours; Claude followers then run at full strength until the week is used up, limited only by the 5-hour window. | Unused allowance is lost at the reset, so the last day spends it on real work |
 | 2026-12-01 | warrz's Whisper subtitle job runs on the GTX 1660 (int8), and Qwen leaves 4 GB free there, accepting about 11 fewer GPU layers. | Subtitles may run at any time without slowing a loaded Qwen to a crawl |

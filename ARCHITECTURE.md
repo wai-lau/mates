@@ -689,15 +689,19 @@ is not the checked snapshot.
 
 ### Merge
 
-`mates merge N [-m "<message>"] [--ack kind,...]` (`mates/landing.py:merge`)
+`mates merge N [-m "<message>"] [--ack kind:path,...]` (`mates/landing.py:merge`)
 refuses unless:
 
 - a check passed (`checked_tree` is set), and for a task sent with `--check`,
   the check that passed is that same command;
 - `mates diff` ran on exactly that snapshot (`diffed_tree == checked_tree`);
-- every `owner-side`, `symlink`, `exec-bit` and `hook-path` flag has its kind
-  named in `--ack` (`guard.py:needs_ack`; a `hook-path` flag on a `.gitignore`
-  needs none, since it runs nothing);
+- every `owner-side`, `symlink`, `exec-bit`, `hook-path` and `runtime-input` flag
+  is named whole, kind and path, in `--ack` (`guard.py:needs_ack`; a `hook-path`
+  flag on a `.gitignore` needs none, since it runs nothing). By path, so one ack
+  for an expected `Makefile` does not cover a surprise `.envrc` in the same diff;
+- when the check reads no proof file (its command names neither `$MATES_PROOFS`
+  nor `.mates/proofs`; `guard.py:reads_proofs`), every `test-file` flag is named
+  in `--ack` too: Qwen could have edited the test the check passes;
 - Wai's own work comes with `-m`;
 - the lead checkout is on a branch, still at the task base (otherwise: "lead
   moved: run mates sync"), with no uncommitted change in a path the merge
