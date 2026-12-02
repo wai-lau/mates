@@ -173,8 +173,8 @@ the build log. Adding a registry means changing the code.
   keys, `.netrc`, `.npmrc`, `.pypirc`) and every git-ignored path read as empty
   (`bin/qwen-ignored`; ignored folders become empty scratch space), except tool
   folders: virtualenvs (any folder with `pyvenv.cfg`), `node_modules` and build
-  output. Names alone miss too much: a survey of the repos found keys, a VPN
-  config, account exports and notes under plain names. Owner-run folders
+  output. Names alone miss too much: secrets and personal files often sit under
+  plain names. Owner-run folders
   (`.claude`, `.mates`) are read-only, git remote credentials are blanked
   (`bin/qwen-mask.sh`), and web fetch is on. Ignored folders are read-only, and
   those listed in `~/.config/qwen/keep` stay visible and writable. Qwen asks
@@ -392,8 +392,7 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   panes' relays keep working (`free_port`, `$STATE/server.port`). The server has
   one request slot, a 4-bit KV cache (`q4_0`), a 128K context (the model's
   `num_ctx` 131072), 4 CPU threads (`num_thread`), both GPUs with 1.5 GB left free
-  on the 5070 Ti for the screens and 4 GB on the 1660 for nicole and
-  warrz's Whisper subtitles (`LLAMA_ARG_FIT_TARGET=1536,4096`), and a 60-minute keep-alive. The fit is fixed at load, so when the display card later drops under 400 MB free and no Qwen task is open, mates unloads the model and the next load refits (`loadguard.refit_if_squeezed`, from the idle-pane watcher and `mates send`). The server and every
+  on the 5070 Ti for the screens and 4 GB on the 1660 for other GPU jobs (`LLAMA_ARG_FIT_TARGET=1536,4096`), and a 60-minute keep-alive. The fit is fixed at load, so when the display card later drops under 400 MB free and no Qwen task is open, mates unloads the model and the next load refits (`loadguard.refit_if_squeezed`, from the idle-pane watcher and `mates send`). The server and every
   OpenCode run hold a GPU lock (`~/.local/state/qwen/locks/<pid>`); while one is
   live, hosaka text-to-speech runs nicole-only on the GTX 1660 (fits beside
   Qwen's share, tested 2026-11-27) and refuses homo, which needs the 5070 Ti for

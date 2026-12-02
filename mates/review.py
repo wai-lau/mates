@@ -90,18 +90,21 @@ def run_check(root, state, n, tree, base, cmd):
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  start_new_session=True)
             procs.append(p)
+            timed_out = False
             try:
                 raw, _ = p.communicate(timeout=cli.CHECK_TIMEOUT_S)
                 code = p.returncode
             except subprocess.TimeoutExpired:
                 os.killpg(p.pid, signal.SIGKILL)
                 raw, _ = p.communicate()
-                raw += f"\nmates: check timed out after {cli.CHECK_TIMEOUT_S} s and was killed\n".encode()
-                code = 124
+                code, timed_out = 124, True
     finally:
         for sig, h in old.items():
             signal.signal(sig, h)
-    return code, cli.shown(raw.decode("utf-8", "replace"))
+    out = cli.shown(raw.decode("utf-8", "replace"))
+    if timed_out:  # after shown: this line is mates' own, not the check's
+        out += f"\nmates: check timed out after {cli.CHECK_TIMEOUT_S} s and was killed\n"
+    return code, out
 
 
 def check(args):

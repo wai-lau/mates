@@ -239,12 +239,15 @@ SESSION_POLL_S = 0.5
 CHECK_TAIL = 20
 CHECK_TIMEOUT_S = 1800  # a check still running after this is killed and fails ("timed out")
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+_FORGED = re.compile(r"^(?=mates:)", re.M)
 
 
 def shown(text):
     """Text Qwen wrote, safe to print for the lead: control characters (escape sequences,
-    carriage returns, bells) become "?", so nothing rewrites the terminal or hides text."""
-    return _CONTROL.sub("?", text)
+    carriage returns, bells) become "?", so nothing rewrites the terminal or hides text, and a
+    line that starts with "mates:" gets a "| " in front, so Qwen can't print a line that reads
+    as mates' own (external review, 2026-12-01)."""
+    return _FORGED.sub("| ", _CONTROL.sub("?", text))
 
 
 PROTOCOL = ("done.md", "question.md")
