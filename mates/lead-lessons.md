@@ -11,11 +11,11 @@
 
 - Keep other queued tasks' red tests off main, or no full-suite check can pass. Keep a check from modifying the tree it judges, and try it on a known-bad tree.
 - Before sending a contract that changes behaviour, run the whole suite against a rough sketch of the change, fix the old tests it breaks yourself, and settle every value (defaults, URLs, key presence); otherwise Qwen stops to ask and a wrong lead check costs a send-back.
-- In a refactor, comments move with their code; fix any that name an old file, function or line, and drop none silently.
 - When a change moves files, fixtures or data that another suite reads (end-to-end, browser), put that suite in the check; a unit-only check passed while 7 end-to-end tests broke and the lead's fix cost four times the hand-off.
 - When a contract fakes fetch or another platform API, make the fake reject what the real one rejects (a signal that is not an AbortSignal, a bad header or URL); a fake that accepted anything passed a call that threw on every real request.
 - Confirm the sent check is red for the asked reason (its cases failing), not because a file it names is missing, and close on that same command with its suite; one send named a contract that was not there and the task closed on the contract alone.
-- In a refactor that moves code, make the check pin what the suite cannot: every moved name still reachable from its old module (a probe that imports each) and no more owner-quote or author lines than base; a green suite passed a crash in two commands and an invented dated quote.
+- In a refactor that moves code, comments move with it (fix any naming an old file, function or line), and the check pins what the suite cannot: each moved name reachable from its old module (an import probe), no line dropped, no owner-quote or author lines beyond base.
+- Make a check run the repo's whole lint script, as its CI would, not one tool from it; a check that ran one linter passed a change the full lint then failed, and the lead finished it by hand.
 
 ### Writing briefs
 
