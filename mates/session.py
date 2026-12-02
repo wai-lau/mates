@@ -20,7 +20,7 @@ import layout
 import opencode
 
 PARALLEL_DEFAULT = False  # docs/mates-probe.md: the two-pane test was not passed
-STATE_DIR = Path.home() / ".claude" / "mates" / "sessions"
+STATE_DIR = Path(os.environ.get("MATES_SESSIONS") or Path.home() / ".claude" / "mates" / "sessions")  # tests move it
 PROJECTS_DIR = Path.home() / ".claude" / "projects"
 EXCLUDES = (".mates/", "/.claude/worktrees/")
 STALE_S = 300  # no OpenCode update for this long: a crashed reply stops counting as busy

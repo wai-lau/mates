@@ -71,7 +71,7 @@ def add(args):
         order = sorted(found.values())
     by_n = {n: pid for pid, n in found.items()}
     column = [by_n[n] for n in order if n in by_n]
-    closed = sorted((q for q in state["qwens"] if q.get("closed")), key=lambda q: q["n"])
+    closed = sorted((q for q in state["qwens"] if q.get("closed") and not q.get("hand")), key=lambda q: q["n"])
     q = closed[0] if closed else cli._entry(root, max((x["n"] for x in state["qwens"]), default=0) + 1)
     cmd = cli.qwen_cmd(q["worktree"], None, state.get("runtime"), root)
     try:  # split first: on NoRoom nothing has changed (the pane starts in root; qwen_cmd cds)

@@ -183,6 +183,16 @@ the build log. Adding a registry means changing the code.
   remind the lead, and `mates requests` shows and clears them
   (`mates/leadrequests.py`). `qwen exec`
   stays offline.
+  With the web, the agent and `qwen shell` never touch the checkout (owner rule,
+  2026-12-01: a web page that steered Qwen could plant a file that runs as Wai):
+  `mates/hand.py` makes or reuses a throwaway worktree, `.claude/worktrees/mates-qwen-0`
+  on `mates/qwen-0` in the main checkout, fresh at the launching checkout's HEAD
+  unless it still holds unmerged work, and `bin/qwen:hand_worktree` mounts it in
+  place of the checkout, which is not mounted at all. A repo's lead merges that
+  work as entry 0 (`mates check 0`, `mates diff 0`, `mates merge 0 -m`; `send`
+  refuses it, `add` never reuses it). Uncommitted changes and git-ignored folders
+  are not in the copy, so the hiding, keep list and requests above apply to what
+  it holds.
   Run by hand, `qwen` mounts only a git repo under `~/src` (owner rule, 2026-11-18: only git repos);
   anywhere else it refuses.
 - Paths listed in `~/.config/qwen/hide`, in any sandbox: each is covered by an

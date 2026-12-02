@@ -152,7 +152,30 @@ sed -i '\#^~/.claude/CLAUDE.md#d' "$CONF/copy-in"  # replaced by digests (it was
 . "$HERE/qwen-mask.sh"  # hide_paths, mask_secrets
 
 # by_hand: Wai ran qwen herself (mates always sets QWEN_ROOT); then the sandbox has the network.
-by_hand() { [ -z "${QWEN_ROOT:-}" ]; }
+# HAND (set by hand_worktree only, never from the environment) keeps that true once the hand
+# worktree is QWEN_ROOT.
+HAND=""
+by_hand() { [ -z "${QWEN_ROOT:-}" ] || [ -n "$HAND" ]; }
+
+# By hand Qwen has the web, so it works in a throwaway worktree (mates/hand.py), never in the
+# checkout (owner rule, 2026-12-01): a web page that steered it could plant a file that runs as
+# you on your next command. The checkout is not mounted at all; the repo's lead merges the work
+# as entry 0 (`mates check 0`, `mates diff 0`, `mates merge 0`).
+hand_worktree() {
+  by_hand || return 0
+  local out wt how rel
+  resolve_repo
+  out=$(python3 -I "$HERE/../mates/hand.py" prepare "$TOP") || die "could not make the hand worktree in $TOP"
+  wt=${out%%$'\n'*} how=${out##*$'\n'}
+  rel=${CWD#"$TOP"}; [ -d "$wt$rel" ] || rel=""
+  HAND=$wt CWD=$wt$rel
+  export QWEN_ROOT=$wt QWEN_GIT_RO=1
+  if [ "$how" = kept ]; then echo "qwen: carrying on in $wt: it holds work the lead has not merged yet" >&2
+  else echo "qwen: working in a fresh copy at $wt (your uncommitted changes are not in it)" >&2; fi
+}
+hand_note() {
+  [ -z "$HAND" ] || echo "qwen: Qwen's changes stay in $HAND. Ask this repo's mates lead to check, diff and merge them (entry 0)." >&2
+}
 
 # Host `-` (qwen exec): no relay at all (no Ollama, no clipboard), and the inner bash is
 # told QWEN_NO_RELAY=1 so it starts no `qwen-relay in` either.
@@ -327,7 +350,7 @@ case "${1:-}" in
     [ $# -gt 0 ] || die "usage: qwen exec -- <cmd...>"
     run_sandboxed - "$@"
     exit ;;
-  shell) host=$(start_server); shift; run_sandboxed "$host" bash "$@"; exit ;;
+  shell) hand_worktree; host=$(start_server); shift; rc=0; run_sandboxed "$host" bash "$@" || rc=$?; hand_note; exit $rc ;;
   sandbox-test)
     host=$(start_server)
     run_sandboxed "$host" python3 -c '
@@ -372,6 +395,7 @@ esac
 
 [ -n "$OPENCODE" ] && [ -x "$OPENCODE" ] || die "OpenCode not found (expected ~/.local/opt/opencode-<version>/opencode, or set QWEN_OPENCODE)"
 resolve_repo  # refuse before taking the lock or stopping hosaka
+hand_worktree
 take_lock  # before the server starts, so hosaka cannot come back in between
 host=$(start_server)
 # Offline OpenCode: no update check, no model-catalog fetch (it ships a bundled copy), no plugin or
@@ -423,4 +447,5 @@ SANDBOX_ENV=(OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1 OPENC
   OPENCODE_DISABLE_DEFAULT_PLUGINS=1 OPENCODE_DISABLE_CLAUDE_CODE=1 "OPENCODE_CONFIG_CONTENT=$cfg"
   OPENCODE_TUI_CONFIG=/opt/qwen-tui/tui.json)
 echo "qwen: OpenCode on $MODEL at http://$host, sandboxed (first reply is slow while the model loads)" >&2
-run_sandboxed "$host" opencode "$@"
+rc=0; run_sandboxed "$host" opencode "$@" || rc=$?
+hand_note; exit $rc
