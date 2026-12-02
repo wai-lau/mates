@@ -52,10 +52,10 @@ def commit_subject(n, summary):
 
 
 def merge(args):
-    p = cli._parser("merge", 'mates merge N [-m "<commit message>"] [--ack kind,...]')
+    p = cli._parser("merge", 'mates merge N [-m "<commit message>"] [--ack kind:path,...]')
     p.add_argument("n", type=int)
     p.add_argument("-m", dest="summary")
-    p.add_argument("--ack", default="", help="flag kinds the lead read and accepts (owner-side, symlink, ...)")
+    p.add_argument("--ack", default="", help="flags the lead read and accepts, each kind:path (owner-side:Makefile, ...)")
     a = p.parse_args(args)
     root = cli._lead_root()
     state = cli._load(root)
@@ -70,11 +70,15 @@ def merge(args):
     if task.get("diffed_tree") != checked:
         cli.die(f"run mates diff {a.n} first: the lead must read the diff of exactly what merges")
     acked = {k.strip() for k in a.ack.split(",") if k.strip()}
-    unacked = [f for f in guard.needs_ack(task.get("flags") or []) if f.split(":", 1)[0] not in acked]
+    # By path, not kind: one ack for an expected Makefile must not cover a surprise .envrc
+    # (owner rule, 2026-12-01).
+    unacked = [f for f in guard.needs_ack(task.get("flags") or [], task.get("check_cmd")) if f not in acked]
     if unacked:
-        kinds = ",".join(sorted({f.split(":", 1)[0] for f in unacked}))
-        cli.die("these files run as Wai (or instruct a lead) outside the sandbox once merged: "
-                + ", ".join(unacked[:20]) + f". Read each in the diff, then mates merge {a.n} --ack {kinds}")
+        cli.die("these files run as Wai (or instruct a lead) outside the sandbox once merged, or are tests "
+                "a check without proof files ran: " + ", ".join(unacked[:20])
+                + f". Read each in the diff, then name each one you read in mates merge {a.n} --ack "
+                "kind:path,... (typed, not pasted: no ready-made line here, so a surprise file is not "
+                "acked unread)")
     summary = a.summary.splitlines()[0] if a.summary else task.get("summary")
     if task.get("direct") and not a.summary:
         cli.die(f"this is Wai's own work with Qwen: mates merge {a.n} -m \"<summary>\"")

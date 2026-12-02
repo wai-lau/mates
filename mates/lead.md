@@ -157,7 +157,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   A diff over 25,000 characters prints in parts: read every one (`mates diff N --part K`).
 - A diff flagged `owner-side`, `symlink`, `exec-bit`, `hook-path` or `runtime-input` holds a file
   that runs as Wai (or instructs a lead) outside the sandbox once merged: read
-  each one, then name the kinds with `mates merge N --ack <kind>,...`.
+  each one, then name each flag, kind and path, with `mates merge N --ack <kind>:<path>,...`.
+  A `test-file` flag needs the same when the check reads no proof file: Qwen could have
+  edited the test the check passes, so read that test against the brief.
 - One open task per repo, unless `mates parallel on --reason "<why>"`. At most 3
   open Qwen tasks across all repos (`send` refuses past it): merge or discard
   promptly. All panes share one model slot, so a second task slows the first.
