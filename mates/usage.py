@@ -80,6 +80,9 @@ def headroom(data, now):
     h["aggr"] = pace * room
     h["followers"] = math.floor(h["aggr"] * MAX_FOLLOWERS + 0.5)  # under 1/8 aggressiveness: none
     h["on"] = h["followers"] > 0
+    # Claude first (owner rule, 2026-12-07): with more than a day of usage under the pace line, or in
+    # the endgame, work goes to Claude subagents and none to Qwen; Qwen covers only while followers are off.
+    h["claude_first"] = h["on"] and (h["endgame"] or left > DAY_SHARE)
     return h
 
 
@@ -104,12 +107,15 @@ KEEP_WORKING = ("No new Claude subagents; keep working now: Qwen is your followe
                 "hand a Claude follower when a red check proves it done, and do the rest yourself")
 # Qwen is never paced (owner rule, 2026-11-20: Qwen is always allowed as a follower and needs no pace):
 # a bare "followers off" read as Qwen off too, and both leads sent Qwen nothing for a day.
-QWEN = "Qwen followers: always on, no pace. "
+QWEN = "Qwen followers: always on, no pace, except while Claude comes first. "
 
 
 def report(h):
     """One line for the lead (plus a note when Wai has snoozed the pace cap)."""
     line = _report(h)
+    if h.get("claude_first") and not h.get("endgame"):
+        line += (". Claude first: more than a day of usage is under the pace line, so give every task to "
+                 "Claude subagents, none to Qwen (mates send refuses)")
     if h.get("snoozed_until"):
         # First, so the allowance figures after it never read as "wait" (owner rule, 2026-11-18, after a lead
         # scheduled a later pickup while snoozed: pace-snooze on means keep working, just do not

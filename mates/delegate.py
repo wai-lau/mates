@@ -88,6 +88,11 @@ def send(args):
     if a.summary is not None and not 0 < len(a.summary) <= 120:
         cli.die("--summary must be one line of 1 to 120 characters")
     h = usage.read()
+    if h.get("claude_first") and not h.get("endgame"):
+        # Claude first (owner rule, 2026-12-07): more than a day of Claude usage under the pace line
+        cli.die(f"Claude first: {h['left']:.1f}% of the week's usage is under the pace line (more than a day), so "
+                "give this task to a Claude subagent instead of Qwen (and hand over any open Qwen task: "
+                "mates discard N --share P, then a subagent finishes it)")
     if h.get("endgame") and h.get("on"):
         # Turbo mode (owner rule, 2026-11-24: move all workloads out of Qwen into Claude subagents during
         # this time): the last hours before the weekly reset, unused Claude usage

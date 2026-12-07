@@ -139,3 +139,25 @@ def test_a_snoozed_pace_cap_means_work_through_it_but_followers_still_follow_the
     assert line.startswith(usage.QWEN + "pace cap snoozed") and "never wait for the allowance" in line and "followers off" in line
     snooze.write_text(str(int(NOW - 60)))  # an expired snooze says nothing
     assert "snoozed" not in usage.report(usage.headroom(_data(80, 30), NOW))
+
+
+@pytest.mark.parametrize("used,hours,five,first", [
+    (20, 80, 10, True),     # 43 under the line: far more than a day
+    (80, 30, 10, False),    # 11.6 under: less than a day, Qwen is still the default
+    (20, 80, 80, False),    # 5-hour window full: followers off, so Qwen covers
+    (0, 150, 10, False),    # day 1: no Claude followers
+])
+def test_claude_first_when_more_than_a_day_is_under_the_line(used, hours, five, first):
+    """Owner rule, 2026-12-07: with more than a day of Claude usage under the pace line, work goes to
+    Claude subagents, not Qwen."""
+    h = usage.headroom(_data(used, hours, five=five), NOW)
+    assert h["claude_first"] is first
+    assert ("Claude first" in usage.report(h)) is first
+
+
+def test_send_refuses_while_claude_comes_first(monkeypatch):
+    import delegate
+    monkeypatch.setattr(usage, "read", lambda *a, **k: {"on": True, "claude_first": True, "endgame": False,
+                                                        "left": 33.3})
+    with pytest.raises(SystemExit):
+        delegate.send(["1", "--reason", "r", "a task"])

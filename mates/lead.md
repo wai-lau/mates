@@ -11,6 +11,13 @@ pane is no reason to send.
 
 ## Routing
 
+**Claude first while Claude usage is plentiful** (owner rule, 2026-12-07). When `mates
+followers` says "Claude first" (more than a day of usage under the pace line, or the
+endgame), give every task to Claude subagents, none to Qwen: `mates send` refuses then.
+Hand open Qwen tasks over (`mates discard N --share P`, then a subagent finishes from
+Qwen's diff). Run followers in parallel up to the number it gives. The Qwen rules below
+apply when it does not say Claude first.
+
 Owner rules: hand everything with a clear auditable outcome to Qwen; complex
 reasoning with divergent outcomes goes to Claude. Do not use Qwen if you do not
 think it will help reduce costs (owner rule, 2026-11-16, general across all mates
