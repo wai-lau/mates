@@ -6,7 +6,7 @@ import pytest
 
 import cli  # noqa: F401  (cli first: panes and cli import each other)
 import panes
-from test_cli import Mates, _env  # noqa: F401  (_env is an autouse fixture)
+from cli_harness import Mates, _env  # noqa: F401  (_env is an autouse fixture)
 
 
 @pytest.fixture
