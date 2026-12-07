@@ -395,6 +395,14 @@ def _used_screen(box_rows, footer):
     return "\n".join([*["     earlier reply"] * 20, *chat, *box, *footer]) + "\n"
 
 
+# --- the retro reads the Qwen chats (owner rule, 2026-11-12: the audit log must have the lead messages,
+# and show both Claude's, Qwen's and hers).
+# Source: each repo's OpenCode database (session.opencode_db(repo)), top-level sessions in
+# that repo's Qwen worktrees, messages created that UTC day. Each goes in as one JSON line
+# with "from": "lead" (a user message starting "[from Claude]"), "other" (any other user
+# message: Wai typing, or a lead pasting by hand) or "qwen" (an assistant message: its text
+# parts and the tool calls it made, never tool output or reasoning).
+
 def _chat_db(rt, monkeypatch):
     db = rt.t / "oc" / "opencode.db"
     if not db.exists():
