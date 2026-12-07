@@ -132,7 +132,7 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Model: the cheapest that can do the task (per token, haiku is 1/40 of opus,
   sonnet 1/2). Brief it like Qwen (behaviour, check, files) and check what it
   returns yourself.
-- Log at launch: `mates log-route claude-subagent "<task, model>" "<why>" --outcome started`
+- Log at launch: `mates log-route claude-subagent "<task, model>" "<why>" --why <choice> --outcome started`
   (it prints the row's id); when it returns, close that row:
   `mates log-route claude-subagent "<what came back>" "<why>" --for <id>`
   `--model <model> --worker-tokens <N>` (N from the follower's completion notice)
@@ -201,7 +201,7 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Every discard of a task gives `--share P`, or `--failed` when nothing of it is usable, or
   `--withdrawn --cause "<why>"` when something outside Qwen ended it (CPU load, a restart, a
   change of plan): that is not a Qwen failure.
-- Work you do yourself: `mates log-route claude-self "<summary>" "<reason>"`.
+- Work you do yourself: `mates log-route claude-self "<summary>" "<reason>" --why <visual|no-check|look-only|load|few-line|design|claude-first>`.
 - Qwen's work that you finish and merge yourself (its diff applied, then fixed): close
   the task with `mates discard N --fixed --share P` (logged `accepted-with-fixes`, not
   escalated; P is the share, 0-100, of the task Qwen completed, each part weighed by how

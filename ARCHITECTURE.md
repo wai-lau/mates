@@ -901,6 +901,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `tree` | the checked snapshot |
 | `full_diff_read` | the lead diffed exactly the checked snapshot |
 | `flags` | the guard flags |
+| `why`, `long_window` | a log-route row: the routing reason from the short list; `true` when the long-window warning fired |
 | `questions` | Qwen's questions with the answers |
 | `worker_wall_s` | seconds from the attempt's start to Qwen's last reply |
 | `worker_stalled_s` | of those, seconds in silences of over 10 minutes with no OpenCode write (a hung stream, a timeout): infrastructure, not Qwen's work |
@@ -911,7 +912,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`,
 `pane` (`event: idle-close`), and `claude-self` or `claude-subagent` from
 `mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model NAME]
-[--worker-tokens N] [--for TASK_ID]`. A log-route line adds `model` (the
+[--worker-tokens N] [--for TASK_ID] [--why W]`. A log-route line adds `model` (the
 follower's model), `worker_tokens` (the follower's own tokens, from its
 completion notice) and `for_task` (the Qwen task a takeover finishes, or the
 `started` row this one closes) when given, and the lead's cost fields counted
@@ -920,7 +921,7 @@ over every assistant message since this repo's last log line
 transcript is this lead's own session, named by `CLAUDE_CODE_SESSION_ID`
 (`panes.py:lead_transcript`), else the title lookup. `lead_measure` says which
 window was used: `since the previous row`, `since the session began`, or
-`unmeasured` (no transcript found; the cost fields are then null). A `claude-self` row whose window spans over an hour (`LONG_WINDOW_S`) gets a warning to log the work in between first, so one small task does not carry hours of unlogged work. A takeover's window starts before its Qwen task's
+`unmeasured` (no transcript found; the cost fields are then null). A `claude-self` row whose window spans over an hour (`LONG_WINDOW_S`) gets a warning to log the work in between first, so one small task does not carry hours of unlogged work; the row records that the warning fired as `long_window: true` (absent otherwise). A takeover's window starts before its Qwen task's
 closing line, since the lead fixes Qwen's diff before it discards. That
 window can include tokens a Qwen row already counted, so compare rows, do not
 sum them. A `claude-subagent` line also records `followers`: the `mates
@@ -928,7 +929,7 @@ followers` switch (`on`, `off` or `endgame`) and the usage day (1-7) when it
 was logged. A follower logs `--outcome started` at launch and its close names
 that row with `--for`; while a started row is open, a same-route line without
 `--for` is refused, so no follower is counted twice. A takeover `--for` an
-escalated Qwen task prints a pointer to `discard --fixed`. `mates log` skips lines that are not JSON objects.
+escalated Qwen task prints a pointer to `discard --fixed`. Three more stderr checks, none of which refuse the row: a `claude-subagent` row logged `started` while `mates followers` is off warns to give the work to Qwen or do it itself; a row whose summary equals this repo's previous row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint listing the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`, `few-line`, `design`, `claude-first` (the Claude-first rule while Claude usage is plentiful) and is recorded as `why`; the free-text reason stays. `mates log` ends with one line listing this repo's follower `started` rows that no later row closes. `mates log` skips lines that are not JSON objects.
 
 ### Retros and lessons
 

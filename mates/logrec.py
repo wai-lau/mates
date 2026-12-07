@@ -17,7 +17,9 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "followers",  # a follower row: the `mates followers` switch and the usage day when it was logged
           "cause",  # a short reason for a close (escalated/failed/accepted-with-fixes)
           "lead_measure",  # how lead_tokens was measured: since the previous row, since the session began, unmeasured
-          "base", "lead_moved")  # a Qwen row: the commit it was sent on; whether the lead's HEAD moved since
+          "base", "lead_moved",  # a Qwen row: the commit it was sent on; whether the lead's HEAD moved since
+          "long_window",  # true when the long-window warning fired (the row spans over an hour)
+          "why")  # the routing reason from a short list (panes.py:WHY)
 PILOT_FIELDS = ("arm", "full_diff_read", "lead_cache_read", "detail", "commit", "tree")
 REQUIRED = ("repo", "task_id", "summary", "route", "reason", "outcome")
 # runtime: a `mates runtime` build; pane: a pane event (idle close); parallel: toggle `mates parallel on|off`

@@ -248,9 +248,20 @@ def log(args):
             if (repo is None or r.get("repo") == repo) and (a.route is None or r.get("route") == a.route)
             and (a.outcome is None or r.get("outcome") == a.outcome)]
     _table(["ts", "repo", "task", "route", "outcome", "attempts", "pane", "summary"], rows)
+    open_ = _open_followers([r for r in recs if r.get("repo") == cli._lead_root()])
+    if open_:
+        print(f"follower rows started and not closed: {', '.join(open_)}")
     return 0
 
 
+def _open_followers(rows):
+    """The ids of follower `started` rows in `rows` that no later row closes (for_task)."""
+    closed = {r.get("for_task") for r in rows}
+    return [r["task_id"] for r in rows if r.get("route") == "claude-subagent" and r.get("outcome") == "started"
+            and r.get("task_id") not in closed]
+
+
+WHY = ("visual", "no-check", "look-only", "load", "few-line", "design", "claude-first")
 LONG_WINDOW_S = 3600  # a self row measuring more than this likely holds other, unlogged work
 
 
@@ -301,7 +312,8 @@ def lead_transcript(root):
 def log_route(args):
     p = argparse.ArgumentParser(prog="mates log-route",
                                 usage='mates log-route <route> "<summary>" "<reason>" [--outcome accepted|started|...] '
-                                      '[--model NAME] [--worker-tokens N] [--for TASK_ID]')
+                                      '[--model NAME] [--worker-tokens N] [--for TASK_ID] '
+                                      '[--why visual|no-check|look-only|load|few-line|design|claude-first]')
     p.add_argument("route", choices=sorted(logrec.ROUTES - {"qwen", "runtime", "pane"}))  # those come from their commands
     p.add_argument("summary")
     p.add_argument("reason")
@@ -310,6 +322,8 @@ def log_route(args):
     p.add_argument("--worker-tokens", type=int, help="the follower's own tokens (from its completion notice)")
     p.add_argument("--for", dest="for_task",
                    help="the Qwen task id this takeover finishes, or the started row this one closes")
+    p.add_argument("--why", choices=WHY, help="the routing reason, from a short list (claude-first: the "
+                   "Claude-first rule while Claude usage is plentiful)")
     a = p.parse_args(args)
     task_id = uuid.uuid4().hex[:12]
     root = cli._lead_root()
@@ -342,8 +356,18 @@ def log_route(args):
         rec["for_task"] = a.for_task
     if a.worker_tokens is not None:
         rec["worker_tokens"] = a.worker_tokens
+    if a.why:
+        rec["why"] = a.why
+    elif a.route in ("claude-self", "claude-subagent"):
+        print(f"mates: add --why <{'|'.join(WHY)}> to name the routing reason", file=sys.stderr)
+    if mine and mine[-1].get("summary") == a.summary:
+        print("mates: this row's summary repeats the previous row's; log each task with its own summary",
+              file=sys.stderr)
     if a.route == "claude-subagent":
         rec["followers"] = _followers_now()
+        if a.outcome == "started" and rec["followers"]["state"] == "off":
+            print("mates: followers are off (mates followers); give this work to Qwen or do it yourself",
+                  file=sys.stderr)
     # the lead's work since this repo's last log line; a takeover's since the line before its Qwen
     # task closed, since the lead fixes Qwen's diff before the discard (4 rows logged 0 on 11-18)
     since = logrec.last_ts(cli.LOG, root, skip_close_of=a.for_task)
@@ -352,6 +376,7 @@ def log_route(args):
               "not in a batch (the lead's tokens are measured since the previous row)", file=sys.stderr)
     if a.route == "claude-self" and since is not None and time.time() - since > LONG_WINDOW_S:
         # the retro for 11-30: two rows each took 1.1M tokens of hours of unrelated, unlogged work
+        rec["long_window"] = True
         print(f"mates: this row measures {(time.time() - since) / 3600:.1f} h of the lead's work since the previous "
               "row; if other work happened in between, log it first so this row counts only its own task",
               file=sys.stderr)
