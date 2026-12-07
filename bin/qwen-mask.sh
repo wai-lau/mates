@@ -1,16 +1,29 @@
 # shellcheck shell=bash
 # Sourced by bin/qwen (uses its A, RUN, STATE, CONF, HERE and die): what a sandbox may not see.
-# hide_paths <top>: cover each $CONF/hide path inside <top> with an empty folder or file (A+=).
-hide_paths() {
-  local line p
+# hide_list: the $CONF/hide paths, ~ expanded and resolved, one per line.
+hide_list() {
+  local line
   while IFS= read -r line || [ -n "$line" ]; do
     case $line in ''|'#'*) continue ;; esac
     case $line in \~|\~/*) line=$HOME${line#\~} ;; esac
-    p=$(realpath -m -- "$line")
+    realpath -m -- "$line"
+  done < "$CONF/hide"
+}
+# hide_paths <top>: cover each $CONF/hide path inside <top> with an empty folder or file (A+=).
+hide_paths() {
+  local p
+  while IFS= read -r p; do
     case "$p/" in "$1"/?*) ;; *) continue ;; esac
     if [ -d "$p" ]; then A+=(--tmpfs "$p")
     elif [ -e "$p" ] || [ -L "$p" ]; then A+=(--ro-bind /dev/null "$p"); fi
-  done < "$CONF/hide"
+  done < <(hide_list)
+}
+# secret_names <dir>: secret-looking files under <dir> (.env, keys, .netrc, ...), NUL-separated.
+secret_names() {
+  find "$1" -xdev \( -name .git -o -name node_modules \) -prune -o -type f \( \
+    -name .env -o -name '.env.*' ! -name .env.example -o -name '*.pem' -o -name '*.key' -o -name '.credentials*' \
+    -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'id_ecdsa*' -o -name 'id_dsa*' -o -name '*.p12' -o -name '*.pfx' \
+    -o -name .netrc -o -name .npmrc -o -name .pypirc -o -name '*.kdbx' -o -name .git-credentials \) -print0 2>/dev/null
 }
 # mask_secrets <mount> <git dir>: with the web on, files that hold keys or tokens must not be
 # readable (any shell command could send them out): each one in the mount is covered by an
@@ -22,10 +35,7 @@ mask_secrets() {
   while IFS= read -r -d '' f; do  # secret-looking names, then every git-ignored path (bin/qwen-ignored)
     n=$((n + 1)); [ "$n" -le 2000 ] || die "refusing the web: over 2000 ignored or secret-looking paths in $mnt"
     case $f in ro:*) A+=(--ro-bind "${f#ro:}" "${f#ro:}") ;; */) A+=(--tmpfs "${f%/}" --remount-ro "${f%/}") ;; *) A+=(--ro-bind "$RUN/empty" "$f") ;; esac
-  done < <(find "$mnt" -xdev \( -name .git -o -name node_modules \) -prune -o -type f \( \
-    -name .env -o -name '.env.*' ! -name .env.example -o -name '*.pem' -o -name '*.key' -o -name '.credentials*' \
-    -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'id_ecdsa*' -o -name 'id_dsa*' -o -name '*.p12' -o -name '*.pfx' \
-    -o -name .netrc -o -name .npmrc -o -name .pypirc -o -name '*.kdbx' -o -name .git-credentials \) -print0 2>/dev/null
+  done < <(secret_names "$mnt"
     cat "$RUN/ignored")
   if [ -n "$gitdir" ] && [ -f "$gitdir/config" ]; then
     sed -E 's#(://)[^/@[:space:]]+@#\1#g' "$gitdir/config" > "$RUN/gitconfig"
@@ -39,4 +49,32 @@ mask_secrets() {
   [ "$(stat -c %s "$req/$key.md")" -le 65536 ] || : > "$req/$key.md"  # a runaway writer cannot grow it forever
   A+=(--bind "$req/$key.md" /run/qwen/requests.md)
   return 0
+}
+# bind_usable <owner's checkout> <copy>: a hand launch works in a copy holding only committed
+# files, so the checkout's tool folders (virtualenvs, node_modules, build output) and kept folders
+# without secret-looking files (bin/qwen-ignored --usable) are bound in at the same paths,
+# READ-ONLY: Qwen has the web, and that code runs as Wai later. Never a link (in the checkout or
+# the copy), a hide-list path, or a secret-looking file inside them. After mask_secrets (a later
+# bind wins); adds to A.
+bind_usable() {
+  local src=$1 dst=$2 rel s d h f hidden n=0
+  hidden=$(hide_list)
+  QWEN_KEEP_FILE="$CONF/keep" python3 -I "$HERE/qwen-ignored" --usable "$src" > "$RUN/usable" || die "refusing the web: cannot list the usable folders in $src"
+  while IFS= read -r -d '' rel; do
+    s=$src/$rel d=$dst/$rel
+    while IFS= read -r h; do
+      [ -n "$h" ] || continue
+      case "$s/" in "$h"/*) continue 2 ;; esac
+      case "$h/" in "$s"/*) continue 2 ;; esac
+    done <<< "$hidden"
+    [ "$(realpath -e -- "$s" 2>/dev/null)" = "$s" ] || continue  # gone, or a link on the way
+    [ -d "$s" ] || continue
+    [ "$(realpath -m -- "$d")" = "$d" ] || continue  # a link in the copy would aim the bind elsewhere
+    [ -d "$d" ] || { [ ! -e "$d" ] && mkdir -p -- "$d"; } || continue
+    A+=(--ro-bind "$s" "$d")
+    while IFS= read -r -d '' f; do
+      n=$((n + 1)); [ "$n" -le 2000 ] || die "refusing the web: over 2000 secret-looking files in the folders of $src"
+      A+=(--ro-bind "$RUN/empty" "$d${f#"$s"}")
+    done < <(secret_names "$s")
+  done < "$RUN/usable"
 }

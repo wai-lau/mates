@@ -186,7 +186,7 @@ the build log. Adding a registry means changing the code.
   plain names. Owner-run folders
   (`.claude`, `.mates`) are read-only, git remote credentials are blanked
   (`bin/qwen-mask.sh`), and web fetch is on. Ignored folders are read-only, and
-  those listed in `~/.config/qwen/keep` stay visible and writable. Qwen asks
+  those listed in `~/.config/qwen/keep` stay visible (read-only in the copy below). Qwen asks
   the repo's lead for one (never Wai) by appending to `/run/qwen/requests.md`
   (one file per repo in `~/.local/state/qwen/requests/`); lead commands
   remind the lead, and `mates requests` shows and clears them
@@ -201,7 +201,13 @@ the build log. Adding a registry means changing the code.
   work as entry 0 (`mates check 0`, `mates diff 0`, `mates merge 0 -m`; `send`
   refuses it, `add` never reuses it). Uncommitted changes and git-ignored folders
   are not in the copy, so the hiding, keep list and requests above apply to what
-  it holds.
+  it holds. So that Qwen need not reinstall them over the web, the checkout's
+  usable folders are bound into the copy at the same paths, read-only
+  (`bin/qwen-mask.sh:bind_usable`): exactly the set `bin/qwen-ignored --usable`
+  prints, its tool folders and the keep-list folders without secret-looking
+  files. Links, hide-list paths and secret-looking files inside those folders
+  stay out, and data folders are never bound. Read-only because that code runs
+  as Wai later: Qwen cannot change her virtualenv or `node_modules`.
   Run by hand, `qwen` mounts only a git repo under `~/src` (owner rule, 2026-11-18: only git repos);
   anywhere else it refuses.
 - Paths listed in `~/.config/qwen/hide`, in any sandbox: each is covered by an

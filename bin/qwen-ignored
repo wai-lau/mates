@@ -6,6 +6,10 @@ a survey of every repo under ~/src (2026-12-01) found API keys in credentials.js
 named US-NJ#61, account exports as CSV, notes as PDF. Tool folders (virtualenvs, node_modules,
 build output) stay usable, and so do folders listed in ~/.config/qwen/keep.
 
+qwen-ignored --usable MOUNT prints those usable folders instead (relative to MOUNT, NUL-separated):
+a hand launch works in a copy that holds only committed files, and bin/qwen binds them into it
+read-only. A kept folder holding secret-looking files, a link, a file: never printed.
+
 git runs with every setting that could run a program switched off (fsmonitor, hooks, the
 untracked cache), since the repo is Qwen's and git runs as Wai here. Exits 1 on any error, so
 bin/qwen refuses the web rather than leave the files open.
@@ -59,7 +63,7 @@ def holds_secrets(folder, limit=20000):
 
 def keep_list():
     """Folders Wai listed in ~/.config/qwen/keep (QWEN_KEEP_FILE): one per line, absolute or relative
-    to ~/src (`transparent-radio/cache`), # comments; each stays visible and writable."""
+    to ~/src (`transparent-radio/cache`), # comments; each stays visible (bound read-only into a hand copy)."""
     out = []
     with contextlib.suppress(OSError, KeyError), open(os.environ["QWEN_KEEP_FILE"]) as f:
         for raw in f:
@@ -69,14 +73,16 @@ def keep_list():
     return out
 
 
-def ignored(mount):
+def scan(mount):
+    """(hidden, usable): the paths to cover (as `ignored` prints them) and the folders that stay
+    usable (tool folders, and kept folders without secret-looking files), relative to `mount`."""
     env = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
            "GIT_TERMINAL_PROMPT": "0"}
     r = subprocess.run(["git", *SAFE, "-C", mount, "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
                         "--directory", "--no-empty-directory"], capture_output=True, env=env, timeout=60)
     if r.returncode != 0:
         raise OSError(r.stderr.decode(errors="replace").strip() or f"git exited {r.returncode}")
-    out, keep = [], keep_list()
+    out, usable, keep = [], [], keep_list()
     ro = {d for d in READ_ONLY if os.path.isdir(os.path.join(mount, d)) and not os.path.islink(os.path.join(mount, d))}
     for raw in r.stdout.split(b"\0"):
         rel = raw.decode("utf-8", "surrogateescape")
@@ -89,23 +95,33 @@ def ignored(mount):
             if not os.path.islink(os.path.join(mount, d)):
                 ro.add(d)
             continue
-        if _tool_dir(mount, rel):
-            continue
         path = os.path.join(mount, rel)
+        if _tool_dir(mount, rel):
+            usable.append(rel)
+            continue
         if any(path.rstrip("/") == k or path.startswith(k + "/") for k in keep):
             secret = holds_secrets(path) if path.endswith("/") else SECRET_NAME.search(os.path.basename(path))
             if not secret:
+                usable.append(rel)
                 continue
             print(f"qwen: {rel} is on the keep list but holds secret-looking files; it stays hidden", file=sys.stderr)
         if os.path.islink(path.rstrip("/")):
             continue  # bwrap binds over the link's target otherwise; a link Qwen reads leads nowhere new
         out.append(path)
-    return [f"ro:{os.path.join(mount, d)}" for d in sorted(ro)] + out
+    # Only real folders, no link anywhere on the way: a link would bind whatever it points at.
+    usable = [u.rstrip("/") for u in usable if u.endswith("/")
+              and os.path.realpath(os.path.join(mount, u)) == os.path.join(mount, u.rstrip("/"))]
+    return [f"ro:{os.path.join(mount, d)}" for d in sorted(ro)] + out, sorted(usable)
+
+
+def ignored(mount):
+    return scan(mount)[0]
 
 
 if __name__ == "__main__":
+    usable_mode = sys.argv[1:2] == ["--usable"]
     try:
-        found = ignored(os.path.realpath(sys.argv[1]))
+        found = scan(os.path.realpath(sys.argv[2 if usable_mode else 1]))[1 if usable_mode else 0]
     except (OSError, subprocess.SubprocessError, IndexError) as e:
         sys.exit(f"qwen-ignored: {e}")
     sys.stdout.buffer.write(b"".join(p.encode("utf-8", "surrogateescape") + b"\0" for p in found))

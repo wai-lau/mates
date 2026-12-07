@@ -63,6 +63,35 @@ check "by hand, sandbox-test: home blocked, raw internet blocked, host loopback 
   'grep -qF "your home (~/.ssh): blocked" <<<"$sth" && grep -qF "internet 1.1.1.1:443: blocked" <<<"$sth" && grep -qF "host loopback via proxy: blocked" <<<"$sth"'
 git -C "$T/repo" remote remove origin; rm -rf "$T/repo/.env" "$T/repo/.env.example" "$T/repo/sub/k"
 
+# --- run by hand: the copy holds only committed files, so the checkout's tool folders and kept
+# folders without secret-looking files are bound in read-only (Qwen has the web; that code runs as
+# the owner later); data folders and a kept folder holding a token.json stay out ----------------
+git -C "$T/repo" worktree remove --force "$HW" 2>/dev/null || rm -rf "$HW"
+printf '.venv/\ndata/\nkept/\nkept-secret/\nsub/node_modules/\n' > "$T/repo/.gitignore"
+git -C "$T/repo" add .gitignore && git -C "$T/repo" commit -qm ignore
+python3 -m venv --without-pip "$T/repo/.venv"
+mkdir -p "$T/repo/data" "$T/repo/kept" "$T/repo/kept-secret" "$T/repo/sub/node_modules/pkg"
+echo private > "$T/repo/data/log.ndjson"; echo notes > "$T/repo/kept/notes.txt"
+echo tok > "$T/repo/kept-secret/token.json"; echo mod > "$T/repo/sub/node_modules/pkg/index.js"
+echo cert > "$T/repo/.venv/ca.pem"
+printf '%s\n' "$T/repo/kept" "$T/repo/kept-secret" > "$T/config/qwen/keep"
+probe='.venv/bin/python -c "print(\"venv-runs\")"; echo "mod=[$(cat sub/node_modules/pkg/index.js)] pem=[$(cat .venv/ca.pem)]"
+  touch .venv/probe 2>/dev/null && echo VENV-WRITABLE; touch sub/node_modules/probe 2>/dev/null && echo MOD-WRITABLE
+  echo "kept=[$(cat kept/notes.txt 2>/dev/null)] secret=[$(ls -A kept-secret 2>/dev/null)] data=[$(ls -A data 2>/dev/null)]"
+  touch kept/probe 2>/dev/null && echo KEPT-WRITABLE'
+out=$(in_ "$T/repo" "$QWEN" shell -c "$probe" 2>"$T/bind.err")
+check "by hand, copy: the checkout's .venv is there and its python runs" 'grep -qx venv-runs <<<"$out"'
+check "by hand, copy: node_modules is there, a .pem in a tool folder reads empty" 'grep -qxF "mod=[mod] pem=[]" <<<"$out"'
+check "by hand, copy: tool folders are there and read-only" 'grep -qx venv-runs <<<"$out" && ! grep -q WRITABLE <<<"$out" && [ ! -e "$T/repo/.venv/probe" ] && [ ! -e "$T/repo/sub/node_modules/probe" ]'
+check "by hand, copy: a kept folder is there; one with a token.json and a data folder are not" \
+  'grep -qxF "kept=[notes] secret=[] data=[]" <<<"$out" && grep -q "kept-secret/ is on the keep list but holds secret-looking files" "$T/bind.err"'
+check "by hand, copy: the checkout's files are untouched" '[ ! -e "$T/repo/kept/probe" ] && grep -qx cert "$T/repo/.venv/ca.pem"'
+ln -s "$T/repo/kept" "$T/repo/kept-link"; echo kept-link >> "$T/repo/.gitignore"; echo "$T/repo/kept-link" >> "$T/config/qwen/keep"
+mv "$T/repo/sub/node_modules" "$T/nm"; ln -s "$T/nm" "$T/repo/sub/node_modules"
+out=$(in_ "$T/repo" "$QWEN" shell -c 'ls -A kept-link sub/node_modules 2>&1; echo end' 2>/dev/null)
+check "by hand, copy: a link in the checkout is never bound" '! grep -qx -e notes.txt -e pkg <<<"$out" && grep -qx end <<<"$out"'
+rm -rf "$T/repo/.venv" "$T/repo/data" "$T/repo/kept" "$T/repo/kept-secret" "$T/repo/kept-link" "$T/repo/sub/node_modules" "$T/nm" "$T/config/qwen/keep"
+
 
 [ $fail = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit $fail

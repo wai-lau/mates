@@ -154,7 +154,7 @@ sed -i '\#^~/.claude/CLAUDE.md#d' "$CONF/copy-in"  # replaced by digests (it was
 # by_hand: Wai ran qwen herself (mates always sets QWEN_ROOT); then the sandbox has the network.
 # HAND (set by hand_worktree only, never from the environment) keeps that true once the hand
 # worktree is QWEN_ROOT.
-HAND=""
+HAND="" HAND_SRC=""
 by_hand() { [ -z "${QWEN_ROOT:-}" ] || [ -n "$HAND" ]; }
 
 # By hand Qwen has the web, so it works in a throwaway worktree (mates/hand.py), never in the
@@ -168,7 +168,7 @@ hand_worktree() {
   out=$(python3 -I "$HERE/../mates/hand.py" prepare "$TOP") || die "could not make the hand worktree in $TOP"
   wt=${out%%$'\n'*} how=${out##*$'\n'}
   rel=${CWD#"$TOP"}; [ -d "$wt$rel" ] || rel=""
-  HAND=$wt CWD=$wt$rel
+  HAND=$wt HAND_SRC=$TOP CWD=$wt$rel
   export QWEN_ROOT=$wt QWEN_GIT_RO=1
   if [ "$how" = kept ]; then echo "qwen: carrying on in $wt: it holds work the lead has not merged yet" >&2
   else echo "qwen: working in a fresh copy at $wt (your uncommitted changes are not in it)" >&2; fi
@@ -315,6 +315,7 @@ run_sandboxed() {
     for v in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy; do A+=(--setenv "$v" "$px"); done
     A+=(--setenv NO_PROXY "127.0.0.1,localhost" --setenv no_proxy "127.0.0.1,localhost" --setenv QWEN_WEB 1)
     mask_secrets "$mnt" "$gitdir"
+    if [ -n "$HAND_SRC" ]; then bind_usable "$HAND_SRC" "$top"; fi  # her tool and kept folders, read-only
   fi
   A+=("${renv[@]}" --chdir "$cwd"); local cap=()  # memory and process caps: a runaway or fork bomb in here cannot take the machine
   systemd-run --user --scope --quiet true 2>/dev/null && cap=(systemd-run --user --scope --quiet -p "MemoryMax=${QWEN_MEM_MAX:-16G}" -p "TasksMax=${QWEN_TASKS_MAX:-8192}")
