@@ -109,10 +109,11 @@ def _reset_worktree(root, n, branch, commit):
     (ignored ones stay). Callers keep a snapshot first if anything there matters."""
     _, admin, _ = cli.gitsafe.dirs(root, n)
     idx = admin / "index"
-    git_safe(root, n, "read-tree", "HEAD", index=idx, attrs=commit)  # so reset deletes only files HEAD tracks
-    git_safe(root, n, "symbolic-ref", "HEAD", f"refs/heads/{branch}", index=idx, attrs=commit)
-    git_safe(root, n, "reset", "-q", "--hard", commit, index=idx, attrs=commit)
-    git_safe(root, n, "clean", "-fdq", "--", ".", ":!.mates", index=idx, attrs=commit)
+    # each in a sandbox where only the worktree and its git files are writable (gitsafe._sandbox)
+    git_safe(root, n, "read-tree", "HEAD", index=idx, attrs=commit, branch=branch)  # so reset deletes only files HEAD tracks
+    git_safe(root, n, "symbolic-ref", "HEAD", f"refs/heads/{branch}", index=idx, attrs=commit, branch=branch)
+    git_safe(root, n, "reset", "-q", "--hard", commit, index=idx, attrs=commit, branch=branch)
+    git_safe(root, n, "clean", "-fdq", "--", ".", ":!.mates", index=idx, attrs=commit, branch=branch)
 
 
 def _task(base, direct=False, summary=None, reason=None, files=()):

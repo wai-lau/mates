@@ -231,7 +231,12 @@ stops it, OpenCode retries a cut reply by itself, and the retry waits until hers
 - `mates/gitsafe.py:git_safe` runs git on a worktree with the git dirs taken
   from the lead's checkout, a temp index, hooks and fsmonitor off, no external
   diff or textconv, every filter driver blanked, and attributes read from a lead
-  commit (`--attr-source`), never from Qwen's `.gitattributes`.
+  commit (`--attr-source`), never from Qwen's `.gitattributes`. The commands
+  that write a worktree (`tasklog.py:_reset_worktree`: read-tree, symbolic-ref,
+  reset, clean) run in a bwrap sandbox where only the worktree, its admin folder,
+  the branch's ref folder and its reflog are writable (`gitsafe.py:_sandbox`), so a
+  folder swapped for a symlink mid-run cannot steer a write outside. Where bwrap
+  cannot make a sandbox (a nested one), they run as before.
 - Protocol files are opened through a folder descriptor with `O_NOFOLLOW`,
   only when they are plain files, and cut at 2000 characters
   (`mates/tasklog.py:read_protocol`). Clearing one removes a link itself, never its

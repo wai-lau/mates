@@ -118,12 +118,61 @@ def _filter_blanks(root):
     return flags
 
 
-def git_safe(root, n, *args, index=None, check=True, input=None, attrs=None, objects=None):
+SANDBOX_BASE = ("--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-all", "--die-with-parent")
+ADMIN_RO = ("gitdir", "commondir", "config.worktree", "locked")  # what dirs() and later git runs trust
+_SANDBOX = {}  # "bwrap": its path once it is known to work in this process, "" when it does not
+
+
+def sandbox_bwrap():
+    """bwrap's path when it can make a sandbox here, else "" (not installed, or no user
+    namespaces: a nested sandbox in the tests or in `mates check`). Tried once per process."""
+    if "bwrap" not in _SANDBOX:
+        bw = shutil.which("bwrap") or ""
+        try:
+            ok = bw and subprocess.run([bw, *SANDBOX_BASE, "--", "true"], capture_output=True, timeout=30).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        _SANDBOX["bwrap"] = bw if ok else ""
+    return _SANDBOX["bwrap"]
+
+
+def _sandbox(common, admin, wt, index, branch):
+    """bwrap argv in which only what a reset of worktree `wt` onto `branch` writes is
+    writable: the worktree, its admin folder (HEAD, ORIG_HEAD, logs/HEAD, index and their
+    locks) minus the files that name the worktree, the index's folder, the folder holding
+    the branch ref (its .lock goes beside it) and the branch's reflog. The rest of the
+    machine, the lead's checkout and the other refs included, is read-only, so a folder
+    Qwen swaps for a symlink mid-run cannot steer a write outside. Empty when bwrap
+    cannot make a sandbox here: then git runs unsandboxed, as before (still safe against
+    a planted symlink, which git replaces; only a precisely timed swap stays open)."""
+    bw = sandbox_bwrap()
+    if not bw:
+        return []
+    parts = Path(branch).parts
+    if not parts or Path(branch).is_absolute() or ".." in parts:
+        raise GitError(f"bad branch name: {branch}")
+    ref = common / "refs" / "heads" / branch
+    log = common / "logs" / "refs" / "heads" / branch
+    for d in (ref.parent, log.parent):  # a packed or new branch has no folder yet: bwrap binds what exists
+        d.mkdir(parents=True, exist_ok=True)
+    rw = [wt, admin, Path(index).parent, ref.parent, log if log.is_file() else log.parent]
+    argv = [bw, *SANDBOX_BASE]
+    for p in rw:
+        argv += ["--bind", str(p), str(p)]
+    for name in ADMIN_RO:
+        if (admin / name).is_file():
+            argv += ["--ro-bind", str(admin / name), str(admin / name)]
+    return [*argv, "--chdir", str(wt), "--"]
+
+
+def git_safe(root, n, *args, index=None, check=True, input=None, attrs=None, objects=None, branch=None):
     """Run git on Qwen worktree n. `index` is the index file to use (default: a fresh
     temp file, deleted afterwards). `attrs` is the trusted tree-ish attributes are read
     from (default: the lead's HEAD); Qwen's `.gitattributes` files are never read.
     `objects`: a private quarantine folder new objects go to (the shared store is still
     read, as an alternate); `promote` moves them over once they are trusted.
+    `branch`: run in a bwrap sandbox where only the worktree, its git admin files, the
+    index and that branch's ref are writable (`_sandbox`), for commands that write the tree.
     Returns the CompletedProcess (text mode); `check=True` raises GitError(stderr) on
     a non-zero exit."""
     common, admin, wt = dirs(root, n)
@@ -139,7 +188,8 @@ def git_safe(root, n, *args, index=None, check=True, input=None, attrs=None, obj
         if objects is not None:
             env.update(GIT_OBJECT_DIRECTORY=str(objects), GIT_ALTERNATE_OBJECT_DIRECTORIES=str(common / "objects"))
         argv = _argv(args)
-        return _run(argv[:1] + pre + argv[1:], wt, env, check, input)
+        box = _sandbox(common, admin, wt, index, branch) if branch is not None and objects is None else []
+        return _run(box + argv[:1] + pre + argv[1:], wt, env, check, input)
 
 
 def promote(root, objects):
