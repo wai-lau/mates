@@ -2,7 +2,7 @@
 whole brief (the retro for 11-30: a lead resumed a restarted pane with two plain 'continue's)."""
 import pytest
 
-from test_cli import Mates, _env  # noqa: F401  (_env is an autouse fixture)
+from cli_harness import Mates, _env  # noqa: F401  (_env is an autouse fixture)
 
 
 @pytest.fixture

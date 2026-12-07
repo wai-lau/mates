@@ -8,7 +8,7 @@ import pytest
 
 import hand
 import session
-from test_cli import Mates, _env, _lead_window  # noqa: F401  (_env is an autouse fixture)
+from cli_harness import Mates, _env, _lead_window  # noqa: F401  (_env is an autouse fixture)
 
 HAND = Path(__file__).resolve().parent.parent / "mates" / "hand.py"
 

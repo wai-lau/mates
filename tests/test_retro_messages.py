@@ -8,8 +8,8 @@ import os
 
 import cli
 
-from test_cli import _env  # noqa: F401  (autouse: the same isolated environment as test_cli)
-from test_cli import _capture, _chat_db, _chat_msg, _send_check, m  # noqa: F401  (m is a fixture)
+from cli_harness import _env  # noqa: F401  (autouse: the same isolated environment as test_cli)
+from cli_harness import _capture, _chat_db, _chat_msg, _send_check, m  # noqa: F401  (m is a fixture)
 from test_retro_cmd import rt  # noqa: F401  (a fixture)
 
 

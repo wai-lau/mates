@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from test_cli import Mates, _env  # noqa: F401  (_env is an autouse fixture)
+from cli_harness import Mates, _env  # noqa: F401  (_env is an autouse fixture)
 
 @pytest.fixture
 def m(tmp_path, monkeypatch, capsys, private_dir):

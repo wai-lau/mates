@@ -10,8 +10,8 @@ import pytest
 
 import cli
 
-from test_cli import _env  # noqa: F401  (autouse: the same isolated environment as test_cli)
-from test_cli import _capture, _checked_and_diffed, m  # noqa: F401  (m is a fixture)
+from cli_harness import _env  # noqa: F401  (autouse: the same isolated environment as test_cli)
+from cli_harness import _capture, _checked_and_diffed, m  # noqa: F401  (m is a fixture)
 
 
 # --- retro -----------------------------------------------------------------------------

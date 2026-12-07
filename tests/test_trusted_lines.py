@@ -3,7 +3,7 @@ with "mates:" is shown behind a marker (external review, 2026-12-01)."""
 import pytest
 
 import cli
-from test_cli import Mates, _checked_and_diffed, _env  # noqa: F401  (_env is an autouse fixture)
+from cli_harness import Mates, _checked_and_diffed, _env  # noqa: F401  (_env is an autouse fixture)
 
 
 @pytest.fixture
