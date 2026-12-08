@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-08 | `mates followers` counts the Claude followers still open in every repo against the max; every follower close records its tokens or says "unmeasured"; guard flags cover only Qwen's own changes, not the lead's commits since the send. | Each lead counted only its own followers (8 open against a max of 4), token counts were missing, and the lead's commits showed up as Qwen's flags |
 | 2026-12-07 | Qwen savings are not measured with a held-out slice of tasks. | Not worth routing real work away from Qwen to measure it |
 | 2026-12-01 | Qwen's context grew from 96K to 128K. | Retested with the day's settings: recall held 12/12 up to a 75K-token prompt; 3 more layers on the CPU and about 13% slower than 96K, for a third more room before a compaction |
 | 2026-12-07 | While more than a day of Claude usage is under the pace line, every task goes to Claude subagents and none to Qwen; Qwen covers only while Claude followers are off. | Plentiful Claude usage is better spent than saved, and Claude is faster and more reliable on the same work |
