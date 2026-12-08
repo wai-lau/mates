@@ -1,7 +1,7 @@
 """How many Claude followers may run at once, from Wai's Claude usage. The pace line is linear
 (owner rule, 2026-12-01): 95 % times the share of the 7-day window elapsed. Aggressiveness is how
 far usage is under the line (full at one day's share, 95/7 %) times the 5-hour window's room (full
-up to 25 %, none past 75 %); followers = round(aggressiveness * 4)."""
+up to 25 %, none past 90 %); followers = round(aggressiveness * 4)."""
 import json
 import os
 import time
@@ -41,16 +41,16 @@ def test_the_line_has_no_steps():
     assert round(b - a, 4) == round(95 / 168, 4)
 
 
-@pytest.mark.parametrize("five,followers", [(10, 4), (25, 4), (50, 2), (70, 0), (75, 0), (76, 0)])
+@pytest.mark.parametrize("five,followers", [(10, 4), (25, 4), (50, 2), (70, 1), (76, 1), (90, 0), (91, 0)])
 def test_the_five_hour_window_scales_followers_down(five, followers):
-    """Full room up to 25 %, none at 75 % (owner rule, 2026-11-16: above 75% turn off followers)."""
+    """Full room up to 25 %, none at 90 % (owner rule, 2026-12-08: followers off only from 90 % of the 5-hour window)."""
     assert usage.headroom(_data(20, 80, five=five), NOW)["followers"] == followers
 
 
 def test_on_and_off_lines():
     on = usage.report(usage.headroom(_data(20, 80, five=50), NOW))
     assert "up to 2 at once" in on and "linear pace line" in on
-    off = usage.report(usage.headroom(_data(20, 80, five=76), NOW))
+    off = usage.report(usage.headroom(_data(20, 80, five=91), NOW))
     assert "Claude followers off" in off and "keep working" in off
 
 
@@ -107,7 +107,7 @@ def test_endgame_pace_line(used, hours, on, line):
 
 
 def test_endgame_still_minds_the_five_hour_window():
-    assert usage.headroom(_data(88, 2, five=80), NOW)["on"] is False
+    assert usage.headroom(_data(88, 2, five=92), NOW)["on"] is False
 
 
 def test_off_lines_say_keep_working():
@@ -144,7 +144,7 @@ def test_a_snoozed_pace_cap_means_work_through_it_but_followers_still_follow_the
 @pytest.mark.parametrize("used,hours,five,first", [
     (20, 80, 10, True),     # 43 under the line: far more than a day
     (80, 30, 10, False),    # 11.6 under: less than a day, Qwen is still the default
-    (20, 80, 80, False),    # 5-hour window full: followers off, so Qwen covers
+    (20, 80, 92, False),    # 5-hour window full: followers off, so Qwen covers
     (0, 150, 10, False),    # day 1: no Claude followers
 ])
 def test_claude_first_when_more_than_a_day_is_under_the_line(used, hours, five, first):

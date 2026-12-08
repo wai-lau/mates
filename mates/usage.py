@@ -7,7 +7,7 @@ with `pace-snooze`) starts one day's share up and rises evenly; the followers' l
 one, without that day (owner rule, 2026-12-01): 95 % times the share of the 7-day window elapsed. How many Claude followers
 may run at once (0 to MAX_FOLLOWERS) scales with how far usage is under that line (full at one
 day's share, 95/7 %, under it) times the room in the rolling 5-hour window (full up to
-FIVE_HOUR_EASY used, none past FIVE_HOUR_MAX: above 75% turn off followers, a burst of
+FIVE_HOUR_EASY used, none past FIVE_HOUR_MAX (owner rule, 2026-12-08: off only from 90 %; was 75 %), as a burst of
 followers fills that window, and then every session stalls). Usage comes from the statusline's cache,
 as for the cap; missing, stale or unreadable usage means off (never spend blind).
 """
@@ -21,7 +21,7 @@ from pathlib import Path
 RESERVE = 95.0  # the followers' even line reaches this at the reset
 WEEK = 7 * 86400
 DAY_SHARE = RESERVE / 7
-FIVE_HOUR_MAX = 75.0
+FIVE_HOUR_MAX = 90.0
 FIVE_HOUR_EASY = 25.0  # the 5-hour window allows full aggressiveness up to here, then less, linearly
 MAX_FOLLOWERS = 4  # Claude followers at once at full aggressiveness
 # The last ENDGAME_S before the weekly reset (owner rule, 2026-11-17: when there are 3 hours before weekly

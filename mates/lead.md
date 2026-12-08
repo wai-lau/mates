@@ -91,7 +91,7 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - On: run `mates followers` before each one. It says how many Claude followers may run
   at once (0 to 4): more the further the week's usage is under a linear pace line (95%
   spread evenly over the 7 days; all 4 at one day's share under it), fewer as the 5-hour
-  window fills (full up to 25% used, none at 75%; owner rule, 2026-11-16: above 75% turn off followers):
+  window fills (full up to 25% used, none at 90%; owner rule, 2026-12-08: followers off only from 90% of the 5-hour window):
 - Run up to that many independent followers in parallel, and no more.
   Be more aggressive with subagents when there is more than a day's worth of usage before
   hitting pace (owner rule, 2026-11-16).
