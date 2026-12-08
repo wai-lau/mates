@@ -195,10 +195,28 @@ def log_attempt(root, entry, outcome, qwen_share=None, tree=None, full_diff_read
     if not rec["flags"] and outcome != "accepted" and t.get("base"):
         # An attempt that ends before `mates diff` ran (sent back, escalated, failed) still gets its
         # guard flags, from the worktree as it is (the retro for 11-17: one left 4 scratch files at
-        # the repo root and logged flags: []; Wai said yes to this). Never fails the log line.
-        with contextlib.suppress(Exception):
-            rec["flags"] = cli._snapshot_diff(root, entry["n"], t)[4]
+        # the repo root and logged flags: []; Wai said yes to this).
+        rec["flags"] = own_flags(root, entry["n"], t)
     cli.logrec.write(cli.LOG, rec)
+
+
+def own_flags(root, n, task):
+    """Guard flags for Qwen's own changes in worktree n, for a log row; [] when they cannot be
+    read (never fails the log line). The diff runs from the task base, unless the worktree's HEAD
+    is now another commit of the lead's branch (a resend or discard resets it to the lead HEAD
+    before the row is logged): then from that HEAD, so the lead's commits since the send never
+    count as Qwen's (a retro, 2026-12-08: a withdrawn task with no Qwen edits logged the lead's
+    files). Sync moves the base with HEAD, so its merged-in lead commits are never counted. A
+    HEAD the lead lacks (commits in a hand-launched worktree) keeps the task base."""
+    try:
+        base = task["base"]
+        head = git_safe(root, n, "rev-parse", "HEAD").stdout.strip()
+        if head != base and git_lead(root, "merge-base", "--is-ancestor", head, "HEAD",
+                                     check=False).returncode == 0:
+            base = head
+        return cli._snapshot_diff(root, n, {**task, "base": base})[4]
+    except Exception:
+        return []
 
 
 MAX_ATTEMPTS = 2  # lead.md: two failed attempts, then the lead does the task itself

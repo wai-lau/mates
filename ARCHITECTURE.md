@@ -692,8 +692,10 @@ Exit 0 records the snapshot as the task's `checked_tree` and the command as its
 `mates diff N [--part K]` (`mates/review.py:diff`) takes a fresh snapshot and prints,
 in this order, the stat, the guard flags (`mates/guard.py:guard_flags`) and the
 full diff against the task base (`--text`, so a binary-looking file still
-shows). The stat and flags come first because Claude Code may show the lead only
-the head of a long output. Git text is decoded with `surrogateescape`
+shows). The worktree sits on the task base (send resets it there, and sync moves
+both to the lead HEAD), so the diff and its flags hold only Qwen's changes. The
+stat and flags come first because Claude Code may show the lead only the head of
+a long output. Git text is decoded with `surrogateescape`
 (`gitsafe.py:_run`), so a binary diff or a file name that is not UTF-8 neither
 crashes mates nor changes the bytes `_read_nofollow` opens; the printed diff
 shows such bytes as U+FFFD, and a binary file gets a `binary` flag.
@@ -890,8 +892,14 @@ or an unknown route or outcome. `ts` is UTC.
   discarded before Qwen got it), `withdrawn` (`discard --withdrawn --cause`: pulled
   for a cause outside Qwen, such as CPU load or a restart; not a Qwen failure).
 - Every Qwen row also records `base` (the commit the task was sent on) and
-  `lead_moved` (whether the lead's HEAD moved since, so unnamed-file flags from
-  the lead's own commits can be told apart from Qwen spreading).
+  `lead_moved` (whether the lead's HEAD moved since the send).
+- A row's `flags` cover only Qwen's own changes. They are the flags of the last
+  `mates diff`, or, when none ran, flags taken from the worktree
+  (`tasklog.py:own_flags`): the diff runs from the task base, or from the
+  worktree's HEAD once mates has moved it onto a later lead commit (a resend
+  resets it before the row is logged), so the lead's commits since the send
+  never count as Qwen's. Discard takes them before its reset wipes Qwen's
+  edits; sync moves the base with the merged-in lead HEAD.
 
 Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 
@@ -906,7 +914,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `red_on_base` | the check failed on the base at send |
 | `tree` | the checked snapshot |
 | `full_diff_read` | the lead diffed exactly the checked snapshot |
-| `flags` | the guard flags |
+| `flags` | the guard flags on Qwen's own changes (never the lead's commits since the send) |
 | `why`, `long_window` | a log-route row: the routing reason from the short list; `true` when the long-window warning fired |
 | `questions` | Qwen's questions with the answers |
 | `worker_wall_s` | seconds from the attempt's start to Qwen's last reply |

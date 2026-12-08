@@ -283,6 +283,10 @@ def discard(args):
         if task.get("diffed_tree") != current:
             cli.die(f"run `mates diff {a.n}` to read the current diff in full before discarding with --fixed")
     _stop_reply(root, state, q, a.n)
+    if task and not task.get("flags"):
+        # Read Qwen's flags now: the reset below puts the worktree at the lead HEAD, and
+        # Qwen's edits are gone from it by the time the row is logged.
+        task["flags"] = cli.own_flags(root, a.n, task)
     try:
         keep_work(root, a.n, task)
         cli._reset_worktree(root, a.n, q["branch"], cli._lead_head(root))
