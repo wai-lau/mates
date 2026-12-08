@@ -6,7 +6,10 @@ import time
 from pathlib import Path
 
 FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check_sha", "red_on_base",
-          "flags", "attempts", "outcome", "answered_by", "worker_wall_s", "worker_stalled_s", "worker_tokens", "compactions",
+          "flags", "attempts", "outcome", "answered_by", "worker_wall_s", "worker_stalled_s",
+          # worker_tokens: a Qwen row's OpenCode tokens; on a follower's close (log-route --for),
+          # the follower's tokens from its completion notice, or the string "unmeasured"
+          "worker_tokens", "compactions",
           "verdict", "lead_tokens", "questions", "updates", "pane", "runtime", "restarted", "event", "n",
           "send_check",  # the command sent with `mates send --check` (check is blanked by a review's clearing)
           # the share of a task's work Qwen completed, 0-100, each part weighed by how hard it was (Wai,
@@ -83,3 +86,42 @@ def last_ts(path, repo, skip_close_of=None):
         except (ValueError, KeyError, TypeError, OverflowError):
             continue
     return None
+
+
+def records(path):
+    """Every JSON-object line of the log at `path` (other lines skipped), or None with no log."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return None
+    out = []
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(r, dict):
+            out.append(r)
+    return out
+
+
+def _epoch(ts):
+    try:
+        return calendar.timegm(time.strptime(ts, "%Y-%m-%dT%H:%M:%SZ"))
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def open_followers(rows, since=None):
+    """The follower `started` rows in `rows` (claude-subagent, outcome started) that no row closes
+    with for_task; with `since` (epoch s), only those logged at or after it."""
+    closed = {r.get("for_task") for r in rows}
+    out = []
+    for r in rows:
+        if r.get("route") != "claude-subagent" or r.get("outcome") != "started" \
+                or r.get("task_id") in closed:
+            continue
+        if since is not None and (_epoch(r.get("ts")) or 0) < since:
+            continue
+        out.append(r)
+    return out

@@ -126,13 +126,34 @@ def report(h):
     return QWEN + line
 
 
+def _opened(h):
+    """How many followers are open and where, when the caller counted them
+    (panes.follower_slots)."""
+    if "open" not in h:
+        return ""
+    n = sum(h["open"].values())
+    return f"{n} open: " + ", ".join(f"{k} {v}" for k, v in h["open"].items()) if n else "none open"
+
+
+def _slots(h):
+    """How many Claude followers may start: the switch's own number, or with the open ones taken
+    off (`max`, set by panes.follower_slots) what is left of it."""
+    if "max" not in h:
+        return f"up to {h['followers']} at once"
+    full = "" if h["followers"] else "; no new one until one of them closes"
+    return f"{h['followers']} more may start now (up to {h['max']} at once; {_opened(h)}{full})"
+
+
 def _report(h):
+    opened = f" ({_opened(h)})" if _opened(h) else ""
     if "why" in h:
-        return f"Claude followers off: {h['why']}. {KEEP_WORKING}"
+        return f"Claude followers off{opened}: {h['why']}. {KEEP_WORKING}"
     state = "on" if h["on"] else "off"
+    if not h["on"]:
+        state += opened
     if h.get("endgame"):
         five = "under" if h["five_hour"] <= FIVE_HOUR_MAX else "over"
-        return (f"Claude followers {state}" + (f": up to {h['followers']} at once" if h["on"] else "")
+        return (f"Claude followers {state}" + (f": {_slots(h)}" if h["on"] else "")
                 + f". Endgame, {h['to_reset'] / 3600:.1f} h to the weekly reset, 7-day usage {h['used']:.0f}%: "
                 f"spend what is left at will on real work, up to {TOP}% (no pace line until the reset); 5-hour usage "
                 f"{h['five_hour']:.0f}%, {five} the {FIVE_HOUR_MAX:.0f}% limit. "
@@ -141,8 +162,8 @@ def _report(h):
                    "make-work" if h["on"] else KEEP_WORKING))
     where = (f"{h['left']:.1f}% under it ({h['left'] / DAY_SHARE * 24:.0f} h of pace)" if h["left"] > 0
              else f"{-h['left']:.1f}% over it")
-    head = (f"Claude followers on: up to {h['followers']} at once (aggressiveness {h['aggr'] * 100:.0f}%)"
-            if h["on"] else "Claude followers off")
+    head = (f"Claude followers on: {_slots(h)} (aggressiveness {h['aggr'] * 100:.0f}%)"
+            if h["on"] else f"Claude followers {state}")
     day1 = ", and day 1 of the week has none" if h["day"] == 1 else ""
     return (f"{head}. 7-day usage {h['used']:.0f}%, the linear pace line {h['allowed']:.1f}% (day {h['day']} of 7): "
             f"{where}; full aggressiveness at {DAY_SHARE:.1f}% under{day1}. 5-hour usage {h['five_hour']:.0f}%: "

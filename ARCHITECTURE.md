@@ -912,6 +912,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `worker_wall_s` | seconds from the attempt's start to Qwen's last reply |
 | `worker_stalled_s` | of those, seconds in silences of over 10 minutes with no OpenCode write (a hung stream, a timeout): infrastructure, not Qwen's work |
 | `worker_tokens`, `compactions` | summed over every OpenCode session in the worktree since the attempt began (`session.py:opencode_usage`) |
+| `worker_tokens` (follower close) | a `claude-subagent` row closing a `started` one: the follower's number, or `"unmeasured"` |
 | `answered_by` | the model the server had loaded at log time (`tasklog.py:answered_by`) |
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
 
@@ -921,7 +922,12 @@ Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`,
 [--worker-tokens N] [--for TASK_ID] [--why W]`. A log-route line adds `model` (the
 follower's model), `worker_tokens` (the follower's own tokens, from its
 completion notice) and `for_task` (the Qwen task a takeover finishes, or the
-`started` row this one closes) when given, and the lead's cost fields counted
+`started` row this one closes) when given. A follower's close (a `claude-subagent`
+row whose `--for` names a `started` row) always carries `worker_tokens`: without
+`--worker-tokens` it is logged as `"unmeasured"` with a stderr line asking for the
+number from the follower's completion notice, and `--worker-tokens 0` warns that 0
+is almost certainly wrong (the row still logs 0). Every log-route line adds the
+lead's cost fields counted
 over every assistant message since this repo's last log line
 (`logrec.py:last_ts`), or since the session began when there is none. The
 transcript is this lead's own session, named by `CLAUDE_CODE_SESSION_ID`
@@ -1020,22 +1026,36 @@ followers and picks the model by quality and speed rather than price.
 
 $$\text{allowed} = 95 \cdot \tfrac{e}{7\ \text{days}},\qquad \text{left} = \text{allowed} - \text{used}$$
 
-$$\text{aggr} = \text{clamp}\left(\tfrac{\text{left}}{95/7}\right) \cdot \text{clamp}\left(\tfrac{75 - \text{five}}{75 - 25}\right),\qquad \text{followers} = \text{round}(4 \cdot \text{aggr})$$
+$$\text{aggr} = \text{clamp}\left(\tfrac{\text{left}}{95/7}\right) \cdot
+\text{clamp}\left(\tfrac{90 - \text{five}}{90 - 25}\right),\qquad
+\text{followers} = \text{round}(4 \cdot \text{aggr})$$
 
 Here $e$ is the time since the 7-day window began, so the pace line rises
 smoothly, with no step at midnight; every value is a percentage of the week's
 usage, and clamp limits to 0..1. Aggressiveness is full one day's share
 ($95/7 \approx 13.6$) under the line and falls to none at the line; the rolling
 5-hour window gives full room up to 25 % used (`FIVE_HOUR_EASY`) and none at
-75 % (`FIVE_HOUR_MAX`). Up to `followers` (0 to `MAX_FOLLOWERS`, 4) Claude
-followers may run at once; day 1 of the week has none. In the endgame the
-pace factor is 1 below 99.5 % and 0 at it.
+90 % (`FIVE_HOUR_MAX`). Up to
+`followers` (0 to `MAX_FOLLOWERS`, 4) Claude
+followers may run at once across every repo; day 1 of the week has none. In the
+endgame the pace factor is 1 below 99.5 % and 0 at it.
 A cache that is missing, unreadable or over
-10 minutes old means off (`read`). `mates followers` prints the numbers and
-exits 0 when on, 1 when off.
+10 minutes old means off (`read`).
 
-(Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window;
-the linear line and the dial since 2026-12-01.)
+That max is machine-wide, not per lead. `mates followers` takes off the
+followers still open in every repo (`panes.py:follower_slots`, reading the
+log through `logrec.py:open_followers`): a `claude-subagent` row with outcome
+`started` that no row closes with `for_task`. Only starts from the last 24 hours
+(`FOLLOWER_START_MAX_AGE_S`) count, so a close that was never logged does not
+hold a slot forever. The line says how many more may start, the max, and how many
+are open and where ("2 more may start now (up to 4 at once; 2 open: warrz 1,
+monitoring 1)"); it never goes below 0. `usage.py:headroom` stays a pure function
+of the usage data. `mates followers` exits 0 when at least one more may start,
+1 otherwise. On 12-07, 8 followers were open across three repos against a max of
+4, because each lead counted only its own.
+
+(Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window, 90 % since
+2026-12-08; the linear line and the dial since 2026-12-01.)
 
 ## 6. The learning loop
 

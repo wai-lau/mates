@@ -5,7 +5,6 @@
 `remove` is the only command that drops an entry from the state.
 """
 import argparse
-import json
 import os
 import shutil
 import subprocess
@@ -213,19 +212,7 @@ def list_(args):
 # --- the log -----------------------------------------------------------------------------
 
 def _records():
-    try:
-        lines = cli.LOG.read_text(encoding="utf-8", errors="replace").splitlines()
-    except FileNotFoundError:
-        return None
-    out = []
-    for line in lines:
-        try:
-            r = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(r, dict):
-            out.append(r)
-    return out
+    return logrec.records(cli.LOG)
 
 
 def log(args):
@@ -256,9 +243,44 @@ def log(args):
 
 def _open_followers(rows):
     """The ids of follower `started` rows in `rows` that no later row closes (for_task)."""
-    closed = {r.get("for_task") for r in rows}
-    return [r["task_id"] for r in rows if r.get("route") == "claude-subagent" and r.get("outcome") == "started"
-            and r.get("task_id") not in closed]
+    return [r["task_id"] for r in logrec.open_followers(rows)]
+
+
+# A follower start older than this no longer holds a slot in `mates followers`: a close that was
+# never logged would otherwise block a slot forever. `mates log` still lists such a row as open.
+FOLLOWER_START_MAX_AGE_S = 24 * 3600
+
+
+def follower_slots(h, now=None):
+    """`h` (usage.read) less the followers still open in EVERY repo. `open` is {repo name: count}
+    of follower rows started in the last day and not closed; `max` is the switch's own number and
+    `followers` what is left of it, never below 0 (the retro for 12-07: 8 followers were open
+    across three repos against a max of 4, as each lead counted only its own)."""
+    now = time.time() if now is None else now
+    rows = logrec.open_followers(_records() or [], since=now - FOLLOWER_START_MAX_AGE_S)
+    counts = {}
+    for r in rows:
+        name = Path(r.get("repo") or "?").name
+        counts[name] = counts.get(name, 0) + 1
+    h = dict(h, open=dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))))
+    if h.get("followers") is not None:
+        h["max"] = h["followers"]
+        h["followers"] = max(0, h["max"] - len(rows))
+    return h
+
+
+def _close_tokens(rec, tokens):
+    """A follower's close always carries worker_tokens: the number, or "unmeasured" when none was
+    given (the retro for 12-07: some closes logged 0 for real work, others had no field)."""
+    if tokens is None:
+        rec["worker_tokens"] = "unmeasured"
+        print('mates: no --worker-tokens on this follower close, so it is logged "unmeasured"; '
+              "take the number from the follower's completion notice (total tokens) and pass "
+              "--worker-tokens N", file=sys.stderr)
+    elif tokens == 0:
+        print("mates: --worker-tokens 0 on a follower close is almost certainly wrong (a follower "
+              "that did work used tokens); take the number from its completion notice",
+              file=sys.stderr)
 
 
 WHY = ("visual", "no-check", "look-only", "load", "few-line", "design", "claude-first")
@@ -356,6 +378,9 @@ def log_route(args):
         rec["for_task"] = a.for_task
     if a.worker_tokens is not None:
         rec["worker_tokens"] = a.worker_tokens
+    if a.route == "claude-subagent" and a.outcome != "started" and a.for_task and any(
+            r.get("task_id") == a.for_task and r.get("outcome") == "started" for r in recs):
+        _close_tokens(rec, a.worker_tokens)
     if a.why:
         rec["why"] = a.why
     elif a.route in ("claude-self", "claude-subagent"):

@@ -343,12 +343,14 @@ def _claude_pid():
 
 
 def followers(args):
-    """Whether Claude followers may run now (usage.py): prints why; exit 0 on, 1 off."""
+    """Whether one more Claude follower may start now (usage.py, less the followers open in every
+    repo: panes.follower_slots): prints why; exit 0 yes, 1 no."""
+    import panes
     import usage
     cli._parser("followers", "mates followers").parse_args(args)
-    h = usage.read()
+    h = panes.follower_slots(usage.read())
     print(usage.report(h))
-    return 0 if h["on"] else 1
+    return 0 if h["on"] and h.get("followers", 0) > 0 else 1
 
 
 def start(args):

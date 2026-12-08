@@ -92,6 +92,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   at once (0 to 4): more the further the week's usage is under a linear pace line (95%
   spread evenly over the 7 days; all 4 at one day's share under it), fewer as the 5-hour
   window fills (full up to 25% used, none at 90%; owner rule, 2026-12-08: followers off only from 90% of the 5-hour window):
+- That max is shared by every lead on the machine: `mates followers` takes off the
+  followers still open in every repo (started in the last 24 h, not closed with `--for`)
+  and says how many more may start now; it exits 1 when none may.
 - Run up to that many independent followers in parallel, and no more.
   Be more aggressive with subagents when there is more than a day's worth of usage before
   hitting pace (owner rule, 2026-11-16).
@@ -137,6 +140,7 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   `mates log-route claude-subagent "<what came back>" "<why>" --for <id>`
   `--model <model> --worker-tokens <N>` (N from the follower's completion notice)
   (with `--outcome` if it was not accepted). A follower done within one turn needs one plain row.
+  A close without `--worker-tokens` is logged "unmeasured", and 0 is almost always wrong.
 
 ## Briefs
 
