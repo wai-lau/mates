@@ -1,0 +1,10 @@
+#!/bin/sh
+# pre-push: no owner quotes, logins or named people reach a public remote
+# (public-leak-check, from the owner's dotfiles; it does nothing for a private remote).
+# Install once per clone: git config core.hooksPath .githooks
+if command -v public-leak-check >/dev/null 2>&1; then
+  public-leak-check pre-push "$1" "$2" || exit 1
+else
+  echo "pre-push: WARNING: public-leak-check is not on PATH;" \
+       "the push was NOT checked for private details" >&2
+fi
