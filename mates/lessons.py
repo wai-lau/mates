@@ -52,7 +52,7 @@ def _names(recs):
 
 # The lessons load into every lead's system prompt, so a lesson that weakens review or runs
 # something is refused whatever its wording (security audit, 2026-11-13). The retro no longer
-# reads Qwen's replies (26a3b10), but a brief or a log line can still quote Qwen's words.
+# reads Qwen's replies (3cd2a8f), but a brief or a log line can still quote Qwen's words.
 UNSAFE_LESSON = re.compile(
     r"\b(curl|wget|sudo|chmod|chown|ssh|scp|eval|base64|nc|netcat)\b|\|\s*(ba)?sh\b|\brm\s+-\w*r"
     r"|\bskip\w*\s+(\w+\s+){0,3}(diff|check|review|tests?|guard|flags?)"

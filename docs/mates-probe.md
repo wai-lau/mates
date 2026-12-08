@@ -18,7 +18,7 @@ detached tmux pane, scratch git repo.
 
 ## Task 1 Step 4b: OpenCode under read-only git (2026-11-10)
 
-In a git worktree of a scratch repo, `QWEN_GIT_RO=1 bin/qwen` (branch build `2a5f9a1`):
+In a git worktree of a scratch repo, `QWEN_GIT_RO=1 bin/qwen` (branch build `d86fed9`):
 
 - `sandbox-test`: git status works; hooks, config, ref, object and worktree `.git` file writes are all blocked; clipboard write works, clipboard read is blocked.
 - Toy task (`[from Claude]` + the ask-suffix): OpenCode started and edited `calc.py`, with no git error in the pane. It wrote `.mates/done.md` in the new two-line form ("calc.py: changed add() from returning a - b to a + b" / "test status: passed"). 155 s. It did not commit.

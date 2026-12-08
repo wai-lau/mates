@@ -57,7 +57,7 @@ window under CPU load. Watch for a repeat before widening the window.
 
 - 8 Qwen rows logged `worker_tokens: 0` after 1,000-9,200 s of wall time
   (likely the OpenCode session id changed mid-task, e.g. after a pane restart,
-  so the count read an empty session). **Fixed (31eebdc):** tokens and
+  so the count read an empty session). **Fixed (5adf05b):** tokens and
   compactions are summed over every top-level session in the worktree.
 - `answered_by` records the model the server has loaded when the line is
   logged, not necessarily the one that answered.

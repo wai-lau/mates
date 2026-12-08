@@ -234,7 +234,7 @@ Every later task leans on these. Run them in a scratch repo with plain
   CPU. `"parallel"` may default to true only if both finish within 1.3× the
   solo time with nothing on CPU.
 - [ ] **Commit** the remaining answers to `docs/mates-probe.md` (first
-  committed in ef25fb6 with the measured results above):
+  committed in 067a5c1 with the measured results above):
   "docs(mates): probe of OpenCode busy signal, new session, restore".
 
 Probes that need Task 1 (OpenCode under read-only git) are run at the end of

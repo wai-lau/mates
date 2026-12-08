@@ -211,7 +211,7 @@ def test_wait_reports_done_when_the_stop_fails(m, monkeypatch):
 # input box on screen and the paste grace over, screen reads that missed the spinner decided
 # alone). A spinner seen is still busy at once. Without one, a reply mid-step in the task's chat
 # (its newest assistant message unfinished, or a step that ended in tool calls) is busy, unless
-# the OpenCode now in the pane did not write it (a killed pane's reply: 04e32d6) or it has been
+# the OpenCode now in the pane did not write it (a killed pane's reply: ffdcb50) or it has been
 # quiet for MID_REPLY_S.
 
 SPIN_CUT = ["   ⬝⬝⬝⬝■■■■  esc"]  # a narrow pane cuts the footer: "interrupt" is not on screen
