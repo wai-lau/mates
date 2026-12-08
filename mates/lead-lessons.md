@@ -25,6 +25,7 @@
 - Keep owner names and attributed decisions out of the text Qwen builds from unless the code must carry them; Qwen copies them into comments and READMEs, which fires owner-quote flags that then need reading against the brief.
 - Size each task to fit Qwen's 128K context: one plan task, a few functions, pointers (plan sections, line ranges, grep patterns) into big files; compactions lose detail. A new module plus its wiring returns with only the checked part done: give each step a check case or split the send.
 - Refer to owner quotes in a brief only in neutral words ('existing quoted comments move unchanged'), never by showing their form, not even inside a rule against inventing them; a move brief that showed the form drew a new, dated, invented quote.
+- Before launching a follower or sending Qwen a task planned earlier, confirm on the current head that it is still undone (a search of recent commits or a probe); a split brief written before its work landed spent a whole follower run finding nothing to do.
 
 ### Review, merge and logging
 
@@ -41,5 +42,5 @@
 
 ### Claude followers
 
-- When a follower writes its tests after its code, treat them as a claim: break each key guard by hand and see a test go red before merging.
-- Close a follower's row only after your own check of what it returned. Its report of tests and mutations is a claim, and a close logged accepted while the lead's own check is still pending hides whether anything was read.
+- Treat a follower's report of tests and mutations as a claim: when it wrote its tests after its code, break each key guard by hand and see a test go red before merging, and close its row only after your own check; a close logged accepted while that check is pending hides whether anything was read.
+- Give UI and layout builds that a screenshot or a suite can judge to sonnet; keep opus for sandbox, security and open design work. A dashboard layout went to opus on two days while sonnet built similar-sized code well the same days.
