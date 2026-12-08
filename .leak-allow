@@ -1,0 +1,12 @@
+# Exceptions for public-leak-check (the pre-push hook, .githooks/pre-push). One regex per line,
+# tried on the bare value and on "<path>: <kind>: <value>". Each needs a reason above it.
+# \x22 stands for a double quote, so that this file raises no hit of its own.
+
+# Made-up sentences the tests feed to mates' own owner-quote detector (mates/guard.py). Nobody
+# said them. Allowed by path and text (owner decision, 2026-12-08).
+^tests/test_guard\.py: owner quote: Wai: \x22(paint the fence blue|go)\x22
+^tests/test_guard\.py: owner quote: Wai, 2026-11-11: \x22two sugars in the tea\x22
+^tests/test_(retro_fixes|cli)\.py: owner quote: Wai: \x22go ahead\x22
+
+# Not an address: a pytest decorator that follows a line break inside a test's diff text.
+^tests/test_(cli|guard|reset)\.py: login/email: n\+?@pytest\.mark\.skip$

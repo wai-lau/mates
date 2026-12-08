@@ -112,7 +112,8 @@ git config core.hooksPath .githooks
 - `pre-commit` runs `line-length-check` on the lines a commit adds. Long lines already in
   the tree pass until someone edits them; files it leaves alone are listed in `.line-length`.
 - `pre-push` runs `public-leak-check`, which stops a push to a public remote when it carries
-  owner quotes, logins or names from a private list.
+  owner quotes, logins or names from a private list. Hits that are meant to be public (the
+  made-up quotes in the guard tests) are listed in `.leak-allow`.
 
 Both tools come from the owner's dotfiles (`~/bin`). When one is not on `PATH`, its hook
 prints a warning and lets the commit or push through.
