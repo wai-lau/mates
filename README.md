@@ -101,6 +101,20 @@ from the model's Modelfile.
   `~/.local/opt/llama.cpp-b12257/` until 2026-11-10, but Ollama's automatic MoE placement made it
   unnecessary).
 
+## Git hooks
+
+Turn them on once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+- `pre-commit` runs `line-length-check` on the lines a commit adds. Long lines already in
+  the tree pass until someone edits them; files it leaves alone are listed in `.line-length`.
+
+The tool comes from the owner's dotfiles (`~/bin`). When it is not on `PATH`, the hook
+prints a warning and lets the commit through.
+
 ## Files outside this repo
 
 | Path | What |

@@ -1,0 +1,4 @@
+# Files line-length-check leaves alone, on top of its built-in list. One glob per skip line.
+# mates/lead-lessons.md is written by the daily retro (mates/retro.py), one lesson per line
+# of up to 300 characters, and committed by it: a long lesson must not stop that commit.
+skip=mates/lead-lessons.md

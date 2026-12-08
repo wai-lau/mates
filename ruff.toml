@@ -1,5 +1,9 @@
 # Lint config (audit 2026-11-13). Run scripts/lint; Qwen's runtime has ruff and shellcheck.
-line-length = 130
+# Line length is 100 (owner rule, 2026-12-08). The pre-commit hook holds every added line
+# to it (.githooks/pre-commit). E501 still passes 130, the limit the older lines were
+# written to, so the whole-tree check stays green with no mass reformat: see
+# [lint.pycodestyle] at the end.
+line-length = 100
 target-version = "py312"
 extend-include = ["bin/qwen-relay", "bin/qwen-clip"]
 extend-exclude = [".claude", ".archaeology", ".mates", "graphify-out"]
@@ -20,3 +24,8 @@ ignore = [
 
 [lint.per-file-ignores]
 "tests/*" = ["S108", "S104", "S608", "PLW2901", "E501"]
+
+[lint.pycodestyle]
+# The old limit, for lines not yet rewrapped. Drop this once
+# `ruff check --select E501 --line-length 100 .` passes.
+max-line-length = 130

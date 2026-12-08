@@ -1,0 +1,10 @@
+#!/bin/sh
+# pre-commit: staged added lines stay within the line-length limits
+# (line-length-check, from the owner's dotfiles; skips go in .line-length).
+# Install once per clone: git config core.hooksPath .githooks
+if command -v line-length-check >/dev/null 2>&1; then
+  line-length-check || exit 1
+else
+  echo "pre-commit: WARNING: line-length-check is not on PATH;" \
+       "long lines were NOT checked" >&2
+fi
