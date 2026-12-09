@@ -23,6 +23,10 @@ cleanup() {
 trap cleanup EXIT
 unset TMUX TMUX_PANE MATES_LEAD
 mkdir -p "$T/home" "$T/ctl" "$T/oc"
+# An idle CPU-pressure reading: on a busy host launch starts no Qwen pane (mates/loadguard.py),
+# and every check below that waits for one would fail.
+printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$T/psi"
+export MATES_PSI_CPU=$T/psi
 export HOME=$T/home SHELL=/bin/sh MATES_CLAUDE=$T/claude MATES_QWEN=$T/qwen MATES_CRASH_MIN_S=0
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 
