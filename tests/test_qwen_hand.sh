@@ -53,6 +53,12 @@ check "by hand, shell: git remote credentials blanked" 'grep -qx "https://exampl
 check "by hand: the .env on disk is untouched" 'grep -qx TOKEN=s3cret "$T/repo/.env"'
 check "by hand: each launch is logged in web.log" 'grep -q "^== .* $HW$" "$T/state/qwen/web.log"'
 check "by hand: Qwen works in the hand worktree, not the checkout" '[ -d "$HW" ] && grep -qx "qwen: Qwen.s changes stay in $HW.*" "$T/hand.err"'
+in_ "$T/repo" "$QWEN" shell -c 'echo "need data/" >> /run/qwen/requests.md' >/dev/null 2>&1
+# cli before leadrequests: the two import each other
+reqf=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import cli, leadrequests
+print(leadrequests.path(sys.argv[2]))' "$HERE/mates" "$T/repo")
+check "by hand: a request reaches the file the lead reads (named after the checkout)" \
+  'grep -qx "need data/" "$reqf"'
 nsm=$(QWEN_ROOT=$T/repo in_ "$T/repo" "$QWEN" shell -c "$probe" 2>/dev/null)
 check "mates (QWEN_ROOT), shell: no web, secrets as they are" \
   'grep -qx "web= proxy= relay=" <<<"$nsm" && ! grep -qx PROXY-LISTENING <<<"$nsm" && grep -qxF "env=[TOKEN=s3cret] key=[PRIVATE] example=[keep]" <<<"$nsm"'

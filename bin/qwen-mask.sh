@@ -44,7 +44,11 @@ mask_secrets() {
   [ -n "$gitdir" ] && [ -f "$gitdir/.git-credentials" ] && A+=(--ro-bind "$RUN/empty" "$gitdir/.git-credentials")
   # Requests to the repo's Claude lead (a hidden folder Qwen needs, say): one file per repo,
   # outside it; mates shows them to the lead (`mates requests`), which decides. Wai is not asked.
-  local req="$STATE/requests" key; key=$(printf %s "$mnt" | tr -c 'A-Za-z0-9' '-')
+  # A hand launch mounts its hand worktree (mates/hand.py); the lead runs in the checkout that
+  # worktree belongs to, and mates/leadrequests.py names the file after that checkout.
+  local req="$STATE/requests" who=$mnt key
+  [ -z "$HAND" ] || who=${mnt%/.claude/worktrees/mates-qwen-0}
+  key=$(printf %s "$who" | tr -c 'A-Za-z0-9' '-')
   mkdir -p "$req"; chmod 700 "$req"; touch "$req/$key.md"
   [ "$(stat -c %s "$req/$key.md")" -le 65536 ] || : > "$req/$key.md"  # a runaway writer cannot grow it forever
   A+=(--bind "$req/$key.md" /run/qwen/requests.md)
