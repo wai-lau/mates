@@ -76,6 +76,13 @@ def _unquote(p: str) -> str:
     return out.decode("utf-8", "replace")
 
 
+def _name(header: str) -> str:
+    """The name in a `---`/`+++` line. git ends one holding a space with a tab, which kept would
+    hide `x b/Makefile` from the owner-side flag; a name with a real tab is quoted, so one
+    trailing tab is always git's."""
+    return header[4:].removesuffix("\t")
+
+
 def _files(diff_text: str):
     """Yield (path, added_lines, removed_lines, new_modes) per file in a unified diff:
     new_modes holds the modes of the file's `new file mode` / `new mode` / `index a..b <mode>` header lines,
@@ -101,9 +108,9 @@ def _files(diff_text: str):
         elif not in_hunk and (im := INDEX_MODE.match(line)):
             modes.add(im.group(1))  # git writes the mode here, and only here, when it did not change
         elif not in_hunk and line.startswith("--- "):
-            minus = _unquote(line[4:]).removeprefix("a/")
+            minus = _unquote(_name(line)).removeprefix("a/")
         elif not in_hunk and line.startswith("+++ "):
-            p = _unquote(line[4:])
+            p = _unquote(_name(line))
             path = minus if p == "/dev/null" else p.removeprefix("b/")
         elif line.startswith("@@"):
             in_hunk = True

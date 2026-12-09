@@ -196,3 +196,22 @@ def test_a_new_quote_beside_moved_lines_still_flags():
     flags = guard.guard_flags(diff, ["mates/old.py", "mates/new.py"])
     assert "owner-quote:mates/new.py" in flags and "authorship:mates/new.py" in flags
     assert guard.owner_quote_lines(diff) == [("mates/new.py", new)]
+
+
+def test_owner_side_path_with_a_space_needs_ack(tmp_path):
+    # git ends a ---/+++ name holding a space with a tab; kept, it hid these from the owner-side
+    # flag, so merge landed them with no --ack. The diff is git's own, not a hand-made one.
+    import subprocess
+    repo = tmp_path / "r"  # conftest puts its own files in tmp_path
+    for rel in ("x b/Makefile", "sub dir/.envrc"):
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text("all:\n\ttrue\n")
+    git = ["git", "-C", str(repo)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    diff = subprocess.run([*git, "diff", "--cached", "--text", "--no-renames"], check=True,
+                          capture_output=True, text=True).stdout
+    assert "+++ b/x b/Makefile\t" in diff
+    flags = guard.guard_flags(diff, ["x b/Makefile", "sub dir/.envrc"])
+    assert guard.needs_ack(flags) == ["owner-side:sub dir/.envrc", "owner-side:x b/Makefile"]
+    assert not any("unnamed-file" in f for f in flags)
