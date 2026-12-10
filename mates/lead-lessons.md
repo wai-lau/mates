@@ -6,6 +6,7 @@
 - After an escalation, find the cause (setup, check, brief or infrastructure) before re-sending and keep the retry brief minimal; when a repo's Qwen tasks keep escalating, find the shared cause (often a full suite the pane does not run whole) and do its work yourself or by follower until then.
 - Fixes a linter or formatter can apply in place are a small task: run the tool yourself and read the result. A brief, a long suite run and a hand-off cost more than the edits.
 - When a task mixes judgement with a checkable part (a migration, a data transform, a sim option, a pinned value change), keep the judgement and send the checkable part with a contract; a bundle logged as judgement or small edits keeps all of it off Qwen.
+- A fix that a review or owner ask already names (a lock, a read-back, a cap with its value) is settled design: log design only for the deciding, and send the build with your red tests as its check. On a followers-off day, four rows were logged design and none went to Qwen.
 
 ### Checks
 
@@ -22,9 +23,8 @@
 - Keep briefs for small checkable fixes lean: behaviour and check. Name every file the task may edit; allowing edits by pattern floods the flag for unnamed files, so it says nothing.
 - Keep each brief in a file that survives a restart and send it once, whole, into a fresh chat; leftover context from the last task or a second paste leaves Qwen re-reading.
 - When Qwen writes docs or history, write the quotes, dates and numbers yourself and read those diffs line by line. Any brief that lets Qwen touch code, commits, a README or a doc line forbids author or credit lines; three code briefs that allowed a README line drew authorship flags.
-- Keep owner names and attributed decisions out of the text Qwen builds from unless the code must carry them; Qwen copies them into comments and READMEs, which fires owner-quote flags that then need reading against the brief.
+- Keep owner names, attributed decisions and the form of owner quotes out of the text Qwen builds from unless the code must carry them; name existing quotes only neutrally ('quoted comments move unchanged'), even in a rule against inventing them. Qwen copies them and invented a dated quote.
 - Size each task to fit Qwen's 128K context: one plan task, a few functions, pointers (plan sections, line ranges, grep patterns) into big files; compactions lose detail. A new module plus its wiring returns with only the checked part done: give each step a check case or split the send.
-- Refer to owner quotes in a brief only in neutral words ('existing quoted comments move unchanged'), never by showing their form, not even inside a rule against inventing them; a move brief that showed the form drew a new, dated, invented quote.
 - Before launching a follower or sending Qwen a task planned earlier, confirm on the current head that it is still undone (a search of recent commits or a probe); a split brief written before its work landed spent a whole follower run finding nothing to do.
 
 ### Review, merge and logging
@@ -43,4 +43,5 @@
 ### Claude followers
 
 - Treat a follower's report of tests and mutations as a claim: when it wrote its tests after its code, break each key guard by hand and see a test go red before merging, and close its row only after your own check; a close logged accepted while that check is pending hides whether anything was read.
-- Give UI and layout builds that a screenshot or a suite can judge to sonnet; keep opus for sandbox, security and open design work. A dashboard layout went to opus on two days while sonnet built similar-sized code well the same days.
+- Close every follower's start row when its run ends, also when it died, was dropped or never launched; open starts count against every lead's follower max for 24 h, so a forgotten one blocks followers across the machine. Six starts were left open in one day.
+- Before a follower opens a public PR or marks one ready, run the repo's whole suite yourself on its branch, cross-cutting cases included (every-language, lint); a draft opened on a follower's 'tests pass' broke a translation test and was fixed in public.
