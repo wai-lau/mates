@@ -127,12 +127,15 @@ def report(h):
 
 
 def _opened(h):
-    """How many followers are open and where, when the caller counted them
-    (panes.follower_slots)."""
+    """How many followers are open and where, with their start rows' ids, when the caller
+    counted them (panes.follower_slots: `open` is {repo name: [row id, ...]})."""
     if "open" not in h:
         return ""
-    n = sum(h["open"].values())
-    return f"{n} open: " + ", ".join(f"{k} {v}" for k, v in h["open"].items()) if n else "none open"
+    n = sum(len(ids) for ids in h["open"].values())
+    if not n:
+        return "none open"
+    return f"{n} open: " + ", ".join(f"{k} {len(ids)} ({', '.join(ids)})"
+                                     for k, ids in h["open"].items())
 
 
 def _slots(h):
@@ -140,32 +143,69 @@ def _slots(h):
     off (`max`, set by panes.follower_slots) what is left of it."""
     if "max" not in h:
         return f"up to {h['followers']} at once"
-    full = "" if h["followers"] else "; no new one until one of them closes"
-    return f"{h['followers']} more may start now (up to {h['max']} at once; {_opened(h)}{full})"
+    return f"{h['followers']} more may start now (up to {h['max']} at once; {_opened(h)})"
+
+
+def closed_why(h):
+    """Why no Claude follower may start now, or None when one may. `h` is read(), or
+    panes.follower_slots with the open followers taken off: on with none left means every
+    slot is taken."""
+    if "why" in h:
+        return h["why"]
+    if h.get("followers"):
+        return None
+    if h.get("on"):
+        return f"every slot taken: {_opened(h)}"
+    if h.get("day") == 1 and not h.get("endgame"):
+        return "day 1 of the week has none"
+    if "used" not in h:
+        return "window full"
+    if h.get("endgame"):
+        return (f"window full: 7-day usage {h['used']:.1f}% (followers stop at {TOP}%), "
+                f"5-hour usage {h['five_hour']:.0f}%")
+    return (f"window full: 7-day usage {h['used']:.0f}% against the pace line "
+            f"{h['allowed']:.1f}%, 5-hour usage {h['five_hour']:.0f}%")
+
+
+def _state(h, on):
+    """The word after "Claude followers": on, or off with the reason when no slot is free."""
+    opened = f" ({_opened(h)})" if _opened(h) else ""
+    if on:
+        return "on"
+    if h["on"]:  # the switch allows some, but open starts take every slot
+        return f"off ({closed_why(h)})"
+    if h.get("endgame"):  # "off (window full)" first: an "endgame" lead line read as leave to start
+        some = any(h.get("open", {}).values())
+        return "off (window full" + (f"; {_opened(h)})" if some else ")")
+    return "off" + opened
 
 
 def _report(h):
-    opened = f" ({_opened(h)})" if _opened(h) else ""
     if "why" in h:
+        opened = f" ({_opened(h)})" if _opened(h) else ""
         return f"Claude followers off{opened}: {h['why']}. {KEEP_WORKING}"
-    state = "on" if h["on"] else "off"
-    if not h["on"]:
-        state += opened
+    on = h["on"] and h["followers"] > 0
+    state = _state(h, on)
     if h.get("endgame"):
         five = "under" if h["five_hour"] <= FIVE_HOUR_MAX else "over"
-        return (f"Claude followers {state}" + (f": {_slots(h)}" if h["on"] else "")
-                + f". Endgame, {h['to_reset'] / 3600:.1f} h to the weekly reset, 7-day usage {h['used']:.0f}%: "
-                f"spend what is left at will on real work, up to {TOP}% (no pace line until the reset); 5-hour usage "
-                f"{h['five_hour']:.0f}%, {five} the {FIVE_HOUR_MAX:.0f}% limit. "
-                + ("Turbo mode until the reset: Claude's cost counts low, so move all work off Qwen to "
-                   "Claude subagents (mates send refuses; hand open Qwen tasks over); real work only, no "
-                   "make-work" if h["on"] else KEEP_WORKING))
+        tail = (f"5-hour usage {h['five_hour']:.0f}%, {five} the {FIVE_HOUR_MAX:.0f}% limit. ")
+        if not on:
+            return (f"Claude followers {state}. Endgame, {h['to_reset'] / 3600:.1f} h to the "
+                    f"weekly reset, 7-day usage {h['used']:.0f}% (followers stop at {TOP}%); "
+                    + tail + KEEP_WORKING)
+        return (f"Claude followers on: {_slots(h)}"
+                + f". Endgame, {h['to_reset'] / 3600:.1f} h to the weekly reset, 7-day usage "
+                f"{h['used']:.0f}%: spend what is left at will on real work, up to {TOP}% (no pace "
+                "line until the reset); " + tail
+                + "Turbo mode until the reset: Claude's cost counts low, so move all work off Qwen "
+                "to Claude subagents (mates send refuses; hand open Qwen tasks over); real work "
+                "only, no make-work")
     where = (f"{h['left']:.1f}% under it ({h['left'] / DAY_SHARE * 24:.0f} h of pace)" if h["left"] > 0
              else f"{-h['left']:.1f}% over it")
     head = (f"Claude followers on: {_slots(h)} (aggressiveness {h['aggr'] * 100:.0f}%)"
-            if h["on"] else f"Claude followers {state}")
+            if on else f"Claude followers {state}")
     day1 = ", and day 1 of the week has none" if h["day"] == 1 else ""
     return (f"{head}. 7-day usage {h['used']:.0f}%, the linear pace line {h['allowed']:.1f}% (day {h['day']} of 7): "
             f"{where}; full aggressiveness at {DAY_SHARE:.1f}% under{day1}. 5-hour usage {h['five_hour']:.0f}%: "
             f"full up to {FIVE_HOUR_EASY:.0f}%, less to none at {FIVE_HOUR_MAX:.0f}%"
-            + ("" if h["on"] else f". {KEEP_WORKING}"))
+            + ("" if on else f". {KEEP_WORKING}"))

@@ -50,8 +50,10 @@ def test_a_takeover_of_an_escalated_task_points_to_fixed(m):
     assert code == 0 and "--fixed" not in err
 
 
-def test_a_follower_logs_a_start_and_a_close_that_names_it(m):
-    code, out, err = m.run("log-route", "claude-subagent", "survey, haiku", "wide read", "--outcome", "started")
+def test_a_follower_logs_a_start_and_a_close_that_names_it(m, monkeypatch):
+    monkeypatch.setattr(usage, "read", lambda *a, **k: {"on": True, "day": 3, "followers": 2})
+    code, out, err = m.run("log-route", "claude-subagent", "survey, haiku", "wide read",
+                           "--outcome", "started", "--model", "haiku")
     assert code == 0, err
     sid = m.log()[-1]["task_id"]
     assert sid in out and m.log()[-1]["outcome"] == "started"

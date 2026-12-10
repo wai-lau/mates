@@ -54,7 +54,7 @@ def test_followers_takes_off_the_open_followers_of_every_repo(m, four):
     _start("monitoring", "b")
     code, out, _ = m.run("followers")
     assert code == 0
-    assert "2 more may start now (up to 4 at once; 2 open: monitoring 1, warrz 1)" in out
+    assert "2 more may start now (up to 4 at once; 2 open: monitoring 1 (b), warrz 1 (a))" in out
 
 
 def test_followers_exits_1_when_the_open_ones_fill_the_max(m, four):
@@ -62,14 +62,15 @@ def test_followers_exits_1_when_the_open_ones_fill_the_max(m, four):
         _start(repo, f"t{i}")
     code, out, _ = m.run("followers")
     assert code == 1
-    assert "0 more may start now" in out and "4 open: warrz 2, mates 1, monitoring 1" in out
+    taken = "off (every slot taken: 4 open: warrz 2 (t0, t1), mates 1 (t3), monitoring 1 (t2))"
+    assert taken in out
 
 
 def test_followers_never_goes_below_zero(m, four):
     for i in range(6):
         _start("warrz", f"t{i}")
     code, out, _ = m.run("followers")
-    assert code == 1 and "0 more may start now" in out and "6 open: warrz 6" in out
+    assert code == 1 and "every slot taken: 6 open: warrz 6 (t0, t1, t2, t3, t4, t5)" in out
 
 
 def test_a_closed_follower_frees_its_slot(m, four):
@@ -83,14 +84,14 @@ def test_a_start_older_than_a_day_holds_no_slot(m, four):
     _start("warrz", "old", ago_s=25 * 3600)
     _start("warrz", "new", ago_s=23 * 3600)
     code, out, _ = m.run("followers")
-    assert code == 0 and "3 more may start now" in out and "1 open: warrz 1" in out
+    assert code == 0 and "3 more may start now" in out and "1 open: warrz 1 (new)" in out
 
 
 def test_followers_off_still_names_the_open_ones(m, monkeypatch):
     monkeypatch.setattr(usage, "read", lambda *a, **k: {"on": False, "why": "no usable usage data"})
     _start("warrz", "a")
     code, out, _ = m.run("followers")
-    assert code == 1 and "Claude followers off (1 open: warrz 1)" in out
+    assert code == 1 and "Claude followers off (1 open: warrz 1 (a))" in out
 
 
 def test_follower_slots_leaves_headroom_untouched(m, four):
@@ -103,18 +104,19 @@ def test_follower_slots_leaves_headroom_untouched(m, four):
 # --- 2. worker tokens on a follower close ------------------------------------------------
 
 def _started_id(m):
-    assert m.run("log-route", "claude-subagent", "task, haiku", "r", "--outcome", "started")[0] == 0
+    assert m.run("log-route", "claude-subagent", "task, haiku", "r", "--outcome", "started",
+                 "--model", "haiku")[0] == 0
     return m.log()[-1]["task_id"]
 
 
-def test_a_follower_close_without_tokens_is_logged_unmeasured(m):
+def test_a_follower_close_without_tokens_is_logged_unmeasured(m, four):
     tid = _started_id(m)
     code, _, err = m.run("log-route", "claude-subagent", "done", "r", "--for", tid)
     assert code == 0 and "completion notice" in err and "--worker-tokens" in err
     assert m.log()[-1]["worker_tokens"] == "unmeasured"
 
 
-def test_a_follower_close_with_zero_tokens_warns_and_still_logs_zero(m):
+def test_a_follower_close_with_zero_tokens_warns_and_still_logs_zero(m, four):
     tid = _started_id(m)
     code, _, err = m.run("log-route", "claude-subagent", "done", "r", "--for", tid,
                          "--worker-tokens", "0")
@@ -122,7 +124,7 @@ def test_a_follower_close_with_zero_tokens_warns_and_still_logs_zero(m):
     assert m.log()[-1]["worker_tokens"] == 0
 
 
-def test_a_follower_close_with_tokens_logs_them_quietly(m):
+def test_a_follower_close_with_tokens_logs_them_quietly(m, four):
     tid = _started_id(m)
     code, _, err = m.run("log-route", "claude-subagent", "done", "r", "--for", tid,
                          "--worker-tokens", "94210")
@@ -130,6 +132,6 @@ def test_a_follower_close_with_tokens_logs_them_quietly(m):
     assert m.log()[-1]["worker_tokens"] == 94210
 
 
-def test_a_start_row_gets_no_tokens_field(m):
+def test_a_start_row_gets_no_tokens_field(m, four):
     _started_id(m)
     assert "worker_tokens" not in m.log()[-1]

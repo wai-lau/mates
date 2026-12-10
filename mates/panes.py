@@ -235,15 +235,19 @@ def log(args):
             if (repo is None or r.get("repo") == repo) and (a.route is None or r.get("route") == a.route)
             and (a.outcome is None or r.get("outcome") == a.outcome)]
     _table(["ts", "repo", "task", "route", "outcome", "attempts", "pane", "summary"], rows)
-    open_ = _open_followers([r for r in recs if r.get("repo") == cli._lead_root()])
+    # every repo's, as they share the slots, and with no age limit (follower_slots counts only
+    # the last 24 h), so a dropped follower's start can still be closed
+    open_ = _open_followers(recs)
     if open_:
-        print(f"follower rows started and not closed: {', '.join(open_)}")
+        print(f"follower rows started and not closed, in every repo: {', '.join(open_)}")
     return 0
 
 
 def _open_followers(rows):
-    """The ids of follower `started` rows in `rows` that no later row closes (for_task)."""
-    return [r["task_id"] for r in logrec.open_followers(rows)]
+    """"<repo> <id>" of each follower `started` row in `rows` that no later row closes
+    (for_task)."""
+    return [f"{Path(r.get('repo') or '?').name} {r['task_id']}"
+            for r in logrec.open_followers(rows)]
 
 
 # A follower start older than this no longer holds a slot in `mates followers`: a close that was
@@ -252,17 +256,17 @@ FOLLOWER_START_MAX_AGE_S = 24 * 3600
 
 
 def follower_slots(h, now=None):
-    """`h` (usage.read) less the followers still open in EVERY repo. `open` is {repo name: count}
-    of follower rows started in the last day and not closed; `max` is the switch's own number and
+    """`h` (usage.read) less the followers still open in EVERY repo. `open` is {repo name: [row
+    id, ...]} of follower rows started in the last day and not closed; `max` is the switch's
+    own number and
     `followers` what is left of it, never below 0 (the retro for 12-07: 8 followers were open
     across three repos against a max of 4, as each lead counted only its own)."""
     now = time.time() if now is None else now
     rows = logrec.open_followers(_records() or [], since=now - FOLLOWER_START_MAX_AGE_S)
-    counts = {}
-    for r in rows:
-        name = Path(r.get("repo") or "?").name
-        counts[name] = counts.get(name, 0) + 1
-    h = dict(h, open=dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))))
+    ids = {}
+    for r in rows:  # the ids, so a lead can close a start whose close was dropped
+        ids.setdefault(Path(r.get("repo") or "?").name, []).append(r.get("task_id") or "?")
+    h = dict(h, open=dict(sorted(ids.items(), key=lambda kv: (-len(kv[1]), kv[0]))))
     if h.get("followers") is not None:
         h["max"] = h["followers"]
         h["followers"] = max(0, h["max"] - len(rows))
@@ -281,6 +285,45 @@ def _close_tokens(rec, tokens):
         print("mates: --worker-tokens 0 on a follower close is almost certainly wrong (a follower "
               "that did work used tokens); take the number from its completion notice",
               file=sys.stderr)
+
+
+def _refuse_follower_start(model):
+    """A follower start is refused, nothing logged, without --model or with no slot free across
+    every repo (follower_slots: off, day 1, a full window, or every slot taken by open starts)."""
+    if not model:
+        cli.die("a follower start needs --model NAME (the follower's model, such as haiku, "
+                "sonnet or opus); nothing logged")
+    why = usage.closed_why(follower_slots(usage.read()))
+    if why is not None:
+        cli.die(f"no Claude follower may start now ({why}); nothing logged. Give this work to "
+                "Qwen or do it yourself (mates followers)", 1)
+
+
+def _close_model(rec, recs, start_id):
+    """A follower's close takes its start's model when it gives none, and warns when it names
+    another one."""
+    start = next((r for r in recs if r.get("task_id") == start_id and r.get("outcome") == "started"
+                  and r.get("route") == "claude-subagent"), None)
+    model = (start or {}).get("model")
+    if not model:
+        return
+    if "model" not in rec:
+        rec["model"] = model
+    elif rec["model"] != model:
+        print(f"mates: this close says --model {rec['model']}, but its start {start_id} was "
+              f"logged with --model {model}; check which model the follower ran", file=sys.stderr)
+
+
+def _warn_back_to_back(lead_tokens):
+    """A row under 30 s after the previous one; with no lead tokens of its own (0, or the cost
+    fields empty), say that the previous row took the whole window."""
+    if not lead_tokens:
+        print("mates: this row comes under 30 s after the previous one and got 0 lead tokens: the "
+              "previous row took the whole window. Log each task when it ends, not in a batch",
+              file=sys.stderr)
+        return
+    print("mates: this row comes under 30 s after the previous one; log each task when it ends, "
+          "not in a batch (the lead's tokens are measured since the previous row)", file=sys.stderr)
 
 
 WHY = ("visual", "no-check", "look-only", "load", "few-line", "design", "claude-first")
@@ -340,7 +383,8 @@ def log_route(args):
     p.add_argument("summary")
     p.add_argument("reason")
     p.add_argument("--outcome", choices=sorted(logrec.OUTCOMES), default="accepted")
-    p.add_argument("--model", help="the follower's model")
+    p.add_argument("--model", help="the follower's model (a follower start needs it; a close "
+                   "without it takes the start's)")
     p.add_argument("--worker-tokens", type=int, help="the follower's own tokens (from its completion notice)")
     p.add_argument("--for", dest="for_task",
                    help="the Qwen task id this takeover finishes, or the started row this one closes")
@@ -352,6 +396,8 @@ def log_route(args):
     if Path(root) == Path.home().resolve():  # the retro for 11-25: a hosaka row logged as the home folder
         print("mates: this row's repo is your home folder (the dotfiles repo): the lead runs outside its project; "
               "run log-route from the project's repo (or set MATES_ROOT)", file=sys.stderr)
+    if a.route == "claude-subagent" and a.outcome == "started":
+        _refuse_follower_start(a.model)
     recs = _records() or []
     mine = [r for r in recs if r.get("repo") == root]
     if a.outcome != "started" and not a.for_task:
@@ -381,6 +427,7 @@ def log_route(args):
     if a.route == "claude-subagent" and a.outcome != "started" and a.for_task and any(
             r.get("task_id") == a.for_task and r.get("outcome") == "started" for r in recs):
         _close_tokens(rec, a.worker_tokens)
+        _close_model(rec, recs, a.for_task)
     if a.why:
         rec["why"] = a.why
     elif a.route in ("claude-self", "claude-subagent"):
@@ -390,15 +437,10 @@ def log_route(args):
               file=sys.stderr)
     if a.route == "claude-subagent":
         rec["followers"] = _followers_now()
-        if a.outcome == "started" and rec["followers"]["state"] == "off":
-            print("mates: followers are off (mates followers); give this work to Qwen or do it yourself",
-                  file=sys.stderr)
     # the lead's work since this repo's last log line; a takeover's since the line before its Qwen
     # task closed, since the lead fixes Qwen's diff before the discard (4 rows logged 0 on 11-18)
     since = logrec.last_ts(cli.LOG, root, skip_close_of=a.for_task)
-    if since is not None and time.time() - since < 30:
-        print("mates: this row comes under 30 s after the previous one; log each task when it ends, "
-              "not in a batch (the lead's tokens are measured since the previous row)", file=sys.stderr)
+    soon = since is not None and time.time() - since < 30
     if a.route == "claude-self" and since is not None and time.time() - since > LONG_WINDOW_S:
         # the retro for 11-30: two rows each took 1.1M tokens of hours of unrelated, unlogged work
         rec["long_window"] = True
@@ -407,6 +449,8 @@ def log_route(args):
               file=sys.stderr)
     transcript = lead_transcript(root)
     rec.update(session.lead_cost_fields(transcript, None, since or 0))
+    if soon:
+        _warn_back_to_back(rec.get("lead_tokens"))
     # Say how the lead's tokens were measured (the retros for 11-25 to 11-27: null, 0 and a
     # whole-session count all looked alike): since the previous row, since the session began, or not.
     rec["lead_measure"] = "unmeasured" if transcript is None else \

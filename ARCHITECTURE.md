@@ -921,6 +921,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `worker_stalled_s` | of those, seconds in silences of over 10 minutes with no OpenCode write (a hung stream, a timeout): infrastructure, not Qwen's work |
 | `worker_tokens`, `compactions` | summed over every OpenCode session in the worktree since the attempt began (`session.py:opencode_usage`) |
 | `worker_tokens` (follower close) | a `claude-subagent` row closing a `started` one: the follower's number, or `"unmeasured"` |
+| `model` (follower) | a `claude-subagent` start's `--model` (required); its close's `--model`, or the start's when none is given |
 | `answered_by` | the model the server had loaded at log time (`tasklog.py:answered_by`) |
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
 
@@ -934,8 +935,14 @@ completion notice) and `for_task` (the Qwen task a takeover finishes, or the
 row whose `--for` names a `started` row) always carries `worker_tokens`: without
 `--worker-tokens` it is logged as `"unmeasured"` with a stderr line asking for the
 number from the follower's completion notice, and `--worker-tokens 0` warns that 0
-is almost certainly wrong (the row still logs 0). Every log-route line adds the
-lead's cost fields counted
+is almost certainly wrong (the row still logs 0). A follower's start must give
+`--model`, recorded as `model`; its close without `--model` copies the start's, and
+one whose `--model` differs from the start's warns on stderr, naming both. A
+follower's start is refused, with nothing logged, when no slot is free
+(`panes.py:_refuse_follower_start`: `usage.py:closed_why` of `follower_slots`, so
+followers off, day 1, a full window, or every slot taken by open starts in any repo);
+the message names why and says to give the work to Qwen or do it itself. Every
+log-route line adds the lead's cost fields counted
 over every assistant message since this repo's last log line
 (`logrec.py:last_ts`), or since the session began when there is none. The
 transcript is this lead's own session, named by `CLAUDE_CODE_SESSION_ID`
@@ -949,7 +956,18 @@ followers` switch (`on`, `off` or `endgame`) and the usage day (1-7) when it
 was logged. A follower logs `--outcome started` at launch and its close names
 that row with `--for`; while a started row is open, a same-route line without
 `--for` is refused, so no follower is counted twice. A takeover `--for` an
-escalated Qwen task prints a pointer to `discard --fixed`. Three more stderr checks, none of which refuse the row: a `claude-subagent` row logged `started` while `mates followers` is off warns to give the work to Qwen or do it itself; a row whose summary equals this repo's previous row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint listing the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`, `few-line`, `design`, `claude-first` (the Claude-first rule while Claude usage is plentiful) and is recorded as `why`; the free-text reason stays. `mates log` ends with one line listing this repo's follower `started` rows that no later row closes. `mates log` skips lines that are not JSON objects.
+escalated Qwen task prints a pointer to `discard --fixed`. Two more stderr checks,
+neither of which refuses the row: a row whose summary equals this repo's previous
+row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint
+listing the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`,
+`few-line`, `design`, `claude-first` (the Claude-first rule while Claude usage is
+plentiful) and is recorded as `why`; the free-text reason stays. `mates log` ends
+with one line listing the follower `started` rows of every repo that no later row
+closes, each as its repo and id ("warrz 6710e3362ea9"), with no age limit (only
+`mates followers` keeps the 24 hour window), so a lead can close a dropped one. A
+row logged under 30 s after the previous one warns to log each task when it ends;
+when its lead tokens come out 0 or unmeasured, the warning says the previous row
+took the whole window. `mates log` skips lines that are not JSON objects.
 
 ### Retros and lessons
 
@@ -1056,11 +1074,20 @@ log through `logrec.py:open_followers`): a `claude-subagent` row with outcome
 `started` that no row closes with `for_task`. Only starts from the last 24 hours
 (`FOLLOWER_START_MAX_AGE_S`) count, so a close that was never logged does not
 hold a slot forever. The line says how many more may start, the max, and how many
-are open and where ("2 more may start now (up to 4 at once; 2 open: warrz 1,
-monitoring 1)"); it never goes below 0. `usage.py:headroom` stays a pure function
+are open, where, and by start row id, so a lead can close one whose close it dropped
+("2 more may start now (up to 4 at once; 2 open: warrz 1 (6710e3362ea9), spire 1
+(754caf048160))"); it never goes below 0. `usage.py:headroom` stays a pure function
 of the usage data. `mates followers` exits 0 when at least one more may start,
 1 otherwise. On 12-07, 8 followers were open across three repos against a max of
 4, because each lead counted only its own.
+
+When none may start, the line opens with "off" and why, never "on" or "endgame"
+(`usage.py:closed_why`): "off (every slot taken: <open list>)" when the switch
+allows some but open starts take them all, and in the endgame "off (window full)"
+when the week has reached 99.5 % or the 5-hour window is full; that endgame line
+drops "spend what is left at will", which read as leave to start one.
+`log-route claude-subagent --outcome started` is refused in the same cases (see
+[the audit log](#the-audit-log)).
 
 (Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window, 90 % since
 2026-12-08; the linear line and the dial since 2026-12-01.)

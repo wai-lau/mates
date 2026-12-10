@@ -54,7 +54,7 @@ done". So:
 
 For each task, in this order: Qwen if a red check proves it and the hand-off
 costs less; else a Claude follower on the cheapest model that can do it; else
-yourself. Log the choice (`mates log-route`; put the model in a follower's summary).
+yourself. Log the choice (`mates log-route`; a follower's start names its `--model`).
 
 No check, no Qwen: if you cannot write the command that proves the task done,
 do it yourself. A clear auditable outcome is a check you wrote (tests or a probe)
@@ -94,7 +94,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   window fills (full up to 25% used, none at 90%; owner rule, 2026-12-08: followers off only from 90% of the 5-hour window):
 - That max is shared by every lead on the machine: `mates followers` takes off the
   followers still open in every repo (started in the last 24 h, not closed with `--for`)
-  and says how many more may start now; it exits 1 when none may.
+  and says how many more may start now; it exits 1 when none may, and its line then
+  opens "off (window full)" or "off (every slot taken: ...)", even in the endgame.
 - Run up to that many independent followers in parallel, and no more.
   Be more aggressive with subagents when there is more than a day's worth of usage before
   hitting pace (owner rule, 2026-11-16).
@@ -135,12 +136,17 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Model: the cheapest that can do the task (per token, haiku is 1/40 of opus,
   sonnet 1/2). Brief it like Qwen (behaviour, check, files) and check what it
   returns yourself.
-- Log at launch: `mates log-route claude-subagent "<task, model>" "<why>" --why <choice> --outcome started`
-  (it prints the row's id); when it returns, close that row:
+- Log at launch: `mates log-route claude-subagent "<task, model>" "<why>" --why <choice>`
+  `--outcome started --model <model>` (it prints the row's id). It is refused, nothing
+  logged, without `--model` or when no slot is free (followers off, or every slot taken by
+  open starts): give that work to Qwen or do it yourself. When the follower returns, close that row:
   `mates log-route claude-subagent "<what came back>" "<why>" --for <id>`
-  `--model <model> --worker-tokens <N>` (N from the follower's completion notice)
+  `--worker-tokens <N>` (N from the follower's completion notice)
   (with `--outcome` if it was not accepted). A follower done within one turn needs one plain row.
   A close without `--worker-tokens` is logged "unmeasured", and 0 is almost always wrong.
+  A close without `--model` takes the start's; one naming another model warns.
+- `mates followers` and `mates log` name each open start by repo and id: close one
+  whose close you dropped with `--for <id>`.
 
 ## Briefs
 
