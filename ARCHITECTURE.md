@@ -292,11 +292,12 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 5. Otherwise it picks a place: outside tmux, a tmux session named
    `mates-<repo>-<4 hex>`; in a pane that shares its window, a new window; in a
    pane alone, that pane.
-6. `run_lead`: `cli.py launch` starts the Qwen panes and prints the lead's
-   argv, NUL-separated. `bin/mates` sets `@mates-lead-live` and runs `claude` as
-   its child. If claude exits with an error, a shell is left in the pane.
+6. `run_lead`: `cli.py launch` starts the Qwen panes that hold an open task
+   (none on a first or fresh launch) and prints the lead's argv, NUL-separated.
+   `bin/mates` sets `@mates-lead-live` and runs `claude` as its child. If claude
+   exits with an error, a shell is left in the pane.
 
-`mates --fresh` starts a new Claude conversation and one Qwen pane; the
+`mates --fresh` starts a new Claude conversation and no Qwen pane; the
 worktrees and their work are kept. Each open task is closed first: its work goes
 on a `refs/mates/discarded/` ref, it is logged as `escalated`, and the task is
 cleared, so `mates add` never reopens a pane with an old task.
@@ -314,15 +315,18 @@ cleared, so `mates add` never reopens a pane with an old task.
   (`_claude_argv`). The prompt is `mates/lead.md`, then
   `mates/lead-lessons.md`, then `~/.claude/private.md` if readable
   (`_lead_prompt`).
-- A restore reopens every Qwen entry not closed, in the saved order, each
-  resuming the newest OpenCode session run in its worktree (`_qwen_entries`). A
-  fresh start opens pane 1 only.
+- A launch opens no Qwen pane by default: the lead opens one with `mates add`
+  when it has a task (`_qwen_entries`). A restore reopens only the open entries
+  that hold a task, in the saved order, each resuming the newest OpenCode
+  session run in its worktree. Every other entry is marked closed and kept in
+  the state for `mates add` to reuse.
 - A launch uses the runtime already built for HEAD's `.mates/runtime.sh` and
   never builds one (`_runtime`, `runtime.py:find_runtime`). When none is built
   for HEAD, a saved runtime is kept, with a warning.
-- `qwen warm` runs in the background so the model loads (`_warm`), worktrees
-  are made (`session.py:ensure_worktree`), and panes start 5 s apart, since one
-  repo's panes share OpenCode's database and race for it (`_split_qwens`,
+- When a pane will open, `qwen warm` runs in the background so the model loads
+  (`_warm`; a launch that opens none skips it), worktrees are made
+  (`session.py:ensure_worktree`), and panes start 5 s apart, since one repo's
+  panes share OpenCode's database and race for it (`_split_qwens`,
   `PANE_STAGGER_S`). Then the Qwen panes' heights are evened, the lead's saved
   width is restored, the state is saved and the reaper starts.
 

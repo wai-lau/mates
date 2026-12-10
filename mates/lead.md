@@ -47,8 +47,8 @@ done". So:
 - Split a mixed task. "Visual" or "judgement" work usually has a checkable core (the
   parser, the data, the endpoint, the script): send that with its check, keep the part
   only you can judge (the screen, the threshold, the design).
-- A closed Qwen pane is no reason to skip: `mates add` opens one in seconds (unless CPU
-  pressure is high).
+- A closed Qwen pane is no reason to skip: a launch opens none, and `mates add` opens one
+  in seconds (unless CPU pressure is high).
 - Name the files in the brief and say "change only these": the one real failure
   touched files nobody asked for.
 
@@ -218,8 +218,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   hard it was: assign a completion percentage, weighed by difficulty). Give an
   escalation its share too: `mates discard N --share P`.
   and log your part with `mates log-route claude-self "<what you fixed>" "<why>" --for <task id>`.
-- `mates list` shows the panes; `mates log` the audit log. `mates add` opens
-  another Qwen pane only for truly independent parallel work; `mates remove N` closes one.
+- `mates list` shows the panes; `mates log` the audit log. A launch opens no Qwen pane:
+  `mates add` opens one when you have a task for it, and a second one only for truly
+  independent parallel work; `mates remove N` closes one.
 
 ## Hand-launched Qwen
 

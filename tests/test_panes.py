@@ -27,6 +27,8 @@ def test_add_then_restore_has_two(m):
     assert (m.root / ".claude/worktrees/mates-qwen-2").is_dir() and "pane 2" in out
     st = m.state()
     assert [(q["n"], q["closed"]) for q in st["qwens"]] == [(1, False), (2, False)]
+    for q in st["qwens"]:  # a restore brings back the panes that hold an open task
+        q["task"] = {"id": f"t{q['n']}"}
     plan = cli.launch_plan(st, str(m.root), False, [])
     assert [q["n"] for q in plan["qwens"]] == [1, 2]
 
@@ -169,9 +171,10 @@ def test_list_shows_failed_pane(m):
 
 def test_list_after_window_gone_keeps_restore(m):
     """Final review I3: after a reboot (no tmux panes at all, no lead), `mates list` is
-    read-only, and the next restore still brings back every open entry."""
+    read-only, and the next restore still brings back every open entry that holds a task."""
     st = m.state()
-    st["qwens"].append(_q(str(m.root), 2))
+    st["qwens"][0]["task"] = {"id": "t1"}
+    st["qwens"].append(_q(str(m.root), 2, task={"id": "t2"}))
     session.save(str(m.root), st)
     m.no_panes()
     before = (session.STATE_DIR / f"{m.key}.json").read_bytes()

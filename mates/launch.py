@@ -131,21 +131,21 @@ def _claude_plan(st, root, restore, warnings):
 
 
 def _qwen_entries(st, root, restore, warnings):
-    if not restore:  # fresh: pane 1 with a new OpenCode session; the rest stay in the state, closed
-        q1 = next((q for q in st["qwens"] if q["n"] == 1), None)
-        if q1 is None:
-            q1 = cli._entry(root, 1)
-            st["qwens"].append(q1)
-        q1.update(closed=False, opencode_session=None)
-        for q in st["qwens"]:
+    """The Qwen panes a launch opens. None by default: the lead opens one with `mates add`
+    when it has a task for it (owner decision, 2026-12-10: no Qwen pane at launch). A restore
+    reopens only the panes that hold an open task, so that task's pane comes back; the
+    rest stay closed in the state, for `mates add` to reuse."""
+    entries = []
+    for q in st["qwens"]:
+        if restore and not q.get("closed") and q.get("task"):
+            entries.append(q)
+            continue
+        if not restore:
             q["task"] = None  # launch has kept each open task's work and logged it (_drop_open_tasks)
-            if q["n"] != 1:
-                q["closed"] = True
-        return [q1]
-    entries = [q for q in st["qwens"] if not q.get("closed")]
+            q["opencode_session"] = None
+        q["closed"] = True
     if not entries:
-        warnings.append("mates: no Qwen pane was open; opening pane 1")
-        return _qwen_entries(st, root, False, warnings)
+        return []
     order = [w["pane"] for w in st.get("widths", []) if w["pane"] != "lead"]
     entries.sort(key=lambda q: (order.index(q["n"]) if q["n"] in order else len(order), q["n"]))
     try:
@@ -413,9 +413,9 @@ def launch(args):
     else:
         import loadguard
         busy = loadguard.load_refusal()  # owner rule, 2026-11-29: no new Qwens if pressure is above 10%
-        if busy is None:
-            _warm(root)
         plan = launch_plan(old, root, fresh, claude_args, _runtime(root, warnings))
+        if busy is None and plan["qwens"]:
+            _warm(root)
         state, argv = plan["state"], plan["claude_argv"]
         warnings += plan["warnings"]
         if busy is not None:  # the lead starts alone; its planned panes stay closed for mates add

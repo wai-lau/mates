@@ -155,7 +155,7 @@ def test_launch_plan_keeps_a_hand_set_runtime(tmp_path):
     hand.mkdir()
     old = session.new_state(root)
     old["runtime"] = str(hand)
-    old["qwens"] = [_q(root, 1)]
+    old["qwens"] = [_q(root, 1, task={"id": "t"})]  # an open task: a restore reopens its pane
     plan = cli.launch_plan(old, root, False, [], runtime_dir=None)
     assert plan["state"]["runtime"] == str(hand)
     assert f"QWEN_RUNTIME={hand}" in plan["qwens"][0]["cmd"]
@@ -168,7 +168,7 @@ def test_launch_plan_built_runtime_wins_over_a_hand_set_one(tmp_path):
     hand.mkdir()
     old = session.new_state(root)
     old["runtime"] = str(hand)
-    old["qwens"] = [_q(root, 1)]
+    old["qwens"] = [_q(root, 1, task={"id": "t"})]  # an open task: a restore reopens its pane
     plan = cli.launch_plan(old, root, False, [], runtime_dir="/srv/rt/built")
     assert plan["state"]["runtime"] == "/srv/rt/built"
     assert "QWEN_RUNTIME=/srv/rt/built" in plan["qwens"][0]["cmd"]
@@ -178,7 +178,7 @@ def test_launch_plan_drops_a_hand_set_runtime_that_is_gone(tmp_path):
     root = _root(tmp_path)
     old = session.new_state(root)
     old["runtime"] = str(tmp_path / "deleted-rt")
-    old["qwens"] = [_q(root, 1)]
+    old["qwens"] = [_q(root, 1, task={"id": "t"})]  # an open task: a restore reopens its pane
     plan = cli.launch_plan(old, root, False, [], runtime_dir=None)
     assert plan["state"]["runtime"] is None and "QWEN_RUNTIME=" not in plan["qwens"][0]["cmd"]
     assert any("deleted-rt" in w for w in plan["warnings"])

@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 import cli
+import launch
 import layout
 import session
 
@@ -49,29 +50,27 @@ def test_launch_plan_fresh(tmp_path):
     assert "--resume" not in argv
     prompt = _after(argv, "--append-system-prompt")
     assert "[from Claude]" in prompt and not prompt.endswith("\n")
-    assert [(q["n"], q["worktree"]) for q in plan["qwens"]] == [(1, _wt(root, 1))]
-    cmd = plan["qwens"][0]["cmd"]
-    assert f"QWEN_ROOT={_wt(root, 1)}" in cmd and "QWEN_GIT_RO=1" in cmd and " -s " not in cmd
+    assert plan["qwens"] == []  # no Qwen pane until the lead runs mates add
     assert plan["warnings"] == []
     st = plan["state"]
     assert st["claude_session"] == sid
-    assert [(q["n"], q["closed"]) for q in st["qwens"]] == [(1, False)]
+    assert st["qwens"] == []
 
 
-def test_fresh_closes_entries_above_one(tmp_path):
+def test_fresh_closes_every_entry(tmp_path):
     root = _root(tmp_path)
     old = session.new_state(root)
     old["claude_session"] = "old-sid"
     _transcript(root, "old-sid", "mates r")
-    old["qwens"] = [_q(root, 1, opencode_session="ses_1", task={"id": "t"}), _q(root, 2), _q(root, 3)]
+    old["qwens"] = [_q(root, 1, opencode_session="ses_1", task={"id": "t"}), _q(root, 2),
+                    _q(root, 3, opencode_session="ses_3", task={"id": "u"})]
     plan = cli.launch_plan(old, root, True, [])
     assert _after(plan["claude_argv"], "--session-id") != "old-sid"
-    assert [q["n"] for q in plan["qwens"]] == [1]
-    assert " -s " not in plan["qwens"][0]["cmd"]
-    by_n = {q["n"]: q for q in plan["state"]["qwens"]}
-    assert (by_n[1]["closed"], by_n[1]["opencode_session"], by_n[1]["task"]) == (False, None, None)
-    assert by_n[2]["closed"] and by_n[3]["closed"]
-    assert old["qwens"][1]["closed"] is False  # the input is not changed
+    assert plan["qwens"] == []  # an open task does not bring its pane back on --fresh
+    st = {q["n"]: (q["closed"], q["opencode_session"], q["task"]) for q in plan["state"]["qwens"]}
+    assert st == {1: (True, None, None), 2: (True, None, None), 3: (True, None, None)}
+    # the input is not changed
+    assert old["qwens"][1]["closed"] is False and old["qwens"][0]["task"] == {"id": "t"}
 
 
 def test_launch_plan_restore(tmp_path):
@@ -81,8 +80,9 @@ def test_launch_plan_restore(tmp_path):
     old = session.new_state(root)
     old["claude_session"] = "sid-1"
     old["widths"] = [{"pane": "lead", "pct": 50}, {"pane": 3, "pct": 25}, {"pane": 1, "pct": 25}]
-    old["qwens"] = [_q(root, 1, opencode_session="ses_1"), _q(root, 2, closed=True),
-                    _q(root, 3, opencode_session="ses_3")]
+    old["qwens"] = [_q(root, 1, opencode_session="ses_1", task={"id": "t1"}),
+                    _q(root, 2, closed=True),
+                    _q(root, 3, opencode_session="ses_3", task={"id": "t3"})]
     plan = cli.launch_plan(old, root, False, [])
     argv = plan["claude_argv"]
     assert _after(argv, "--resume") == "sid-1" and "--session-id" not in argv
@@ -92,6 +92,59 @@ def test_launch_plan_restore(tmp_path):
     by_n = {q["n"]: q for q in plan["state"]["qwens"]}
     assert by_n[2]["closed"] and not by_n[1]["closed"] and not by_n[3]["closed"]
 
+
+
+def test_restore_reopens_only_the_panes_with_an_open_task(tmp_path):
+    root = _root(tmp_path)
+    old = session.new_state(root)
+    old["qwens"] = [_q(root, 1), _q(root, 2, task={"id": "t2"}), _q(root, 3, closed=True),
+                    _q(root, 4, task={"id": "t4"})]
+    plan = cli.launch_plan(old, root, False, [])
+    assert [q["n"] for q in plan["qwens"]] == [2, 4]
+    st = {q["n"]: (q["closed"], q["task"]) for q in plan["state"]["qwens"]}
+    assert st == {1: (True, None), 2: (False, {"id": "t2"}), 3: (True, None),
+                  4: (False, {"id": "t4"})}
+
+
+def test_restore_with_no_open_task_opens_no_pane(tmp_path):
+    root = _root(tmp_path)
+    old = session.new_state(root)
+    old["qwens"] = [_q(root, 1, opencode_session="ses_1"), _q(root, 2)]
+    plan = cli.launch_plan(old, root, False, [])
+    assert plan["qwens"] == [] and plan["warnings"] == []
+    # both closed, kept in the state for mates add
+    assert [(q["n"], q["closed"]) for q in plan["state"]["qwens"]] == [(1, True), (2, True)]
+
+
+def _launch(tmp_path, monkeypatch, old, *args):
+    """`mates launch` in a real repo with a stub tmux; returns (tmux calls, times the model
+    was warmed)."""
+    root = _repo(tmp_path / "repo")
+    log = _stub_tmux(tmp_path, monkeypatch)
+    warmed = []
+    monkeypatch.setattr(launch, "_warm", warmed.append)
+    if old is not None:
+        session.save(str(root), old(str(root)))
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("TMUX_PANE", "%0")
+    assert cli.main(["launch", *args]) == 0
+    return log.read_text(), len(warmed)
+
+
+def test_fresh_launch_opens_no_pane_and_does_not_warm(tmp_path, monkeypatch):
+    calls, warmed = _launch(tmp_path, monkeypatch, None)
+    assert "split-window" not in calls and "QWEN_ROOT=" not in calls and warmed == 0
+    assert session.load(str(tmp_path / "repo"))["qwens"] == []
+
+
+def test_restore_with_an_open_task_opens_its_pane_and_warms(tmp_path, monkeypatch):
+    def old(root):
+        st = session.new_state(root)
+        st["qwens"] = [_q(root, 1), _q(root, 2, task={"id": "t2"})]
+        return st
+    calls, warmed = _launch(tmp_path, monkeypatch, old)
+    splits = [c for c in calls.splitlines() if c.startswith("split-window")]
+    assert len(splits) == 1 and "mates-qwen-2" in splits[0] and warmed == 1
 
 def test_restore_prefers_newest_titled_transcript(tmp_path):
     root = _root(tmp_path)
@@ -109,7 +162,8 @@ def test_restore_missing_session_fresh(tmp_path):
     _oc_db(tmp_path, [("ses_2", _wt(root, 2))])
     old = session.new_state(root)
     old["claude_session"] = "gone-sid"
-    old["qwens"] = [_q(root, 1, opencode_session="ses_gone"), _q(root, 2, opencode_session="ses_2")]
+    old["qwens"] = [_q(root, 1, opencode_session="ses_gone", task={"id": "t1"}),
+                    _q(root, 2, opencode_session="ses_2", task={"id": "t2"})]
     plan = cli.launch_plan(old, root, False, [])
     argv = plan["claude_argv"]
     assert "--resume" not in argv and _after(argv, "--session-id") != "gone-sid"
@@ -128,9 +182,13 @@ def test_launch_plan_passes_claude_args(tmp_path):
 
 def test_launch_plan_runtime_reaches_every_pane(tmp_path):
     root = _root(tmp_path)
-    plan = cli.launch_plan(None, root, False, [], runtime_dir="/srv/rt/abc")
-    assert "QWEN_RUNTIME=/srv/rt/abc" in plan["qwens"][0]["cmd"]
+    old = session.new_state(root)
+    old["qwens"] = [_q(root, 1, task={"id": "t1"}), _q(root, 2, task={"id": "t2"})]
+    plan = cli.launch_plan(old, root, False, [], runtime_dir="/srv/rt/abc")
+    assert [q["n"] for q in plan["qwens"]] == [1, 2]
+    assert all("QWEN_RUNTIME=/srv/rt/abc" in q["cmd"] for q in plan["qwens"])
     assert plan["state"]["runtime"] == "/srv/rt/abc"
+    assert [q["runtime"] for q in plan["state"]["qwens"]] == ["/srv/rt/abc"] * 2
 
 
 def test_private_md_appended_when_readable(tmp_path):
@@ -288,12 +346,9 @@ def test_fresh_keeps_worktrees(tmp_path, monkeypatch, capsysbinary):
     argv = out.out.split(b"\0")
     assert argv[-1] == b"" and argv[0] == b"env" and b"--session-id" in argv
     st = session.load(str(root))
-    assert {q["n"]: q["closed"] for q in st["qwens"]} == {1: False, 2: True}
+    assert {q["n"]: q["closed"] for q in st["qwens"]} == {1: True, 2: True}  # kept for mates add
     calls = log.read_text()
-    assert "split-window -d -h -P -F #{pane_id} -t %0 -l 50%" in calls
-    assert f"QWEN_ROOT={wt1}" in calls
-    assert "wait-for -S mates-go-%1" in calls
-    assert f"set-option -p -t %1 @mates {session.repo_key(str(root))}:1" in calls
+    assert "split-window" not in calls and "QWEN_ROOT=" not in calls  # no Qwen pane opens
     assert f"set-option -p -t %0 @mates {session.repo_key(str(root))}:lead" in calls
     assert f"set-option -w -t %0 @mates-window {session.repo_key(str(root))}" in calls
 
@@ -303,7 +358,8 @@ def test_restore_reapplies_the_lead_width_and_stacks(tmp_path, monkeypatch, caps
     log = _stub_tmux(tmp_path, monkeypatch)
     old = session.new_state(str(root))
     old["widths"] = [{"pane": "lead", "pct": 40}, {"pane": 2, "pct": 30}, {"pane": 1, "pct": 30}]
-    old["qwens"] = [_q(str(root), 1), _q(str(root), 2)]  # the old side-by-side shape: must not crash
+    # the old side-by-side shape (must not crash); open tasks bring both panes back
+    old["qwens"] = [_q(str(root), 1, task={"id": "t1"}), _q(str(root), 2, task={"id": "t2"})]
     session.save(str(root), old)
     monkeypatch.chdir(root)
     monkeypatch.setenv("TMUX_PANE", "%0")
