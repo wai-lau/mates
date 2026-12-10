@@ -50,19 +50,22 @@ def test_under_a_week_writes_nothing(rt):
     assert _state(rt)["day"] == "2026-11-01"
 
 
-def test_a_week_on_lists_added_and_removed_under_your_checks(rt):
+def test_a_week_on_lists_added_and_removed_as_status_not_a_check(rt):
+    """Owner rule, 2026-12-10: the lead reviews the lessons itself; the list is status, not a
+    check."""
     rt.lessons.write_text(lessons(L1, L2))
     lessonsweek.weekly("2026-11-01")
     rt.lessons.write_text(lessons(L1, L3))
     item = lessonsweek.weekly("2026-11-08")
     text = rt.doc.read_text()
-    checks = text.split("## Your checks", 1)[1].split("## Offers", 1)[0]
-    assert item and item.strip() in checks and "None." not in checks
-    assert "**3. Lessons the retro changed, 2026-11-01 to 2026-11-08.**" in checks  # one running number
-    added, removed = checks.split("Added:", 1)[1].split("Retired or merged:", 1)
+    status = text.split("## Status that bears on the questions", 1)[1]
+    checks = text.split("## Your checks", 1)[1].split("##", 1)[0]
+    assert item and item.strip() in status and "Lessons the retro changed" not in checks
+    assert "**Lessons the retro changed, 2026-11-01 to 2026-11-08.**" in status  # not numbered
+    added, removed = status.split("Added:", 1)[1].split("Retired or merged:", 1)
     assert L3 in added and L2 not in added and L1 not in added
     assert L2 in removed and L1 not in removed and L3 not in removed
-    assert "strike" in checks
+    assert "The lead reviews these" in status
     assert "**1. A question?**" in text and "**2.** An offer." in text and "stuff" in text
     assert not text.startswith(DOC.split("Updated", 1)[0] + "Updated 2026-11-01 10:00")  # stamp moved
     assert _state(rt) == {"day": "2026-11-08", "lessons": [L1, L3]}
@@ -83,7 +86,8 @@ def test_no_doc_yet_makes_one(rt):
     rt.lessons.write_text(lessons(L1, L2))
     lessonsweek.weekly("2026-11-08")
     text = rt.doc.read_text()
-    assert "## Your checks" in text and "**1. Lessons the retro changed" in text and L2 in text
+    assert "## Status that bears on the questions" in text and L2 in text
+    assert "**Lessons the retro changed" in text
 
 
 def test_the_daily_retro_runs_the_weekly_review(rt):

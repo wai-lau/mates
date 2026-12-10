@@ -1,5 +1,8 @@
-"""The weekly lessons review: once a week the retro lists what it changed in the lessons under
-Your checks on the open-items page, so the owner can strike any lesson (owner rule, 2026-12-01).
+"""The weekly lessons review: once a week the retro lists what it changed in the lessons on the
+open-items page, so the owner can strike any lesson (owner rule, 2026-12-01). It goes under
+"Status that bears on the questions", not Your checks: the lead reviews the changes against its
+rules and strikes conflicts itself, and asks the owner to check only what it cannot (owner rule,
+2026-12-10).
 
 The retro still changes lessons unattended; this only shows the week's changes. The state file
 (`<retros>/lessons-week.json`) keeps the day of the last review and the lessons as they were."""
@@ -25,11 +28,12 @@ def _save(day, current):
     retro._write(_state_path(), json.dumps({"day": day, "lessons": current}) + "\n")
 
 
-def _item(n, since, day, added, gone):
-    out = f"**{n}. Lessons the retro changed, {since} to {day}.**\n\n"
+def _item(since, day, added, gone):
+    out = f"**Lessons the retro changed, {since} to {day}.**\n\n"
     out += "Added:\n\n" + ("".join(f"- {l}\n" for l in added) if added else "- none\n") + "\n"
     out += "Retired or merged:\n\n" + ("".join(f"- {l}\n" for l in gone) if gone else "- none\n") + "\n"
-    out += "Say which added lesson to strike, and the lead removes it from `mates/lead-lessons.md`.\n\n"
+    out += ("The lead reviews these against its rules and strikes any that conflict; say which "
+            "to strike if you want one gone.\n\n")
     return out
 
 
@@ -54,9 +58,8 @@ def weekly(day):
         return None
     doc = retro.SRC / retro.QUESTIONS_REL
     text = doc.read_text() if doc.exists() else DOC_SKELETON
-    n = max([int(x) for x in re.findall(r"^\*\*(\d+)\.", text, re.M)] or [0]) + 1
-    item = _item(n, since, day, added, gone)
-    text = retro._add_to(text, "Your checks", item, before="In progress")
+    item = _item(since, day, added, gone)
+    text = retro._add_to(text, "Status that bears on the questions", item, before="Paused")
     text = retro.renumber(text)
     text = re.sub(r"^Updated .*$", time.strftime("Updated %Y-%m-%d %H:%M"), text, count=1, flags=re.M)
     retro._write(doc, text)
