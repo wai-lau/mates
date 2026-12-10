@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-10 | A Claude follower start is refused when no slot is free or no model is named; open starts are listed with their ids in every repo with no age limit in `mates log`; a back-to-back row with 0 lead tokens says why. | Starts were logged at max 0, models changed between start and close, and dropped starts could not be found to close |
 | 2026-12-10 | Open-items docs list Open, then Offers, then Your checks, with one number running top to bottom; the retro keeps that order when it adds items. | Items for the owner to decide come before things to look at |
 | 2026-12-08 | `mates followers` counts the Claude followers still open in every repo against the max; every follower close records its tokens or says "unmeasured"; guard flags cover only Qwen's own changes, not the lead's commits since the send. | Each lead counted only its own followers (8 open against a max of 4), token counts were missing, and the lead's commits showed up as Qwen's flags |
 | 2026-12-07 | Qwen savings are not measured with a held-out slice of tasks. | Not worth routing real work away from Qwen to measure it |
