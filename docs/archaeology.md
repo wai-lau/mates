@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-10 | A launch opens no Qwen pane; the lead opens one with `mates add` when it has a task, and a restore reopens only panes that hold an open task. | No idle Qwen pane or model warm-up at every launch |
 | 2026-12-10 | The owner is asked to check only what the lead cannot check itself; the weekly list of lesson changes is a status note the lead reviews, not a check. | Checks the lead can run itself cost the owner time for nothing |
 | 2026-12-10 | A Claude follower start is refused when no slot is free or no model is named; open starts are listed with their ids in every repo with no age limit in `mates log`; a back-to-back row with 0 lead tokens says why. | Starts were logged at max 0, models changed between start and close, and dropped starts could not be found to close |
 | 2026-12-10 | Open-items docs list Open, then Offers, then Your checks, with one number running top to bottom; the retro keeps that order when it adds items. | Items for the owner to decide come before things to look at |
