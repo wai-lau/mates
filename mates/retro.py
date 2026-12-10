@@ -199,17 +199,7 @@ def _chat_prompt(day, chats):
 
 ANSWERED_REL = "docs/archaeology.md"
 QUESTIONS_REL = "OPEN-QUESTIONS.md"
-NONE_LINE = re.compile(r"^[ \t]*none\.?[ \t]*$", re.I | re.M)
-
-
-def _section(text, name):
-    """(start, end) of the body of the `## name` section in `text`, or None."""
-    m = re.search(r"^## " + re.escape(name) + r"[ \t]*\n", text, re.M)
-    if not m:
-        return None
-    nxt = re.search(r"^## ", text[m.end():], re.M)
-    return m.end(), m.end() + nxt.start() if nxt else len(text)
-
+from openitems import NONE_LINE, _section  # noqa: E402,F401  (moved; kept here)
 
 def _context():
     """What the retro must know before it proposes anything, each as data: the lead's rules, the
@@ -372,26 +362,14 @@ def append_proposals(day, proposals, fixes=()):
     text = _add_to(text, "Open", entries, before="Offers")
     found = f"(found by the daily retro for {day}; nothing was applied)"
     offers = "".join(f"**{n + i}.** {f.rstrip('.')} {found}\n\n" for i, f in enumerate(fixes, 1))
-    text = _add_to(text, "Offers", offers, before="Status that bears on the questions")
+    text = renumber(_add_to(text, "Offers", offers, before="Your checks"))
     stamp = time.strftime("Updated %Y-%m-%d %H:%M")
     text = re.sub(r"^Updated .*$", stamp, text, count=1, flags=re.M)
     _write(path, text)
 
 
-def _add_to(text, name, entries, before):
-    """Put `entries` at the end of the `## name` section (made, ahead of `## before` or at the end,
-    if missing), dropping the section's placeholder `None.` line."""
-    if not entries:
-        return text
-    span = _section(text, name)
-    if not span:
-        nxt = re.search(r"^## " + re.escape(before) + r"[ \t]*$", text, re.M)
-        at = nxt.start() if nxt else len(text)
-        return text[:at].rstrip("\n") + f"\n\n## {name}\n\n" + entries + (("\n" + text[at:]) if nxt else "")
-    body = NONE_LINE.sub("", text[span[0]:span[1]]).strip("\n")
-    body = ((body + "\n\n") if body else "") + entries
-    return text[:span[0]] + "\n" + body.rstrip("\n") + "\n" + ("\n" + text[span[1]:] if text[span[1]:] else "")
-
+# moved to openitems.py; kept reachable here
+from openitems import ITEM_SECTIONS, _add_to, _order_sections, renumber  # noqa: E402,F401
 
 def _group_list(entries):
     out = []

@@ -216,3 +216,17 @@ def test_log_route_back_to_back_rows_split_the_window_once(m):
     assert m.run("log-route", "claude-self", "two", "r")[0] == 0
     assert m.run("log-route", "claude-self", "three", "r")[0] == 0
     assert [x["lead_output"] for x in m.log()[-2:]] == [0, 0]
+
+
+def test_open_items_run_open_then_offers_then_checks_numbered_top_to_bottom():
+    """Owner rule, 2026-12-10: the open-items doc runs Open, Offers, Your checks, with one number
+    running through them."""
+    import retro
+    doc = ("# X\n\n## Open\n\n**2. A?**\n\n## Your checks\n\n**1. Look.**\n\n"
+           "## Offers\n\n**3.** Fix it.\n\n**4.** Fix that.\n\n## In progress\n\nrows\n")
+    out = retro.renumber(doc)
+    heads = [l for l in out.splitlines() if l.startswith("## ")]
+    assert heads == ["## Open", "## Offers", "## Your checks", "## In progress"]
+    order = ["**1. A?**", "**2.** Fix it.", "**3.** Fix that.", "**4. Look.**"]
+    assert [out.index(x) for x in order] == sorted(out.index(x) for x in order)
+    assert retro.renumber(out) == out  # already in order: unchanged
