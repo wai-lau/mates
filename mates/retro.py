@@ -306,8 +306,9 @@ def ask_claude(prompt):
                                timeout=CLAUDE_TIMEOUT_S, cwd=cwd, env=env)
     except (OSError, subprocess.TimeoutExpired, fsutil.UnsafeDir) as e:
         raise RetroError(f"claude did not run: {e}") from e
-    if r.returncode != 0:
-        raise RetroError(f"claude exited {r.returncode}: {r.stderr.strip()[-300:]}")
+    if r.returncode != 0:  # with JSON output claude puts its error on stdout, so show that too
+        why = (r.stderr.strip() or r.stdout.strip())[-300:]
+        raise RetroError(f"claude exited {r.returncode}: {why}")
     text = claudejson.parse(r.stdout)["result"].strip()
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
     try:

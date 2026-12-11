@@ -405,3 +405,14 @@ def test_rmtree_never_follows_links_and_handles_mode_000(tmp_path):
     assert not stage.exists()
     assert target.read_text() == "x"
     assert (target.stat().st_mode & 0o777) == 0o600
+
+
+def test_a_claude_failure_shows_its_stdout_error(rt):
+    """claude -p with JSON output reports an error on stdout, not stderr: the retro's message must
+    carry it (12-11: the retro failed with an empty 'claude exited 1:')."""
+    rt.line("2026-11-09")
+    stub = rt.t / "claude-stub"
+    err_json = '{"type":"result","is_error":true,"result":"BOOM-LIMIT"}'
+    stub.write_text(f"#!/bin/sh\necho '{err_json}'\nexit 1\n")
+    code, _, err = rt.run("--date", "2026-11-09")
+    assert code != 0 and "claude exited 1" in err and "BOOM-LIMIT" in err
