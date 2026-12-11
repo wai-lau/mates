@@ -955,11 +955,12 @@ window was used: `since the previous row`, `since the session began`, or
 `unmeasured` (no transcript found; the cost fields are then null). A `claude-self` row whose window spans over an hour (`LONG_WINDOW_S`) gets a warning to log the work in between first, so one small task does not carry hours of unlogged work; the row records that the warning fired as `long_window: true` (absent otherwise). A takeover's window starts before its Qwen task's
 closing line, since the lead fixes Qwen's diff before it discards. That
 window can include tokens a Qwen row already counted, so compare rows, do not
-sum them. A `claude-subagent` line also records `followers`: the `mates
-followers` switch (`on`, `off` or `endgame`) and the usage day (1-7) when it
-was logged. A follower logs `--outcome started` at launch and its close names
-that row with `--for`; while a started row is open, a same-route line without
-`--for` is refused, so no follower is counted twice. A takeover `--for` an
+sum them. A `claude-subagent` line also records `followers`: the `mates followers`
+switch (`on`, `off` or `endgame`), the usage day (1-7), whether Claude-first was in
+force (`claude_first`) and how far usage was under the pace line (`under_pace`, % of
+the week) when it was logged. A follower logs `--outcome started` at launch and its
+close names that row with `--for`; while a started row is open, a same-route line
+without `--for` is refused, so no follower is counted twice. A takeover `--for` an
 escalated Qwen task prints a pointer to `discard --fixed`. Two more stderr checks,
 neither of which refuses the row: a row whose summary equals this repo's previous
 row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint

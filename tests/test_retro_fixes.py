@@ -232,3 +232,14 @@ def test_open_items_run_open_then_offers_then_checks_numbered_top_to_bottom():
     order = ["**1. A?**", "**2.** Fix it.", "**3.** Fix that.", "**4. Look.**"]
     assert [out.index(x) for x in order] == sorted(out.index(x) for x in order)
     assert retro.renumber(out) == out  # already in order: unchanged
+
+
+def test_follower_rows_record_claude_first_and_the_margin(m, monkeypatch):
+    """The retro for 12-10 could not tell whether Claude-first was in force for a follower row."""
+    h = {"on": True, "day": 4, "endgame": False, "followers": 4, "claude_first": True,
+         "left": 33.27}
+    monkeypatch.setattr(usage, "read", lambda *a, **k: h)
+    code = m.run("log-route", "claude-subagent", "one-shot, opus", "small", "--model", "opus")[0]
+    assert code == 0
+    f = m.log()[-1]["followers"]
+    assert f["claude_first"] is True and f["under_pace"] == 33.3

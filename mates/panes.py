@@ -337,6 +337,11 @@ def _followers_now():
     rec = {"state": "endgame" if h.get("endgame") else "on" if h.get("on") else "off", "day": h.get("day")}
     if h.get("followers") is not None:
         rec["max"] = h["followers"]  # how many could run at once
+    # the retro for 12-10 could not tell whether Claude-first was in force for a follower row
+    if h.get("claude_first") is not None:
+        rec["claude_first"] = h["claude_first"]
+    if isinstance(h.get("left"), (int, float)):
+        rec["under_pace"] = round(h["left"], 1)  # % of the week's usage under the pace line
     if "why" in h:
         rec["why"] = h["why"]
     return rec
