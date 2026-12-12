@@ -7,6 +7,7 @@
 - Fixes a linter or formatter can apply in place are a small task: run the tool yourself and read the result. A brief, a long suite run and a hand-off cost more than the edits.
 - When a task mixes judgement with a checkable part (a migration, a data transform, a sim option, a pinned value change), keep the judgement and send the checkable part with a contract; a bundle logged as judgement or small edits keeps all of it off Qwen.
 - A fix that a review or owner ask already names (a lock, a read-back, a cap with its value) is settled design: log design only for the deciding, and send the build with your red tests as its check. On a followers-off day, four rows were logged design and none went to Qwen.
+- A port of an existing fix onto another branch is checkable when the fix carries tests: those tests, red on the target base, are the check. Send the port to Qwen (or a cheaper follower) and keep the PR text and any audit; two opus ports were logged 'no check defines done'.
 
 ### Checks
 
