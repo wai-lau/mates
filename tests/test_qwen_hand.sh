@@ -98,6 +98,18 @@ out=$(in_ "$T/repo" "$QWEN" shell -c 'ls -A kept-link sub/node_modules 2>&1; ech
 check "by hand, copy: a link in the checkout is never bound" '! grep -qx -e notes.txt -e pkg <<<"$out" && grep -qx end <<<"$out"'
 rm -rf "$T/repo/.venv" "$T/repo/data" "$T/repo/kept" "$T/repo/kept-secret" "$T/repo/kept-link" "$T/repo/sub/node_modules" "$T/nm" "$T/config/qwen/keep"
 
+# --- by hand, a bare qwen resumes the repo's last session (owner rule, 2026-12-11) ---------------
+# The stub OpenCode records its arguments in the hand worktree (the sandbox's /tmp is private).
+cp "$T/opencode" "$T/opencode.orig"
+printf '#!/bin/sh\necho "args:$*" > .oc-args\n' > "$T/opencode"
+( cd "$T/repo" && "$QWEN" ) >/dev/null 2>"$T/tui.err" < /dev/null
+check "by hand, bare qwen: OpenCode gets --continue" 'grep -qx "args:--continue" "$HW/.oc-args"'
+rm -f "$HW/.oc-args"
+( cd "$T/repo" && "$QWEN" -s ses_abc ) >/dev/null 2>>"$T/tui.err" < /dev/null
+check "by hand, qwen -s ID: passed as given, no --continue" \
+  'grep -qx "args:-s ses_abc" "$HW/.oc-args"'
+rm -f "$HW/.oc-args"; mv "$T/opencode.orig" "$T/opencode"
+
 
 [ $fail = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit $fail

@@ -450,5 +450,8 @@ SANDBOX_ENV=(OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1 OPENC
   OPENCODE_DISABLE_DEFAULT_PLUGINS=1 OPENCODE_DISABLE_CLAUDE_CODE=1 "OPENCODE_CONFIG_CONTENT=$cfg"
   OPENCODE_TUI_CONFIG=/opt/qwen-tui/tui.json)
 echo "qwen: OpenCode on $MODEL at http://$host, sandboxed (first reply is slow while the model loads)" >&2
+# By hand, a bare `qwen` resumes the repo's last OpenCode session (owner rule, 2026-12-11);
+# any arguments (a session id, /new in the TUI) and mates panes are left as they are.
+if by_hand && [ $# -eq 0 ]; then set -- --continue; fi
 rc=0; run_sandboxed "$host" opencode "$@" || rc=$?
 hand_note; exit $rc
