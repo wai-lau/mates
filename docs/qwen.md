@@ -23,6 +23,9 @@ one), and no GPU lock of its own, so a check never loads the GPU or touches hosa
 aider is gone (Wai retired it, 2026-11-10); OpenCode is the only agent.
 `~/.local/state/qwen/aider/` from earlier runs is left where it is.
 
+Run by hand with no arguments, `qwen` resumes the repo's last OpenCode session
+(`--continue`); `qwen -s <id>` opens a given one, and `/new` in the TUI starts fresh.
+
 Environment overrides:
 
 | Variable | Effect |
@@ -30,6 +33,8 @@ Environment overrides:
 | `QWEN_MODEL` | model (default `qwen4-35b-a3b-heretic:iq4xs`) |
 | `QWEN_CTX` | context length OpenCode is told (default 131072, the model's own `num_ctx`) |
 | `QWEN_OPENCODE` | path to the OpenCode binary |
+| `QWEN_MIN_RAM_MB` | a new server refuses to start under this much available RAM (default 12288) |
+| `QWEN_STOP_ANYWAY=1` | `qwen stop` stops the server even while a live qwen session uses it |
 | `QWEN_GIT_RO=1` | the whole git folder and a worktree's `.git` file are read-only: `git status` and `git diff` work; add, commit, ref and object writes fail, and the worktree cannot be pointed at another git folder. mates panes and `mates check` always set it. Any value but empty or `0` turns it on |
 | `QWEN_ROOT=<dir>` | the repo top to mount, instead of finding it from the current folder; the current folder must be inside it. mates sets it for every launch and check |
 | `QWEN_RUNTIME=<dir>` | `<dir>` is mounted read-only at the same path; its `env` file's `KEY=VALUE` lines (same filter as `mates/runtime.py`) are set inside, and a `PATH=` line goes in front of the sandbox PATH. A folder holding your home, or a secret path, is refused |
