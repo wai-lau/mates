@@ -66,6 +66,17 @@ key() { printf %s "$T/$1" | sed 's/[^A-Za-z0-9]/-/g'; }
 count() { grep -c "^$1 " "$T/$2.log" 2>/dev/null || true; }
 tagged() { tx list-panes -a -F $'#{pane_id}\t#{@mates}' | awk -F'\t' -v k="$1" '$2 == k { print $1 }'; }
 mates_windows() { tx list-windows -a -F $'#{window_id}\t#{@mates-window}' | awk -F'\t' -v k="$1" '$2 == k { print $1 }'; }
+# A saved state with Qwen pane 1 holding an open task: a launch restores that pane. A fresh
+# launch opens no Qwen pane (the lead opens one with mates add), so a case about a Qwen pane
+# seeds this first.
+seedq() {
+  python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import session
+root = sys.argv[2]; st = session.new_state(root)
+st["qwens"] = [{"n": 1, "worktree": root + "/.claude/worktrees/mates-qwen-1",
+                "branch": "mates/qwen-1", "opencode_session": None, "closed": False,
+                "task": {"id": "t1"}, "idle_since": None}]
+session.save(root, st)' "$HERE/mates" "$T/$1"
+}
 waitfor() { local i; for i in $(seq 100); do eval "$1" && return 0; sleep 0.1; done; return 1; }
 
 fail=0
@@ -76,8 +87,21 @@ check() { local name=$1; shift; if eval "$*"; then ok "$name"; else bad "$name";
 # the server, with a pane that keeps it up between tests
 tx new-session -d -s keep -x 200 -y 50 "sleep 600"
 
-# --- test_one_pane_window_reused ----------------------------------------------------
-mkrepo r1; K1=$(key r1)
+# --- a fresh launch opens the lead only: no Qwen pane until the lead has a task -----------
+mkrepo r0; K0=$(key r0)
+tx new-session -d -s t0 -x 200 -y 50 -c "$T/r0" "$MATES"
+waitfor '[ "$(count r0 claude)" = 1 ] && [ -s "$HOME/.claude/mates/sessions/$K0.json" ]'
+sleep 1  # time enough for a Qwen pane to open, were one going to
+check "fresh launch: the lead pane only, no Qwen pane" \
+  '[ "$(tx list-panes -t t0 | wc -l)" = 1 ] && [ -z "$(tagged "$K0:1")" ] &&
+   ! grep -q "^r0 " "$T/qwen.log" 2>/dev/null'
+check "fresh launch: state saved with the lead's session id and no Qwen entry" \
+  'python3 -c "import json,sys; s=json.load(open(sys.argv[1]))
+sys.exit(not (s[\"claude_session\"] and s[\"qwens\"] == []))" \
+   "$HOME/.claude/mates/sessions/$K0.json"'
+
+# --- test_one_pane_window_reused (a restore: the pane holding an open task comes back) ------
+mkrepo r1; K1=$(key r1); seedq r1
 tx new-session -d -s t1 -x 200 -y 50 -c "$T/r1" "$MATES"
 W1=$(tx display -p -t t1 '#{window_id}'); P1=$(tx display -p -t t1 '#{pane_id}')
 waitfor '[ "$(count r1 claude)" = 1 ] && [ "$(count r1 qwen)" = 1 ]'
@@ -95,7 +119,7 @@ check "state saved with the lead's session id" \
   'python3 -c "import json,sys; s=json.load(open(sys.argv[1])); sys.exit(not (s[\"claude_session\"] and [q[\"n\"] for q in s[\"qwens\"]] == [1]))" "$HOME/.claude/mates/sessions/$K1.json"'
 
 # --- test_two_pane_window_gets_new_window --------------------------------------------
-mkrepo r2; K2=$(key r2)
+mkrepo r2; K2=$(key r2); seedq r2
 tx new-session -d -s t2 -x 200 -y 50 -c "$T/r2" "sleep 600"
 W2=$(tx display -p -t t2 '#{window_id}')
 tx split-window -h -t "$W2" -c "$T/r2" "$MATES; exec sleep 600"
@@ -115,7 +139,7 @@ check "second mates: no second lead or Qwen, no split" \
   '[ "$(count r1 claude)" = 1 ] && [ "$(count r1 qwen)" = 1 ] && [ "$(tx list-panes -t t3 | wc -l)" = 1 ] && [ "$(mates_windows "$K1" | wc -l)" = 1 ]'
 
 # --- test_exited_lead_restarted -------------------------------------------------------
-mkrepo r4; K4=$(key r4)
+mkrepo r4; K4=$(key r4); seedq r4
 tx new-session -d -s t4 -x 200 -y 50 -c "$T/r4" "$MATES"
 waitfor '[ "$(count r4 claude)" = 1 ] && [ -n "$(tagged "$K4:1")" ]'
 L4=$(tagged "$K4:lead"); Q4=$(tagged "$K4:1")
@@ -131,7 +155,7 @@ check "exited lead: Qwen pane left alone (same pane, qwen started once)" \
 check "exited lead: the lead is live again" 'waitfor "[ \"\$(tx show-options -pqv -t $L4 @mates-lead-live)\" = 1 ]"'
 
 # claude exited 0, so its pane closed: a new lead pane opens on the left of the Qwen pane
-mkrepo r7; K7=$(key r7)
+mkrepo r7; K7=$(key r7); seedq r7
 tx new-session -d -s t7 -x 200 -y 50 -c "$T/r7" "$MATES"
 waitfor '[ "$(count r7 claude)" = 1 ] && [ -n "$(tagged "$K7:1")" ]'
 Q7=$(tagged "$K7:1"); W7=$(mates_windows "$K7")
@@ -158,7 +182,7 @@ check "failing claude: mouse reporting is switched off for the shell" \
   '[ "$(tx display -p -t "$P5" "#{mouse_any_flag}#{mouse_standard_flag}#{mouse_sgr_flag}")" = 000 ]'
 
 # --- test_failed_qwen_pane_not_closed -------------------------------------------------
-mkrepo r6; K6=$(key r6)
+mkrepo r6; K6=$(key r6); seedq r6
 touch "$T/ctl/r6.qwen-fail"
 tx new-session -d -s t6 -x 200 -y 50 -c "$T/r6" "$MATES"
 waitfor '[ -n "$(tagged "$K6:1")" ] && [ "$(tx show-options -pqv -t "$(tagged "$K6:1")" @mates-failed)" = 1 ]'
@@ -197,7 +221,7 @@ check "started lead gone: the stale pid is cleared" 'waitfor "[ -z \"\$(tx show-
 mkrepo r9; K9=$(key r9)
 mkdir -p "$T/home/.claude/themes"; echo '{}' > "$T/home/.claude/themes/pane-999999999.json"
 tx new-session -d -s t9 -x 200 -y 50 -c "$T/r9" "$MATES"
-waitfor '[ "$(count r9 claude)" = 1 ] && [ -n "$(tagged "$K9:1")" ]'
+waitfor '[ "$(count r9 claude)" = 1 ] && [ -n "$(tagged "$K9:lead")" ]'
 L9=$(tagged "$K9:lead")
 MP=""  # bin/mates itself (claude's parent), which names the restart file after its own pid
 for p in $(pgrep -f -- "$MATES"); do
