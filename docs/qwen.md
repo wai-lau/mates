@@ -27,7 +27,7 @@ Environment overrides:
 
 | Variable | Effect |
 |---|---|
-| `QWEN_MODEL` | model (default `qwen3.8-27b-turbo-heretic:mtp-iq4xs`) |
+| `QWEN_MODEL` | model (default `qwen4-35b-a3b-heretic:iq4xs`) |
 | `QWEN_CTX` | context length OpenCode is told (default 131072, the model's own `num_ctx`) |
 | `QWEN_OPENCODE` | path to the OpenCode binary |
 | `QWEN_GIT_RO=1` | the whole git folder and a worktree's `.git` file are read-only: `git status` and `git diff` work; add, commit, ref and object writes fail, and the worktree cannot be pointed at another git folder. mates panes and `mates check` always set it. Any value but empty or `0` turns it on |

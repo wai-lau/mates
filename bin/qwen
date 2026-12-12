@@ -51,7 +51,7 @@
 # server and each OpenCode run hold a lock in $STATE/locks/<pid>; while one is live, hosaka
 # starts nicole-only and refuses homo.
 #
-# env: QWEN_MODEL (default qwen3.8-27b-turbo-heretic:mtp-iq4xs), QWEN_CTX (default 131072),
+# env: QWEN_MODEL (default qwen4-35b-a3b-heretic:iq4xs), QWEN_CTX (default 131072),
 #      QWEN_OPENCODE (OpenCode binary), QWEN_GIT_RO=1 (read-only git),
 #      QWEN_ROOT=<dir> (the repo top to mount; the cwd must be inside it; mates sets it),
 #      QWEN_CHECK_DIR=<dir> (exec only: mount just <dir>, at /work/check, and no repo; it and
@@ -65,11 +65,12 @@
 # shellcheck disable=SC2015  # `cond && [ -d x ] || die`: the die on either failure is the point
 set -euo pipefail
 
-MODEL=${QWEN_MODEL:-qwen3.8-27b-turbo-heretic:mtp-iq4xs}
+MODEL=${QWEN_MODEL:-qwen4-35b-a3b-heretic:iq4xs}  # 2026-12-11; the 27B turbo stays installed
 CTX=${QWEN_CTX:-131072}  # 128K: a 4-bit cache, tested 2026-12-01 (docs/models.md)
 # What OpenCode's status line shows for the model: short, still accurate (Wai: the full
 # id plus provider name was too long for a phone-width pane).
 case $MODEL in
+  qwen4-35b-a3b-heretic:*) LABEL=qwen4-35b-a3b ;;
   qwen3.8-27b-turbo-heretic:*) LABEL=qwen3.8-27b-turbo ;;
   *) LABEL=${MODEL%%:*} ;;
 esac

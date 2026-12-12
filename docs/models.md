@@ -16,6 +16,19 @@ table below is that first round (64K context then); the live setup is 4-bit at
 
 ## Current pick
 
+**`qwen4-35b-a3b-heretic:iq4xs`** (since 2026-12-11), 128K context with a 4-bit context cache.
+
+- Source: aimeri's uncensored (Heretic) Qwen4-35B-A3B, quant `IQ4_XS` (28.9 GB); Modelfile in
+  `ollama/`, with the official library's tool-call renderer and parser.
+- A mixture of experts with about 3B active weights: 12.6 GB sits on the cards and about 11 GB in
+  RAM, so a new server refuses to start under 12 GB of available RAM (`QWEN_MIN_RAM_MB`).
+- Chosen over the 27B turbo for speed: 4-6 times faster writing at the same recall, measured
+  under normal load (section "Qwen4-35B-A3B against the current pick" below).
+- Uncensored, so it may answer anything; every request goes to local Ollama, and its sandbox
+  has no network.
+
+### Before: the 27B turbo (2026-11-10 to 2026-12-11)
+
 **`qwen3.8-27b-turbo-heretic:mtp-iq4xs`**, 128K context with a 4-bit context cache (64K, 8-bit until 2026-11-30, then 96K until 2026-12-01; tests below).
 
 - Source: DavidAU's merge "Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX", quant `MTP-IQ4_XS` (17.03 GB).
@@ -24,7 +37,7 @@ table below is that first round (64K context then); the live setup is 4-bit at
 
 ## Measurements
 
-Only the turbo model is still installed (2026-11-10); the other rows are history.
+Of these rows only the turbo model is still installed (2026-11-10); the others are history.
 
 | Model (Ollama name) | File | Context | On CPU | Output tok/s | Prompt tok/s | Probe |
 |---|---|---|---|---|---|---|
@@ -154,6 +167,8 @@ time; Qwen is slower, but no longer squeezed.
 
 
 ## Qwen4-35B-A3B against the current pick (2026-12-11)
+
+Result: switched to the 4-bit build (owner decision, 2026-12-11).
 
 Uncensored (heretic) Qwen4-35B-A3B builds from `aimeri/Qwen4-35B-A3B-heretic-uncensored-GGUF`,
 fetched with curl, checked against the repo's sha256, and built into Ollama 0.40.22 with the

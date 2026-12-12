@@ -14,6 +14,20 @@ find_server() {
   return 1
 }
 
+# The coding model (Qwen4-35B-A3B, an MoE) keeps about 11 GB of its weights in RAM, so a new
+# server refuses to start under QWEN_MIN_RAM_MB of available RAM (default 12288) rather than
+# push other apps into swap (owner decision, 2026-12-11: switch with a load guard).
+# QWEN_MEMINFO overrides /proc/meminfo for tests.
+ram_ok() {
+  local need=${QWEN_MIN_RAM_MB:-12288} avail
+  avail=$(awk '/^MemAvailable:/{print int($2/1024)}' "${QWEN_MEMINFO:-/proc/meminfo}" 2>/dev/null)
+  [ -n "$avail" ] || return 0  # unreadable: fail open
+  [ "$avail" -ge "$need" ] && return 0
+  echo "qwen: only ${avail} MB of RAM available, the model needs ${need} MB free; close an app" \
+    "(qBittorrent, a browser) and try again, or set QWEN_MIN_RAM_MB to override" >&2
+  return 1
+}
+
 # Find-or-start runs under flock on $STATE/server.lock, so `qwen warm` and a pane's qwen
 # starting together wait for one server instead of each starting their own.
 start_server() {
@@ -21,6 +35,7 @@ start_server() {
   exec {lk}>> "$STATE/server.lock"
   flock -w 120 "$lk" || die "another qwen held the server lock for 2 minutes ($STATE/server.lock)"
   if host=$(find_server); then exec {lk}>&-; echo "$host"; return; fi
+  ram_ok || exit 1
   # Qwen takes the 5070 Ti from Charlie only; nicole (GTX 1660) keeps serving: a lock must exist before hosaka
   # restarts, so it comes up nicole-only (hosaka scripts/start_server.sh); a TUI run already holds one ($$).
   # LLAMA_ARG_FIT_TARGET, MiB left free per card (5070 Ti first): 1536 keeps ~1.4 GB for the screens; 4096 on the 1660 for nicole (0.9 GB) and warrz's Whisper subtitles (int8, about 2.5 GB), owner decision 2026-12-01.

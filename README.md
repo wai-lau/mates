@@ -31,11 +31,11 @@ that spills to CPU no longer risks an OOM kill; it only gets slower (see
 
 | Piece | What |
 |---|---|
-| Runtime | Ollama 0.40.16, system service on `127.0.0.1:11434` (settings in `/etc/systemd/system/ollama.service.d/override.conf`) |
-| Coding model | `qwen3.8-27b-turbo-heretic:mtp-iq4xs`, 128K context (why: `docs/models.md`) |
+| Runtime | Ollama 0.40.22, system service on `127.0.0.1:11434` (settings in `/etc/systemd/system/ollama.service.d/override.conf`) |
+| Coding model | `qwen4-35b-a3b-heretic:iq4xs`, 128K context (why: `docs/models.md`); the 27B turbo stays installed |
 | Coding agent | OpenCode 1.19.5 (`~/.local/opt/opencode-1.19.5/`), run through `qwen` inside a bubblewrap sandbox |
 | Old default | `gpt-oss:20b` (still installed: emet's extractor and hosaka use it, with `nomic-embed-text`) |
-| Model definition | `ollama/qwen3.8-27b-turbo-heretic-mtp-iq4xs.Modelfile` |
+| Model definition | `ollama/qwen4-35b-a3b-heretic-iq4xs.Modelfile` (earlier: `ollama/qwen3.8-27b-turbo-heretic-mtp-iq4xs.Modelfile`) |
 
 `qwen` runs its own private Ollama server on a free port (found again by
 reading its process environment, never a fixed number); a restarted server
@@ -140,7 +140,7 @@ prints a warning and lets the commit or push through.
 
 ```
 qwen stop
-ollama rm qwen3.8-27b-turbo-heretic:mtp-iq4xs
+ollama rm qwen4-35b-a3b-heretic:iq4xs qwen3.8-27b-turbo-heretic:mtp-iq4xs
 rm -rf ~/.local/opt/opencode-* ~/.config/qwen ~/.local/state/qwen ~/.local/state/mates ~/.claude/mates
 rm ~/bin/mates ~/bin/claud
 rm ~/bin/qwen

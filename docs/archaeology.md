@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-11 | Qwen panes and hand-launched qwen use `qwen4-35b-a3b-heretic:iq4xs` (Qwen4-35B-A3B, 4-bit, uncensored); a new Qwen server refuses to start under 12 GB of available RAM; the 27B turbo stays installed. WSL gets 36 GB of the 48. | Measured under normal load: 4-6 times faster writing with the same recall; the MoE keeps about 11 GB in RAM |
 | 2026-12-10 | A launch opens no Qwen pane; the lead opens one with `mates add` when it has a task, and a restore reopens only panes that hold an open task. | No idle Qwen pane or model warm-up at every launch |
 | 2026-12-10 | The owner is asked to check only what the lead cannot check itself; the weekly list of lesson changes is a status note the lead reviews, not a check. | Checks the lead can run itself cost the owner time for nothing |
 | 2026-12-10 | A Claude follower start is refused when no slot is free or no model is named; open starts are listed with their ids in every repo with no age limit in `mates log`; a back-to-back row with 0 lead tokens says why. | Starts were logged at max 0, models changed between start and close, and dropped starts could not be found to close |

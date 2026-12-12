@@ -1,0 +1,17 @@
+# GGUF: Qwen4-35B-A3B-heretic-uncensored-IQ4_XS.gguf from the Hugging Face repo
+# aimeri/Qwen4-35B-A3B-heretic-uncensored-GGUF,
+# saved as ~/.cache/mates-models/qwen4-heretic-iq4xs.gguf
+# sha256 45383eb028a851895d6f8839e3891f203b727633525465818bca7034558cbf91 (check before creating)
+# then: ollama create qwen4-35b-a3b-heretic:iq4xs -f this file (edit the path below to yours)
+# Renderer, parser and sampling follow the official library qwen4:35b-a3b (2026-12-11); without
+# them OpenCode's tool calls break. Measured against the 27B turbo in docs/models.md.
+FROM /home/wai/.cache/mates-models/qwen4-heretic-iq4xs.gguf
+RENDERER qwen4
+PARSER qwen4
+PARAMETER temperature 1
+PARAMETER top_k 20
+PARAMETER top_p 0.95
+PARAMETER min_p 0
+PARAMETER presence_penalty 0
+PARAMETER repeat_penalty 1
+PARAMETER num_ctx 131072
