@@ -152,3 +152,27 @@ loaded, it squeezed the card and Qwen fell to 0.4-3 tokens/s. The owner chose to
 it costs Qwen about 11 layers: 41 of 66 on the GPUs instead of 52, measured at load. Subtitles run any
 time; Qwen is slower, but no longer squeezed.
 
+
+## Qwen4-35B-A3B against the current pick (2026-12-11)
+
+Uncensored (heretic) Qwen4-35B-A3B builds from `aimeri/Qwen4-35B-A3B-heretic-uncensored-GGUF`,
+fetched with curl, checked against the repo's sha256, and built into Ollama 0.40.22 with the
+official library's `RENDERER qwen4` / `PARSER qwen4` and sampling (without them OpenCode's tool
+calls break). Ollama's own `qwen4:35b-a3b` is 36 GB at 4-bit and was not tried. Each model ran
+with the owner's usual apps open, mates' server settings (128K, q4_0 cache, 4 GB kept on the
+1660) and a watchdog that stops the server under 2 GB free RAM; it never fired. WSL had 35 GB.
+Coding probe: fix two bugs in a scratch repo through `qwen shell` + `opencode run`, then run its
+test. Recall: 12 four-digit codes spread through filler, all asked back. Kit:
+`.archaeology/model-test/` (local).
+
+| Model | File | Probe | Recall 20K / 60K | Writes (tok/s) | Reads (tok/s) | Placement |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B turbo heretic (current) | 17 GB | pass, 194 s | 12/12, 12/12 | 3.5-5.0 | 254-326 | 42/66 layers on the cards |
+| Qwen4 heretic IQ4_XS (4-bit) | 29 GB | pass, 212 s | 12/12, 12/12 | 21-22 | 457-838 | 12.6 GB cards, 11 GB RAM |
+| Qwen4 heretic IQ2_M (2-bit) | 22 GB | pass, 197 s | 12/12, **1/12** | 18-78 | 165-3961 | all on the cards |
+
+- The 4-bit build writes 4-6 times faster and reads 2-3 times faster with the same recall; the
+  lowest free RAM during its run was 24.5 GB.
+- The 2-bit build lost 11 of 12 facts at 60K: 2-bit is out.
+- Probe times are mostly model load; the probe is a toy, so no real mates task was run yet.
+- At 28 GB (before the cap went to 36) the current model wrote 2.2 tok/s and recalled 12/12.
