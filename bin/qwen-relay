@@ -3,7 +3,9 @@
 
   qwen-relay out --sock S --to 127.0.0.1:PORT [--slots DIR [--priority]]
                                                    (outside: unix socket -> Ollama, chat API only)
-  qwen-relay in  --sock S --listen 127.0.0.1:11434 (inside, no network: TCP -> unix socket)
+  qwen-relay in  --sock S --listen 127.0.0.1:11434 (inside, no network: TCP -> unix socket;
+                                                   outside for `qwen serve`: host port -> socket)
+  qwen-relay expose --sock S --to 127.0.0.1:PORT   (inside `qwen serve`: socket -> OpenCode)
   qwen-relay clip --sock S --run PROG               (outside: each connection's bytes -> PROG's stdin)
   qwen-relay egress --sock S [--web]                (outside: HTTPS proxy for a runtime build;
                                                     --web: for a hand-launched qwen)
@@ -42,6 +44,7 @@ import ipaddress
 import os
 import re
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -335,6 +338,19 @@ def ready_socket(path):
     return s
 
 
+async def open_own_socket(path):
+    """Connect to the unix socket at `path`, never through a symlink: `qwen serve` makes the
+    socket inside the sandbox, where Qwen could swap it for a link to some host socket. The
+    O_PATH fd pins the inode the check saw, so the connect cannot be raced onto another file."""
+    fd = os.open(path, os.O_PATH | os.O_NOFOLLOW)
+    try:
+        if not stat.S_ISSOCK(os.fstat(fd).st_mode):
+            raise OSError(f"not a socket: {path}")
+        return await asyncio.open_unix_connection(f"/proc/self/fd/{fd}")
+    finally:
+        os.close(fd)
+
+
 async def pipe(r, w):
     try:
         while (b := await r.read(65536)):
@@ -348,7 +364,7 @@ async def pipe(r, w):
 
 async def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["in", "out", "clip", "egress"])
+    ap.add_argument("mode", choices=["in", "out", "clip", "egress", "expose"])
     ap.add_argument("--sock", required=True)
     ap.add_argument("--to")
     ap.add_argument("--listen")
@@ -428,12 +444,26 @@ async def main():
             await forward(raw, w, chat and follower)
 
         srv = await asyncio.start_unix_server(handle, sock=ready_socket(a.sock), limit=MODEL_HEAD_MAX + 1)
+    elif a.mode == "expose":
+        # Plain bytes to OpenCode's own port inside the sandbox (no model-route filter: the
+        # whole OpenCode API is what the TUI and the web page drive).
+        host, port = a.to.rsplit(":", 1)
+
+        async def handle(r, w):
+            try:
+                ur, uw = await asyncio.open_connection(host, int(port))
+            except OSError:
+                w.close()
+                return
+            await asyncio.gather(pipe(r, uw), pipe(ur, w))
+
+        srv = await asyncio.start_unix_server(handle, sock=ready_socket(a.sock))
     else:
         host, port = a.listen.rsplit(":", 1)
 
         async def handle(r, w):
             try:
-                ur, uw = await asyncio.open_unix_connection(a.sock)
+                ur, uw = await open_own_socket(a.sock)
             except OSError:
                 w.close()
                 return

@@ -11,6 +11,8 @@
 #   qwen opencode-dir      print this repo's OpenCode state folder (shared by its worktrees)
 #   qwen sandbox-test      print what the sandbox can and cannot reach (no agent)
 #   qwen shell [bash args] a bash inside the sandbox (no agent), to look around
+#   qwen serve [--port N]  OpenCode's server, sandboxed, on host 127.0.0.1:N (default 4096), for /oc
+#   qwen attach [args]     the TUI attached to that server: TUI and web share a live session
 #
 # The sandbox (owner rule: always run Qwen in a bwrap, whatever the setup):
 #   - sees the current git repo read-write (plus its git dir if that lives
@@ -96,6 +98,7 @@ cleanup() {
   [ -z "$RUN" ] || rm -rf -- "$RUN" "$RUN.pid"
   [ -z "$DTMP" ] || rm -rf -- "$DTMP"
   [ -z "$LOCK" ] || rm -f -- "$LOCK"
+  declare -F serve_cleanup >/dev/null && serve_cleanup
   return 0
 }
 trap cleanup EXIT
@@ -107,6 +110,8 @@ HOSAKA_STATE=${XDG_STATE_HOME:-$HOME/.local/state}/hosaka
 free_port() { local o; o=$(cat "$STATE/server.port" 2>/dev/null); python3 -I -c 'import socket,sys; o=int(sys.argv[1]) if sys.argv[1].isdigit() else 0; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", o if o and socket.socket().connect_ex(("127.0.0.1", o)) else 0)); print(s.getsockname()[1])' "$o" | tee "$STATE/server.port"; }
 # shellcheck source-path=SCRIPTDIR source=qwen-server.sh
 . "$HERE/qwen-server.sh"  # private Ollama server functions (find, start, stop, charlie status)
+# shellcheck source-path=SCRIPTDIR source=qwen-serve.sh
+. "$HERE/qwen-serve.sh"  # qwen serve / qwen attach
 
 # This repo's OpenCode state folder: $STATE/opencode/<key>, the key being the main
 # checkout's path (the parent of the shared git dir, so worktrees share it) with every
@@ -252,6 +257,7 @@ run_sandboxed() {
       python3 -I "$HERE/qwen-relay" clip --sock "$RUN/clip.sock" --run "$(command -v pbcopy)" & CLIP=$!
     fi
     for _ in $(seq 50); do [ -S "$RUN/ollama.sock" ] && { [ -z "$net" ] || [ -S "$RUN/web.sock" ]; } && break; sleep 0.1; done
+    [ -z "$QSERVE_PORT" ] || serve_outside
   fi
   # --new-session would block terminal keystroke injection (TIOCSTI), but it also detaches the
   # terminal, so the agent never sees pane resizes (SIGWINCH). The kernel already blocks TIOCSTI
@@ -319,6 +325,7 @@ run_sandboxed() {
     mask_secrets "$mnt" "$gitdir"
     if [ -n "$HAND_SRC" ]; then bind_usable "$HAND_SRC" "$top"; fi  # her tool and kept folders, read-only
   fi
+  serve_args
   A+=("${renv[@]}" --chdir "$cwd"); local cap=()  # memory and process caps: a runaway or fork bomb in here cannot take the machine
   systemd-run --user --scope --quiet true 2>/dev/null && cap=(systemd-run --user --scope --quiet -p "MemoryMax=${QWEN_MEM_MAX:-16G}" -p "TasksMax=${QWEN_TASKS_MAX:-8192}")
   "${cap[@]}" bwrap "${A[@]}" -- /bin/bash -c '
@@ -329,6 +336,17 @@ run_sandboxed() {
     if [ -n "${QWEN_WEB:-}" ]; then
       python3 /opt/qwen-relay in --sock /run/qwen/web.sock --listen 127.0.0.1:3128 2>/dev/null &
       for _ in $(seq 50); do (exec 3<>/dev/tcp/127.0.0.1/3128) 2>/dev/null && break; sleep 0.1; done
+    fi
+    if [ -n "${QWEN_EXPOSE:-}" ]; then
+      python3 /opt/qwen-relay expose --sock /run/qwen/oc.sock \
+        --to "127.0.0.1:$QWEN_EXPOSE" 2>/dev/null &
+    fi
+    if [ -n "${QWEN_REACH:-}" ]; then
+      python3 /opt/qwen-relay in --sock /run/qwen-serve/oc.sock \
+        --listen "127.0.0.1:$QWEN_REACH" 2>/dev/null &
+      for _ in $(seq 50); do
+        (exec 3<>"/dev/tcp/127.0.0.1/$QWEN_REACH") 2>/dev/null && break; sleep 0.1
+      done
     fi
     "$@"' bash "$@"
 }
@@ -396,6 +414,11 @@ print("env:", sorted(os.environ))' "$STATE/opencode" "${QWEN_GIT_RO:-0}" "$(open
     exit ;;
 esac
 
+QMODE=""
+case "${1:-}" in
+  serve) QMODE=serve; shift; serve_parse "$@"; set -- ;;
+  attach) QMODE=attach; shift; attach_find ;;
+esac
 [ -n "$OPENCODE" ] && [ -x "$OPENCODE" ] || die "OpenCode not found (expected ~/.local/opt/opencode-<version>/opencode, or set QWEN_OPENCODE)"
 resolve_repo  # refuse before taking the lock or stopping hosaka
 hand_worktree
@@ -452,6 +475,14 @@ SANDBOX_ENV=(OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1 OPENC
 echo "qwen: OpenCode on $MODEL at http://$host, sandboxed (first reply is slow while the model loads)" >&2
 # By hand, a bare `qwen` resumes the repo's last OpenCode session (owner rule, 2026-12-11);
 # any arguments (a session id, /new in the TUI) and mates panes are left as they are.
-if by_hand && [ $# -eq 0 ]; then set -- --continue; fi
-rc=0; run_sandboxed "$host" opencode "$@" || rc=$?
+rc=0
+case $QMODE in
+  serve) serve_env
+    run_sandboxed "$host" opencode serve --hostname 127.0.0.1 --port "$QSERVE_PORT" || rc=$? ;;
+  attach) serve_env; [ $# -gt 0 ] || set -- --continue
+    run_sandboxed "$host" opencode attach "http://127.0.0.1:$QATTACH_PORT" --dir "$CWD" "$@" \
+      || rc=$? ;;
+  *) if by_hand && [ $# -eq 0 ]; then set -- --continue; fi
+    run_sandboxed "$host" opencode "$@" || rc=$? ;;
+esac
 hand_note; exit $rc
