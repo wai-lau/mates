@@ -62,8 +62,28 @@ start_server() {
   die "server did not start (log: $STATE/serve.log)"
 }
 
+# Pids of live qwen sessions (a lock other than the server's own, its process still running):
+# the server they talk to must not be stopped under them (a stop cut a running TUI's request,
+# 2026-12-11).
+live_sessions() {
+  local f pid
+  for f in "$STATE"/locks/*; do
+    [ -f "$f" ] || continue
+    pid=${f##*/}
+    [ "$pid" = "$$" ] && continue
+    [ "$(cat "$f" 2>/dev/null)" = ollama-server ] && continue
+    kill -0 "$pid" 2>/dev/null && echo "$pid"
+  done
+  return 0
+}
+
 stop_server() {
-  local pid
+  local pid live
+  live=$(live_sessions | tr '\n' ' ')
+  if [ -n "$live" ] && [ "${QWEN_STOP_ANYWAY:-}" != 1 ]; then
+    die "not stopping: qwen sessions still use the server (pids ${live% });" \
+      "close them first, or set QWEN_STOP_ANYWAY=1"
+  fi
   for pid in $(pgrep -u "$(id -u)" -x ollama 2>/dev/null); do
     tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -q '^OLLAMA_HOST=' && kill "$pid" \
       && rm -f -- "$STATE/locks/$pid" && echo "qwen: stopped server pid $pid"
