@@ -90,6 +90,7 @@ cd /
 # The one cleanup, on the one EXIT trap, set before anything it cleans exists: the relays
 # that were started, this run's sandbox dir, and this run's GPU lock.
 RUN="" RELAY="" CLIP="" WEB="" LOCK="" DTMP=""
+# shellcheck disable=SC2329  # run by the EXIT trap below
 cleanup() {
   local p; for p in $RELAY $CLIP $WEB; do kill "$p" 2>/dev/null || true; done
   [ -z "$RUN" ] || rm -rf -- "$RUN" "$RUN.pid"

@@ -125,6 +125,7 @@ QWEN_PROOFS=$T/nope in_ "$T/repo" "$QWEN" exec -- true 2>/dev/null; rc=$?
 check "a missing proofs folder refuses to run" '[ "$rc" != 0 ]'
 
 # --- per-repo OpenCode state -------------------------------------------
+# shellcheck disable=SC2329  # called inside check's eval'd strings
 key() { printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'; }
 d_repo=$(in_ "$T/repo" "$QWEN" opencode-dir); d_sub=$(in_ "$T/repo/sub" "$QWEN" opencode-dir)
 d_wt=$(in_ "$T/wt" "$QWEN" opencode-dir); d_other=$(in_ "$T/other" "$QWEN" opencode-dir)
@@ -238,6 +239,7 @@ pkill -f "$T/stub/ollama"; sleep 0.2
 rm -rf "$P" "$T/planted-ran"
 
 # --- digests never follow a CLAUDE.md link (C2) --------------------------
+# shellcheck disable=SC2329  # called inside check's eval'd strings
 absent() { ! grep -rq "$1" "$2" 2>/dev/null; }
 echo "SECRET-LINE-42" > "$T/secret"
 stub claude "cat >> '$T/claude-in'; echo a-digest"

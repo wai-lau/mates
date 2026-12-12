@@ -62,6 +62,7 @@ chmod +x "$T/claude" "$T/qwen"
 
 mkrepo() { git init -q "$T/$1" && echo hi > "$T/$1/a.txt" && git -C "$T/$1" add a.txt && git -C "$T/$1" commit -qm init; }
 key() { printf %s "$T/$1" | sed 's/[^A-Za-z0-9]/-/g'; }
+# shellcheck disable=SC2329  # called inside check's eval'd strings
 count() { grep -c "^$1 " "$T/$2.log" 2>/dev/null || true; }
 tagged() { tx list-panes -a -F $'#{pane_id}\t#{@mates}' | awk -F'\t' -v k="$1" '$2 == k { print $1 }'; }
 mates_windows() { tx list-windows -a -F $'#{window_id}\t#{@mates-window}' | awk -F'\t' -v k="$1" '$2 == k { print $1 }'; }
