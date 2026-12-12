@@ -427,11 +427,16 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   one request slot, a 4-bit KV cache (`q4_0`), a 128K context (the model's
   `num_ctx` 131072), 4 CPU threads (`num_thread`), both GPUs with 1.5 GB left free
   on the 5070 Ti for the screens and 4 GB on the 1660 for other GPU jobs (`LLAMA_ARG_FIT_TARGET=1536,4096`), and a 60-minute keep-alive. The fit is fixed at load, so when the display card later drops under 400 MB free and no Qwen task is open, mates unloads the model and the next load refits (`loadguard.refit_if_squeezed`, from the idle-pane watcher and `mates send`). The server and every
-  OpenCode run hold a GPU lock (`~/.local/state/qwen/locks/<pid>`); while one is
-  live, hosaka text-to-speech runs nicole-only on the GTX 1660 (fits beside
-  Qwen's share, tested 2026-11-27) and refuses homo, which needs the 5070 Ti for
-  Charlie. Starting the server restarts hosaka only if Charlie is loaded;
-  `qwen stop` restarts it with Charlie when homo was asked.
+  OpenCode run hold a lock (`~/.local/state/qwen/locks/<pid>`). The 5070 Ti fits
+  Qwen's model or Charlie; the most recently used stays (owner decision, 2026-12-11).
+  `bin/qwen-gpu-take` runs at server start and, from the model relay (`--take`), before
+  every chat request: when Charlie is loaded it sets hosaka's charlie flag off and
+  restarts hosaka nicole-only (nicole fits on the GTX 1660 beside Qwen, tested
+  2026-11-27). hosaka's `homo` unloads Qwen's model (server and sessions stay up) and
+  loads Charlie. `qwen stop` restarts hosaka with Charlie when homo was asked.
+- `qwen serve` / `qwen attach` (`bin/qwen-serve.sh`): OpenCode's server in the same
+  sandbox, relayed to host 127.0.0.1:4096 (`qwen-relay expose` inside, `in` outside,
+  connecting without following links), and the TUI as its client, for the /oc web page.
 - OpenCode runs with every tool allowed, since the sandbox is the limit. Web
   fetch and search are off (web fetch is on in a hand launch), and every rule that would stop to ask is `deny`, so
   no prompt waits on Wai (the `cfg` block; its comment quotes owner rule: Qwen asks Claude, not her).

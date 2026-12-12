@@ -48,10 +48,11 @@
 #
 # The server's port is never fixed: a running private Ollama is found from its
 # own environment (OLLAMA_HOST in /proc/<pid>/environ); a new one takes the last port
-# if free ($STATE/server.port), else any. Qwen wins the 5070 Ti from Charlie (hosaka's quality voice), and only Charlie: nicole
-# keeps running on the GTX 1660 beside it (owner rule, 2026-11-27: narrow the lock to Charlie). The
-# server and each OpenCode run hold a lock in $STATE/locks/<pid>; while one is live, hosaka
-# starts nicole-only and refuses homo.
+# if free ($STATE/server.port), else any. The 5070 Ti fits Qwen or Charlie (hosaka's quality
+# voice), and only Charlie: nicole keeps running on the GTX 1660 beside it (owner rule,
+# 2026-11-27: narrow the lock to Charlie). The most recently used stays (owner decision,
+# 2026-12-11): a Qwen chat request drops Charlie (bin/qwen-gpu-take), hosaka's homo unloads
+# Qwen's model. The server and each OpenCode run hold a lock in $STATE/locks/<pid>.
 #
 # env: QWEN_MODEL (default qwen4-35b-a3b-heretic:iq4xs), QWEN_CTX (default 131072),
 #      QWEN_OPENCODE (OpenCode binary), QWEN_GIT_RO=1 (read-only git),
@@ -248,7 +249,8 @@ run_sandboxed() {
     # --slots: every model relay shares it, so Wai's own qwen (by hand: --priority) goes
     # first; a follower's running reply is stopped and starts over after hers.
     local prio=(); by_hand && prio=(--priority)
-    python3 -I "$HERE/qwen-relay" out --sock "$RUN/ollama.sock" --to "$host" --slots "$STATE/slots" "${prio[@]}" & RELAY=$!
+    python3 -I "$HERE/qwen-relay" out --sock "$RUN/ollama.sock" --to "$host" \
+      --slots "$STATE/slots" "${prio[@]}" --take "$HERE/qwen-gpu-take" & RELAY=$!
     if [ -n "$net" ]; then
       echo "== $(date '+%F %T') pid $$ $mnt" >> "$STATE/web.log"
       python3 -I "$HERE/qwen-relay" egress --web --sock "$RUN/web.sock" 2>> "$STATE/web.log" & WEB=$!

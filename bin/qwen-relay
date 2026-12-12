@@ -372,6 +372,7 @@ async def main():
     ap.add_argument("--web", action="store_true", help="egress: any host, not just the registries")
     ap.add_argument("--slots", help="out: the folder all model relays share for Wai's priority")
     ap.add_argument("--priority", action="store_true", help="out: Wai's own qwen: goes before the followers")
+    ap.add_argument("--take", help="out: program run before each chat request (bin/qwen-gpu-take)")
     ap.add_argument("--grace", type=float, default=PRIORITY_GRACE_S, help=argparse.SUPPRESS)  # tests
     a = ap.parse_args()
     if a.mode == "clip":
@@ -434,6 +435,9 @@ async def main():
                 w.close()
                 return
             chat = raw.startswith(CHAT)
+            if chat and a.take:  # the 5070 Ti fits one model: a Qwen request takes it from Charlie
+                await asyncio.to_thread(subprocess.run, [a.take], stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.DEVNULL)
             if chat and claim:
                 async with claim:
                     await forward(raw, w, False)

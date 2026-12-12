@@ -36,16 +36,11 @@ start_server() {
   flock -w 120 "$lk" || die "another qwen held the server lock for 2 minutes ($STATE/server.lock)"
   if host=$(find_server); then exec {lk}>&-; echo "$host"; return; fi
   ram_ok || exit 1
-  # Qwen takes the 5070 Ti from Charlie only; nicole (GTX 1660) keeps serving: a lock must exist before hosaka
-  # restarts, so it comes up nicole-only (hosaka scripts/start_server.sh); a TUI run already holds one ($$).
+  # Qwen takes the 5070 Ti from Charlie only; nicole (GTX 1660) keeps serving (bin/qwen-gpu-take,
+  # which the model relay also runs before every chat request).
   # LLAMA_ARG_FIT_TARGET, MiB left free per card (5070 Ti first): 1536 keeps ~1.4 GB for the screens; 4096 on the 1660 for nicole (0.9 GB) and warrz's Whisper subtitles (int8, about 2.5 GB), owner decision 2026-12-01.
-  local tmp_lock=""
   mkdir -p "$STATE/locks"
-  if hosaka_charlie_loaded; then
-    [ -e "$STATE/locks/$$" ] || { echo qwen-start > "$STATE/locks/$$"; tmp_lock=$STATE/locks/$$; }
-    systemctl --user restart hosaka-server 2>/dev/null \
-      && echo "qwen: hosaka TTS restarted nicole-only (Charlie gives the 5070 Ti to Qwen; 'qwen stop' brings Charlie back)" >&2 || true
-  fi
+  "$HERE/qwen-gpu-take"
   host=127.0.0.1:$(free_port)
   OLLAMA_HOST=$host OLLAMA_MODELS=/usr/share/ollama/.ollama/models OLLAMA_NOPRUNE=1 \
   OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0 OLLAMA_SCHED_SPREAD=1 LLAMA_ARG_FIT_TARGET=1536,4096 \
@@ -54,7 +49,6 @@ start_server() {
   # The server holds a GPU lock for as long as it lives (headless sends and `qwen warm` too), so
   # Charlie cannot load onto the 5070 Ti under a loaded model; hosaka drops it once the pid is gone.
   echo ollama-server > "$STATE/locks/$!"
-  [ -n "$tmp_lock" ] && rm -f -- "$tmp_lock"
   for _ in $(seq 60); do
     curl -fsS -m 2 "http://$host/api/version" >/dev/null 2>&1 && { exec {lk}>&-; echo "$host"; return; }
     sleep 0.5
@@ -92,12 +86,7 @@ stop_server() {
   if [ "$(systemctl --user is-active hosaka-server 2>/dev/null)" != active ]; then
     systemctl --user start hosaka-server 2>/dev/null && echo "qwen: hosaka TTS back up" || true
   elif [ "$(cat "$HOSAKA_STATE/gpu-mode" 2>/dev/null)" = homo ]; then
+    echo on > "$HOSAKA_STATE/charlie"  # qwen-gpu-take turned it off when Qwen took the card
     systemctl --user restart hosaka-server 2>/dev/null && echo "qwen: hosaka TTS restarted with Charlie" || true
   fi
-}
-
-# Charlie (hosaka's 5070 Ti voice) loaded now: hosaka-server up with its charlie flag on, and no
-# lock forcing it nicole-only when it started (it reads the flag only at start).
-hosaka_charlie_loaded() {
-  [ "$(systemctl --user is-active hosaka-server 2>/dev/null)" = active ] && [ "$(cat "$HOSAKA_STATE/charlie" 2>/dev/null)" = on ]
 }

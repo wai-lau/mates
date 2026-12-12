@@ -147,7 +147,7 @@ lapsed, the digest is skipped with a warning and `qwen` runs without it.
 | `~/.local/state/qwen/serve.log` | private Ollama server log |
 | `~/.local/state/qwen/opencode/<repo key>/` | OpenCode sessions for one repo and its worktrees (persist between runs); `qwen opencode-dir` prints it |
 | `~/.local/state/qwen/server.port` | the last server's port, reused when free so open panes' relays keep working |
-| `~/.local/state/qwen/locks/<pid>` | one per running OpenCode session, and one for the server: while a live pid holds one, hosaka runs nicole-only and refuses homo (Charlie) |
+| `~/.local/state/qwen/locks/<pid>` | one per OpenCode session, and one for the server; hosaka sees the 5070 Ti as Qwen's only while it has a model loaded |
 | `~/.config/qwen/copy-in` | files copied in |
 | `~/.config/qwen/digests/` | CLAUDE.md digests |
 

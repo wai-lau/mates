@@ -40,9 +40,10 @@ that spills to CPU no longer risks an OOM kill; it only gets slower (see
 `qwen` runs its own private Ollama server on a free port (found again by
 reading its process environment, never a fixed number); a restarted server
 keeps its last port when that is free, so open Qwen panes keep working. The system service is
-left alone. Qwen takes the 5070 Ti from Charlie (hosaka's quality voice) and
-only Charlie: hosaka TTS keeps serving nicole on the GTX 1660 beside it, and
-`qwen stop` brings Charlie back when homo was asked.
+left alone. The 5070 Ti fits Qwen's model or Charlie (hosaka's quality voice), and the
+most recently used stays loaded: a Qwen chat request drops Charlie (hosaka keeps serving
+nicole on the GTX 1660), and `homo` unloads Qwen's model while its server and sessions stay
+up. `qwen stop` brings Charlie back when homo was asked.
 
 ## Daily commands
 
@@ -50,6 +51,8 @@ only Charlie: hosaka TTS keeps serving nicole on the GTX 1660 beside it, and
 qwen                 # OpenCode on the local model, sandboxed, in the current git repo
 qwen exec -- <cmd>   # run a command in the sandbox (no server, no model), return its exit code
 qwen server          # start or find the private server, print its address
+qwen serve           # OpenCode's server, sandboxed, on 127.0.0.1:4096 (the /oc web page)
+qwen attach          # the TUI as a client of it: TUI and web share one live session
 qwen stop            # stop the private server (Charlie back if homo was asked)
 qwen sandbox-test    # print what the sandbox can and cannot reach
 qwen --help          # the full rules

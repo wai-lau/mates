@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# qwen-gpu-take: give the 5070 Ti to Qwen when Charlie (hosaka's quality voice) holds it.
+#
+# The card fits one of them; the most recently used stays loaded and a request for the other
+# switches (owner decision, 2026-12-11). Qwen's model relay runs this before every chat request
+# and the server start runs it once, so a Qwen prompt drops Charlie. hosaka's `homo` is the
+# switch back: it unloads Qwen's model (the server and its sessions stay up).
+#
+# Charlie is loaded when hosaka-server is up and its process was started with HOSAKA_CHARLIE=1
+# (or without the variable, with its charlie flag on). Dropping it writes the flag off, so
+# hosaka comes back nicole-only and stays so until `homo`, then restarts hosaka-server
+# (nicole blips for the restart). Under a flock: relays of several panes run it at once.
+# A no-op costs one systemctl call. Never fails the request: errors only go to stderr.
+set -uo pipefail
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}
+HOSAKA_STATE=$STATE/hosaka
+
+charlie_loaded() {
+  [ "$(systemctl --user is-active hosaka-server 2>/dev/null)" = active ] || return 1
+  local pid env
+  pid=$(systemctl --user show -p MainPID --value hosaka-server 2>/dev/null)
+  env=$(tr '\0' '\n' < "/proc/${pid:-0}/environ" 2>/dev/null | sed -n 's/^HOSAKA_CHARLIE=//p')
+  case $env in 0) return 1 ;; 1) return 0 ;; esac
+  [ "$(cat "$HOSAKA_STATE/charlie" 2>/dev/null)" = on ]
+}
+
+charlie_loaded || exit 0
+mkdir -p "$STATE/qwen"
+exec {lk}>> "$STATE/qwen/gpu-take.lock"
+flock -w 120 "$lk" || { echo "qwen-gpu-take: lock busy, going on" >&2; exit 0; }
+charlie_loaded || exit 0  # another relay switched while this one waited
+mkdir -p "$HOSAKA_STATE" && echo off > "$HOSAKA_STATE/charlie"
+systemctl --user restart hosaka-server 2>/dev/null \
+  && echo "qwen: hosaka TTS restarted nicole-only (Charlie gives the 5070 Ti to Qwen;" \
+    "'homo' switches back)" >&2
+exit 0
