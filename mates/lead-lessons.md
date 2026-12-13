@@ -6,8 +6,7 @@
 - After an escalation, find the cause (setup, check, brief or infrastructure) before re-sending and keep the retry brief minimal; when a repo's Qwen tasks keep escalating, find the shared cause (often a full suite the pane does not run whole) and do its work yourself or by follower until then.
 - Fixes a linter or formatter can apply in place are a small task: run the tool yourself and read the result. A brief, a long suite run and a hand-off cost more than the edits.
 - When a task mixes judgement with a checkable part (a migration, a data transform, a sim option, a pinned value change), keep the judgement and send the checkable part with a contract; a bundle logged as judgement or small edits keeps all of it off Qwen.
-- A fix that a review or owner ask already names (a lock, a read-back, a cap with its value) is settled design: log design only for the deciding, and send the build with your red tests as its check. On a followers-off day, four rows were logged design and none went to Qwen.
-- A port of an existing fix onto another branch is checkable when the fix carries tests: those tests, red on the target base, are the check. Send the port to Qwen (or a cheaper follower) and keep the PR text and any audit; two opus ports were logged 'no check defines done'.
+- A fix named by a review, diagnosis or owner ask (a lock, a cap with its value), or a port of a fix with tests, is settled: log design only for deciding; send the build to Qwen or a cheaper follower with red tests (yours, or the fix's own on the target base) as check; keep PR text and audits.
 
 ### Checks
 
@@ -46,3 +45,4 @@
 - Treat a follower's report of tests and mutations as a claim: when it wrote its tests after its code, break each key guard by hand and see a test go red before merging, and close its row only after your own check; a close logged accepted while that check is pending hides whether anything was read.
 - Close every follower's start row when its run ends, also when it died, was dropped or never launched; open starts count against every lead's follower max for 24 h, so a forgotten one blocks followers across the machine. Six starts were left open in one day.
 - Before a follower opens a public PR or marks one ready, run the repo's whole suite yourself on its branch, cross-cutting cases included (every-language, lint); a draft opened on a follower's 'tests pass' broke a translation test and was fixed in public.
+- When a follower's change is due for an independent review, put it live (deploy, release) only after that review's findings are handled; a patch deployed before its planned review was then found to drop another hold.
