@@ -56,10 +56,12 @@ def _open_panes(root, state):
 
 def add(args):
     p = cli._parser("add", "mates add")
-    p.add_argument("--despite-load", action="store_true", help="open it although CPU pressure is high (logged)")
+    p.add_argument("--despite-load", action="store_true",
+                   help="open it although the machine lacks room for Qwen (logged)")
     a = p.parse_args(args)
     root = cli._lead_root()
-    cli._load_guard(root, a.despite_load, "add")  # no new Qwen while the CPU is busy (Wai, 2026-11-29)
+    # no new Qwen without room for it (Wai, 2026-12-13)
+    cli._load_guard(root, a.despite_load, "add")
     state = cli._load(root)
     lead = session.find_lead(root) or cli.die(
         "there is no mates lead pane for this repo (run mates start from this Claude session, or start it with mates)")

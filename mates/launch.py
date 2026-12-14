@@ -412,7 +412,8 @@ def launch(args):
         argv = _claude_argv(root, _claude_plan(state, root, old is not None and not fresh, warnings), claude_args)
     else:
         import loadguard
-        busy = loadguard.load_refusal()  # owner rule, 2026-11-29: no new Qwens if pressure is above 10%
+        # owner rule, 2026-12-13: no new Qwens without room for them
+        busy = loadguard.load_refusal()
         plan = launch_plan(old, root, fresh, claude_args, _runtime(root, warnings))
         if busy is None and plan["qwens"]:
             _warm(root)

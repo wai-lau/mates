@@ -1,13 +1,17 @@
-"""CPU-load guard and model unload for Qwen work.
+"""Resource guard and model unload for Qwen work.
 
-Wai, 2026-11-29 (the desktop lagged: the 27B model sat 16% on the CPU, three cores of
-llama-server, CPU pressure at 40%): avoid Qwen when system load is high, as a
-global mates thing.
+Wai, 2026-11-29 (the desktop lagged: the 27B model sat 16% on the CPU): avoid Qwen when system
+load is high. Wai, 2026-12-13: the bar is on the resources Qwen uses. Qwen4-35B-A3B runs mostly on
+the GPUs (about 12.6 GB on the 5070 Ti) with about 11 GB of expert weights in RAM, so the guard
+checks those: free RAM and display-card memory before the model loads, how busy the display card
+is with other work, and the CPU only when it is saturated (measured 2026-12-13: at 63% CPU
+pressure Qwen wrote 10.8 tok/s and slowed the busy work by nothing measurable; with every core
+busy, 76-79%, it fell to 3.3 tok/s).
 
-`check_load` is what `mates send` and `mates answer` call before they start Qwen generating.
-The signal is CPU pressure stall information (/proc/pressure/cpu, the "some avg60" percent):
-the 1-minute load average is a poor one here, since qBittorrent threads in disk wait push it
-to ~20 with little CPU use. Only when PSI cannot be read does it fall back to the load average.
+`load_refusal` is what `mates send`, `mates answer` and `mates add` call before they start Qwen.
+CPU pressure is the PSI "some avg60" percent (/proc/pressure/cpu); the 1-minute load average is a
+poor signal here (qBittorrent threads in disk wait push it to ~20 with little CPU use), so it is
+only a fallback when PSI cannot be read. A reading that cannot be taken never blocks work.
 
 `unload_model` asks Ollama to drop the model from memory once no pane has Qwen work left,
 instead of leaving it loaded for the server's OLLAMA_KEEP_ALIVE (60 minutes). Best effort:
@@ -17,6 +21,7 @@ import contextlib
 import json
 import os
 import subprocess
+import time
 import urllib.request
 from pathlib import Path
 
@@ -25,8 +30,12 @@ from pathlib import Path
 PSI_CPU = Path(os.environ.get("MATES_PSI_CPU", "/proc/pressure/cpu"))
 LOADAVG = Path(os.environ.get("MATES_LOADAVG", "/proc/loadavg"))
 PROC = Path("/proc")
-PRESSURE_MAX = 10.0  # percent of the last 60 s some task waited for a CPU; above it Qwen is skipped
-LOADAVG_PER_CORE_MAX = 0.75  # fallback when PSI is unreadable: 1-minute loadavg over this * cores
+MEMINFO = Path(os.environ.get("MATES_MEMINFO", "/proc/meminfo"))
+PRESSURE_MAX = 70.0  # CPU saturated: % of the last 60 s some task waited for a CPU (see docstring)
+LOADAVG_PER_CORE_MAX = 0.9  # fallback when PSI is unreadable: 1-minute loadavg over this * cores
+RAM_NEED_MB = 12288  # free RAM a load needs: about 11 GB of the model sits in RAM (as bin/qwen)
+VRAM_NEED_MIB = 4096  # display-card memory a load needs at least: less means another app holds it
+GPU_BUSY_MAX = 80  # % utilisation of the display card by other work, with no Qwen request in flight
 
 
 def _psi_some_avg60():
@@ -36,8 +45,7 @@ def _psi_some_avg60():
     raise ValueError("no avg60 in " + str(PSI_CPU))
 
 
-def load_refusal():
-    """None when the machine has room for Qwen, else the one-line reason it does not."""
+def _cpu_refusal():
     try:
         pressure = _psi_some_avg60()
     except (OSError, ValueError, IndexError):
@@ -47,11 +55,64 @@ def load_refusal():
             return None  # no reading at all: do not block work on a guess
         cores = os.cpu_count() or 1
         if load > LOADAVG_PER_CORE_MAX * cores:
-            return (f"system load is high (1-minute load average {load:.2f} on {cores} cores; CPU pressure "
-                    "unreadable)")
+            return (f"the CPU is saturated (1-minute load average {load:.2f} on {cores} cores; CPU "
+                    "pressure unreadable)")
         return None
     if pressure > PRESSURE_MAX:
-        return f"CPU pressure is high ({pressure:.1f}% over the last 60 s, limit {PRESSURE_MAX:g}%)"
+        return (f"the CPU is saturated ({pressure:.1f}% pressure over the last 60 s, limit "
+                f"{PRESSURE_MAX:g}%): Qwen's experts run on it and would crawl")
+    return None
+
+
+def _mem_available_mb():
+    for line in MEMINFO.read_text().splitlines():
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) // 1024
+    raise ValueError("no MemAvailable")
+
+
+def display_busy_pct(run=None, samples=3):
+    """Lowest utilisation % of the card with the most memory over a few samples, or None."""
+    run, seen = run or subprocess.run, []
+    for k in range(samples):
+        try:
+            out = run([NVIDIA_SMI, "--query-gpu=memory.total,utilization.gpu",
+                       "--format=csv,noheader,nounits"], capture_output=True, text=True,
+                      timeout=10).stdout
+            cards = [tuple(int(x) for x in ln.split(",")) for ln in out.splitlines() if ln.strip()]
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+        if not cards:
+            return None
+        seen.append(max(cards)[1])
+        if k + 1 < samples:
+            time.sleep(0.5)
+    return min(seen)
+
+
+def load_refusal(run=None, http=None, tcp="/proc/net/tcp"):
+    """None when the machine has room for Qwen, else the one-line reason it does not."""
+    run, http = run or subprocess.run, http or _http  # defined further down
+    if reason := _cpu_refusal():
+        return reason
+    try:
+        hosts = ollama_hosts()
+        loaded = any(http(f"http://{h}/api/ps").get("models") for h in hosts)
+    except Exception:
+        hosts, loaded = [], False
+    if not loaded:  # a load needs RAM and display-card memory; a loaded model already holds both
+        with contextlib.suppress(OSError, ValueError):
+            if (avail := _mem_available_mb()) < RAM_NEED_MB:
+                return (f"only {avail} MB of RAM is free and the model needs {RAM_NEED_MB} MB to "
+                        "load; close an app (qBittorrent, a browser)")
+        free = display_free_mib(run)
+        if free is not None and free < VRAM_NEED_MIB:
+            return (f"the display card has only {free} MiB free (another app holds it); the model "
+                    f"needs at least {VRAM_NEED_MIB} MiB there")
+    if not (hosts and in_flight(hosts, tcp)):  # busy with Qwen's own reply is not other work
+        busy = display_busy_pct(run)
+        if busy is not None and busy > GPU_BUSY_MAX:
+            return f"the display card is {busy}% busy with other work (limit {GPU_BUSY_MAX}%)"
     return None
 
 

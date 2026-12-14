@@ -111,8 +111,9 @@ def pytest_configure(config):
 
 @pytest.fixture(autouse=True)
 def _quiet_machine(tmp_path, monkeypatch):
-    """No test reads the host's CPU pressure or finds Wai's real Ollama: the load guard sees an idle
-    machine (PSI and loadavg are fake files) and no model server to unload."""
+    """No test reads the host's CPU pressure, RAM or GPUs, or finds Wai's real Ollama: the load
+    guard sees an idle machine (PSI, loadavg and meminfo are fake files, no nvidia-smi) and no
+    model server to unload."""
     import loadguard
     psi = tmp_path / "psi-cpu"
     psi.write_text("some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
@@ -123,3 +124,8 @@ def _quiet_machine(tmp_path, monkeypatch):
     empty_proc = tmp_path / "proc-empty"
     empty_proc.mkdir()
     monkeypatch.setattr(loadguard, "PROC", empty_proc)
+    # plenty of free RAM; no nvidia-smi reading (the GPU checks skip)
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text("MemTotal: 37748736 kB\nMemAvailable: 33554432 kB\n")
+    monkeypatch.setattr(loadguard, "MEMINFO", meminfo)
+    monkeypatch.setattr(loadguard, "NVIDIA_SMI", "/bin/false")

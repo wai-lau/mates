@@ -69,8 +69,8 @@ def _log_despite_load(root, reason, command):
 
 
 def _load_guard(root, despite, command):
-    """Refuse to start Qwen generating while the machine is loaded (owner rule, 2026-11-29: avoid Qwen when
-    system load is high, as a global mates thing). `--despite-load` goes
+    """Refuse to start Qwen generating while the machine lacks room for it (owner rule, 2026-12-13:
+    the bar is on the resources Qwen uses; see loadguard). `--despite-load` goes
     ahead, says so and logs it."""
     reason = loadguard.load_refusal()
     if reason is None:
@@ -79,7 +79,8 @@ def _load_guard(root, despite, command):
         print(f"mates: {reason}; going ahead (--despite-load)", file=sys.stderr)
         _log_despite_load(root, reason, command)
         return
-    die(f"{reason}: Qwen is skipped while the CPU is busy. Route this task to a Claude follower or do it "
+    die(f"{reason}: Qwen is skipped while the machine lacks room for it. Route this task to a "
+        "Claude follower or do it "
         f"yourself (mates {command} --despite-load overrides)")
 
 
@@ -309,7 +310,8 @@ def _live_pane(root, state, q):
         if q.get("closed_idle"):
             die(f"Qwen pane {q['n']} was closed after {IDLE_CLOSE_S // 60} minutes unused (mates add opens it again)")
         if q.get("closed_load"):
-            die(f"Qwen pane {q['n']} was not started: CPU pressure was high at launch (mates add opens it)")
+            die(f"Qwen pane {q['n']} was not started: no room for Qwen at launch "
+                "(mates add opens it)")
         die(f"Qwen pane {q['n']} is closed (mates add opens one)")
     hit = _find(root, state, q)
     if hit is None:

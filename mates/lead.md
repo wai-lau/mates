@@ -48,7 +48,7 @@ done". So:
   parser, the data, the endpoint, the script): send that with its check, keep the part
   only you can judge (the screen, the threshold, the design).
 - A closed Qwen pane is no reason to skip: a launch opens none, and `mates add` opens one
-  in seconds (unless CPU pressure is high).
+  in seconds (unless the machine lacks room for it).
 - Name the files in the brief and say "change only these": the one real failure
   touched files nobody asked for.
 
@@ -64,13 +64,14 @@ pins the asked values. Qwen implements; it does not design: work that needs a
 design decision stays with you. A mechanical refactor that the existing tests hold,
 with a grep per moved piece, is a clear auditable outcome.
 
-Owner rule, 2026-11-29: avoid Qwen when system load is high, as a global mates rule:
-do not start Qwens if pressure is above 10%, even when running Claude.
-
-Qwen is skipped while the CPU is busy: `mates send`, `mates answer` and `mates add` refuse
-when CPU pressure (the `some avg60` figure in /proc/pressure/cpu) is above 10%, and say so in
-one line. A launch (bare `claude` in a repo, or `mates`) then starts the lead alone, with no
-Qwen pane and no model warm-up; open one with `mates add` once the CPU is free. Route that task to a Claude follower or do it yourself; `--despite-load` overrides
+Owner rule, 2026-12-13: the bar is on the resources Qwen uses (it replaced the 2026-11-29 rule
+of no Qwen above 10% CPU pressure). Qwen4 runs mostly on the GPUs with part of itself in RAM, so
+`mates send`, `mates answer` and `mates add` refuse, in one line, when a load would not fit (under
+12 GB of free RAM, or under 4 GB free on the display card) or when the display card is over 80%
+busy with other work, and on the CPU only when it is saturated (pressure over 70%). A launch
+(bare `claude` in a repo, or `mates`) then starts the lead alone, with no Qwen pane and no model
+warm-up; open one with `mates add` once there is room. Route that task to a Claude follower or
+do it yourself; `--despite-load` overrides
 and is logged, so use it only when Wai asked for Qwen. The model is unloaded from memory
 when Qwen work ends (`mates discard`, `mates remove`, an idle pane closing) and no other
 pane has a task.

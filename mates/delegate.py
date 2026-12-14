@@ -81,7 +81,8 @@ def send(args):
     p.add_argument("--continue", dest="cont", action="store_true")
     p.add_argument("--check", default=None)
     p.add_argument("--clear-box", action="store_true")
-    p.add_argument("--despite-load", action="store_true", help="send although CPU pressure is high (logged)")
+    p.add_argument("--despite-load", action="store_true",
+                   help="send although the machine lacks room for Qwen (logged)")
     p.add_argument("text", nargs="+")
     a = p.parse_args(args)
     text = " ".join(a.text)
@@ -384,7 +385,8 @@ def answer(args):
     p.add_argument("--sendback", action="store_true")
     p.add_argument("--update", default=None)
     p.add_argument("--clear-box", action="store_true")
-    p.add_argument("--despite-load", action="store_true", help="answer although CPU pressure is high (logged)")
+    p.add_argument("--despite-load", action="store_true",
+                   help="answer although the machine lacks room for Qwen (logged)")
     p.add_argument("text", nargs="*")
     a = p.parse_intermixed_args(args)  # the text may come before or after the options
     if a.update is not None:

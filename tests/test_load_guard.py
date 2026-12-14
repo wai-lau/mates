@@ -64,9 +64,9 @@ def _set_pressure(m, avg60):
 
 
 def test_send_refuses_while_cpu_pressure_is_high(m):
-    _set_pressure(m, 25.0)
+    _set_pressure(m, 75.0)
     code, _, err = m.run("send", 1, "--reason", "r", "do it")
-    assert code != 0 and "25.0" in err and "Claude follower" in err
+    assert code != 0 and "75.0" in err and "Claude follower" in err
     assert m.buffers() == [] and m.task() is None
 
 
@@ -78,10 +78,10 @@ def test_send_goes_when_cpu_pressure_is_low(m):
 
 
 def test_send_despite_load_goes_and_is_logged(m):
-    _set_pressure(m, 25.0)
+    _set_pressure(m, 75.0)
     code, _, err = m.run("send", 1, "--reason", "r", "--despite-load", "do it")
     assert code == 0, err
-    assert "25.0" in err and "--despite-load" in err and m.task() is not None
+    assert "75.0" in err and "--despite-load" in err and m.task() is not None
     rows = [json.loads(l) for l in cli.LOG.read_text().splitlines()]
     assert [r["event"] for r in rows if r.get("event") == "despite-load"] == ["despite-load"]
 
@@ -89,26 +89,26 @@ def test_send_despite_load_goes_and_is_logged(m):
 def test_send_falls_back_to_loadavg_when_psi_is_unreadable(m, monkeypatch):
     loadguard.PSI_CPU.unlink()
     monkeypatch.setattr(os, "cpu_count", lambda: 4)
-    loadguard.LOADAVG.write_text("3.50 1.00 1.00 1/1 1\n")  # over 0.75 * 4
+    loadguard.LOADAVG.write_text("3.70 1.00 1.00 1/1 1\n")  # over 0.9 * 4
     code, _, err = m.run("send", 1, "--reason", "r", "do it")
-    assert code != 0 and "3.50" in err and m.task() is None
-    loadguard.LOADAVG.write_text("2.50 1.00 1.00 1/1 1\n")
+    assert code != 0 and "3.70" in err and m.task() is None
+    loadguard.LOADAVG.write_text("3.50 1.00 1.00 1/1 1\n")
     assert m.run("send", 1, "--reason", "r", "do it")[0] == 0
 
 
 def test_answer_refuses_while_cpu_pressure_is_high(m):
     m.send()
-    _set_pressure(m, 25.0)
+    _set_pressure(m, 75.0)
     code, _, err = m.run("answer", 1, "go on")
-    assert code != 0 and "25.0" in err
+    assert code != 0 and "75.0" in err
     assert m.run("answer", 1, "--despite-load", "go on")[0] == 0
 
 
 def test_add_refuses_while_cpu_pressure_is_high(m):
     _lead_window(m, "%2", ["%0 0 100 200 0 50", "%1 101 99 200 0 50"])
-    _set_pressure(m, 25.0)
+    _set_pressure(m, 75.0)
     code, _, err = m.run("add")
-    assert code != 0 and "25.0" in err and "mates add --despite-load" in err
+    assert code != 0 and "75.0" in err and "mates add --despite-load" in err
     assert not any(c.startswith("split-window") for c in m.tmux_calls())
     _set_pressure(m, 3.0)
     assert m.run("add")[0] == 0
@@ -119,7 +119,7 @@ def test_a_pane_skipped_at_launch_says_why(m):
     st["qwens"][0].update(closed=True, closed_load=True)
     session.save(str(m.root), st)
     code, _, err = m.run("send", 1, "--reason", "r", "do it")
-    assert code != 0 and "CPU pressure was high at launch" in err and "mates add" in err
+    assert code != 0 and "no room for Qwen at launch" in err and "mates add" in err
 
 
 @pytest.fixture
@@ -193,3 +193,4 @@ def test_merge_unloads_the_model_when_no_other_pane_has_a_task(m, unloads):
     code, out, err = m.run("merge", 1)
     assert code == 0, err
     assert unloads == [1] and "unloaded the Qwen model" in out
+
