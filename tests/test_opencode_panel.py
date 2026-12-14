@@ -81,6 +81,12 @@ def test_qwen_note_asks_for_the_plan_as_todos():
     assert "todo" in note.lower()
 
 
+def test_qwen_note_says_linters_run_lead_side():
+    """A pane spent an hour looking for a linter that runs only on the lead's side."""
+    note = (cli.HERE.parent / "bin" / "qwen-sandbox.md").read_text()
+    assert "lead's side" in note and "don't look for the tool" in note
+
+
 def test_tui_config_loads_the_brief_plugin():
     tui = json.loads((cli.HERE.parent / "bin" / "qwen-tui" / "tui.json").read_text())
     assert "file:///opt/qwen-tui/brief.js" in tui["plugin"]
