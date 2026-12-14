@@ -103,8 +103,10 @@ def busy(q, db, pane, since=0, sid=None, lines=None):
     if _spinner(lines, border):
         return True
     paste = (q.get("task") or {}).get("paste_ts") or q.get("chat_ts")
-    if sid is None:
+    left = q.get("left_session")  # the session `mates new` left (panectl.new)
+    if sid is None or sid == left:  # a send --continue after it records the old id
         sid = session.opencode_session(q["worktree"], db)
+        sid = None if sid == left else sid  # the new one has no row before its first message
     if border is not None and not (paste and time.time() - paste < cli.PASTE_GRACE_S):
         last = session.opencode_mid_reply(sid, db)
         return last is not None and time.time() - last < cli.MID_REPLY_S and last >= _pane_started(pane)

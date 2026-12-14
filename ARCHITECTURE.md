@@ -343,6 +343,8 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `send N` | no | start or resend a task | `delegate.py:send` |
 | `wait N` | no | block until the pane stops, print why | `delegate.py:wait` |
 | `answer N` | no | answer a question, send notes back with `--sendback`, or chat with an idle pane | `delegate.py:answer` |
+| `interrupt N` | no | stop the reply a pane is generating; an open task stays open | `panectl.py:interrupt` |
+| `new N` | no | start a fresh OpenCode session in an idle pane with no task | `panectl.py:new` |
 | `check N` | no | run a check on a snapshot of the worktree | `review.py:check` |
 | `diff N` | no | print the snapshot's diff and its flags | `review.py:diff` |
 | `merge N` | no | commit the checked snapshot onto the lead's branch; `--copy-back` copies it uncommitted | `landing.py:merge` |
@@ -671,6 +673,24 @@ counted, `--sendback` and `--update` are refused, and one `event: "chat"` row (r
 `pane`) goes to the audit log. `wait N` on such a pane counts from that paste
 (`chat_ts`) and ends on `idle`, `stalled`, `dead`, `failed` or `timeout`.
 
+### Interrupt and new
+
+`mates interrupt N` (`mates/panectl.py:interrupt`) stops the reply a pane is
+generating with discard's two-Escape stop (`stop_pane`). An idle pane gets no keys
+and exits 0; a stopped one exits 0; one still replying after the stop window exits
+1. An open task stays open, for an answer or a sendback, and one `event:
+"interrupt"` row (route `pane`) goes to the audit log. There is no load guard: a
+stop starts no generation.
+
+`mates new N [--clear-box]` (`mates/panectl.py:new`) pastes `/new` alone, as `send`
+does before a brief (`answer` would prefix it `[from Claude]`, which OpenCode reads
+as chat). It refuses while a task is open (its brief lives in that session) and
+while the pane is busy (`/new` on a busy pane leaves the old reply running), and
+passes the size and input-box guards. OpenCode writes the new session's row only
+with its first message, so the entry's `opencode_session` is cleared and the old
+id kept as `left_session`; `busy` never reads that one as the pane's session, so a
+`send --continue` that records it still waits on the new one.
+
 ### Check
 
 `mates check N [-- <cmd>]` (`mates/review.py:check`) reuses the send check when no
@@ -876,7 +896,7 @@ pane meanwhile and reverted `parallel on`.
 | Level | Fields |
 |---|---|
 | Top | `root`, `claude_session`, `claude_title` (`mates <repo name>`), `parallel` (default off), `widths` (pane order top to bottom with widths; only the lead's width is restored), `runtime`, `qwens` |
-| Qwen entry | `n`, `worktree`, `branch`, `opencode_session`, `closed`, `closed_idle`, `idle_since`, `runtime`, `lead_since`, `task` |
+| Qwen entry | `n`, `worktree`, `branch`, `opencode_session`, `closed`, `closed_idle`, `idle_since`, `runtime`, `lead_since`, `left_session`, `task` |
 | Task (`tasklog.py:_task`) | `id`, `summary`, `reason`, `files`, `base`, `direct`, `sent_ts`, `attempt_ts`, `paste_ts`, `attempts`, `opencode_session`, `questions`, `checked_tree`, `check_cmd`, `send_check`, `red_on_base`, `diffed_tree`, `flags` |
 | Task, sent with `--include` | `includes` (the paths given), `include_base` (the commit holding them) |
 

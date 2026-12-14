@@ -32,6 +32,7 @@ import loadguard
 import landing
 import logrec
 import launch
+import panectl
 import panes
 import leadrequests
 import reaper
@@ -455,8 +456,8 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "remove": panes.remove, "list": panes.list_, "log": panes.log,
             "log-route": panes.log_route, "runtime": restarts.runtime_cmd, "restart": restarts.restart_cmd,
             "parallel": restarts.parallel_cmd, "reap": reaper.reap, "start": start,
-            "followers": followers,
-            "feedback": feedback.feedback_cmd}
+            "followers": followers, "interrupt": panectl.interrupt,
+            "new": _reopening_panels(panectl.new), "feedback": feedback.feedback_cmd}
 
 
 def main(argv=None):

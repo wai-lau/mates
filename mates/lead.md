@@ -203,6 +203,7 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 3. `mates check N` (reuses the check sent with `--check`), then `mates diff N`.
 4. `mates merge N -m "<commit message>"`, or `mates answer N --sendback "<notes>"`.
    If `merge` says the lead moved, `mates sync N` and check again.
+- `mates interrupt N` stops a reply (the task stays open); `mates new N` starts a fresh chat.
 
 - Working files the commit lacks (untracked notes, drafts): `mates send N --include a.md,dir/ ...`
   copies them into the worktree as the task's base. Never copy them in by hand.
