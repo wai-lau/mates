@@ -345,7 +345,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `answer N` | no | answer a question, send notes back with `--sendback`, or chat with an idle pane | `delegate.py:answer` |
 | `check N` | no | run a check on a snapshot of the worktree | `review.py:check` |
 | `diff N` | no | print the snapshot's diff and its flags | `review.py:diff` |
-| `merge N` | no | commit the checked snapshot onto the lead's branch | `landing.py:merge` |
+| `merge N` | no | commit the checked snapshot onto the lead's branch; `--copy-back` copies it uncommitted | `landing.py:merge` |
 | `sync N` | no | move an open task onto the lead's new HEAD | `landing.py:sync` |
 | `discard N` | no | keep the work on a ref, reset the worktree, close the task | `landing.py:discard` |
 | `add` | no | open a Qwen pane | `panes.py:add` |
@@ -533,8 +533,8 @@ again); `mates discard` gives up on the task and keeps Qwen's work on a ref.
 
 ### Send
 
-`mates send N --reason "<why Qwen>" [--files a,b] [--continue] [--check "<cmd>"] "<text>"`
-(`mates/delegate.py:send`) refuses, in this order, when:
+`mates send N --reason "<why Qwen>" [--files a,b] [--include a.md,dir/] [--continue]`
+`[--check "<cmd>"] "<text>"` (`mates/delegate.py:send`) refuses, in this order, when:
 
 1. the pane is closed, gone, failed, or not running qwen (`_live_pane`);
 2. OpenCode is replying (`busy`);
@@ -545,7 +545,11 @@ again); `mates discard` gives up on the task and keeps Qwen's work on a ref.
    command with `--clear-box` deletes it (Backspace presses) and goes on;
 6. parallel is off and another pane in this repo has an open task;
 7. the worktree has work that is not merged (`worktree_dirty`);
-8. with `--check`: the check passes on the lead's HEAD (it proves nothing), or
+8. with `--include`: a path is absolute, leaves the repo, is missing, is or holds a
+   symlink, lies in `.git`, `.mates` or `.claude/worktrees`, has a secret-looking name
+   (`secretnames.py`, the same pattern as `bin/qwen-ignored`), or the files number more
+   than 500 (`include.py:collect`);
+9. with `--check`: the check passes on the lead's HEAD (it proves nothing), or
    cannot run there (exit 124, 126 or 127, "command not found", or Playwright's
    "Executable doesn't exist").
 
@@ -560,6 +564,14 @@ Then it:
   `refs/mates/discarded/` ref, and resets the worktree to the lead's HEAD
   (`_reset_worktree`). Qwen cannot commit, so this is the whole rebase;
 - clears `.mates/done.md` and `.mates/question.md` (`clear_protocol`);
+- with `--include` (owner decision, 2026-12-13: for working files a commit does not
+  hold), copies the named files and folders from the lead's checkout into the worktree
+  with git's own checkout, so a link Qwen left in the way is replaced, not followed
+  (`include.py:place`). The files also go into an extra commit on the lead's HEAD, the
+  task's `include_base` (kept on `refs/mates/include/<n>`). Check, diff, the guard flags
+  and copy-back compare against it (`include.py:base_of`), so they show only what Qwen
+  changed in those files. The base check runs on it too. A resend without `--include`
+  carries the open task's includes again; `--include ""` drops them;
 - opens a task record (`_task`). For an open task sent again, it logs the last
   attempt as `sent-back` and counts a new attempt. With `--check` it stores the
   command as the send check and marks the task red on base;
@@ -718,6 +730,8 @@ a long output. Git text is decoded with `surrogateescape`
 (`gitsafe.py:_run`), so a binary diff or a file name that is not UTF-8 neither
 crashes mates nor changes the bytes `_read_nofollow` opens; the printed diff
 shows such bytes as U+FFFD, and a binary file gets a `binary` flag.
+For a task sent with `--include`, the diff runs from its include base, so an
+included file shows only Qwen's edits to it.
 
 A diff longer than `DIFF_PART_CHARS` (25,000 characters, under the roughly
 30,000 at which Claude Code cuts a tool output, leaving room for the stat and
@@ -777,6 +791,16 @@ A busy Qwen is stopped first (`_stop_reply`, as in discard), and merge refuses i
 it will not stop. Edits Qwen made after the check are kept on a
 `refs/mates/discarded/` ref, and the worktree is reset to the new commit.
 
+`mates merge N --copy-back [-m "<summary>"] [--ack kind:path,...]` (owner decision,
+2026-12-13) passes the same check, diff and ack gates, then copies the files Qwen
+changed or added into the lead's checkout and deletes the ones it deleted. Nothing
+is staged or committed, and the lead's branch stays where it was; the checkout need
+not be on a branch. It refuses, naming the file and copying nothing, when a target
+in the checkout is no longer as the task's base has it (the lead's own edit since),
+or is a link or submodule (`include.py:plan_copy_back`). It then closes the task as
+merge does and resets the worktree to the lead's HEAD. A task sent with `--include`
+can only close this way: a plain merge would commit the included files.
+
 ### Sync
 
 When the lead has moved, `mates sync N` (`mates/landing.py:sync`) commits a
@@ -785,7 +809,8 @@ snapshot on the old base and merges it with the lead's HEAD in memory
 paths and changes nothing. Otherwise it resets the worktree to the lead's HEAD,
 writes the merged tree into it, moves the task base and clears the review:
 check and diff again. Like merge, it stops a busy Qwen first and refuses if it
-cannot. Qwen's work goes on a ref before the reset; the ref is removed once the
+cannot. A task sent with `--include` cannot sync: discard it and send it again.
+Qwen's work goes on a ref before the reset; the ref is removed once the
 sync completes, and stays if writing fails halfway.
 
 ### Discard
@@ -853,6 +878,7 @@ pane meanwhile and reverted `parallel on`.
 | Top | `root`, `claude_session`, `claude_title` (`mates <repo name>`), `parallel` (default off), `widths` (pane order top to bottom with widths; only the lead's width is restored), `runtime`, `qwens` |
 | Qwen entry | `n`, `worktree`, `branch`, `opencode_session`, `closed`, `closed_idle`, `idle_since`, `runtime`, `lead_since`, `task` |
 | Task (`tasklog.py:_task`) | `id`, `summary`, `reason`, `files`, `base`, `direct`, `sent_ts`, `attempt_ts`, `paste_ts`, `attempts`, `opencode_session`, `questions`, `checked_tree`, `check_cmd`, `send_check`, `red_on_base`, `diffed_tree`, `flags` |
+| Task, sent with `--include` | `includes` (the paths given), `include_base` (the commit holding them) |
 
 ### Worktrees and branches
 

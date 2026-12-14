@@ -12,6 +12,7 @@ from pathlib import Path
 
 import cli
 import fsutil
+import include
 import logrec
 import panes
 import session
@@ -59,7 +60,7 @@ def _send_guards(a, root, state, q, db, pane, cap):
         if others:
             cli.die(f"pane {others[0]} has an open task and parallel is off: merge or discard it first")
     try:
-        dirty = cli.worktree_dirty(root, a.n)
+        dirty = cli.worktree_dirty(root, a.n, (q.get("task") or {}).get("include_base") or "HEAD")
     except GitError as e:
         cli.die(f"cannot read Qwen worktree {a.n}: {e}")
     if dirty:
@@ -74,13 +75,17 @@ def _cap_message(holding):
 
 def send(args):
     p = cli._parser("send", 'mates send N --reason "<why Qwen>" [--files a,b] [--continue] [--check "<cmd>"] '
-                            '[--summary "<line>"] [--clear-box] [--despite-load] "<text>"')
+                            '[--include a.md,dir/] [--summary "<line>"] [--clear-box] '
+                            '[--despite-load] "<text>"')
     p.add_argument("n", type=int)
     p.add_argument("--reason", required=True)
     p.add_argument("--summary", default=None)
     p.add_argument("--files", default="")
     p.add_argument("--continue", dest="cont", action="store_true")
     p.add_argument("--check", default=None)
+    p.add_argument("--include", default=None,
+                   help="files and folders to copy from the checkout into the worktree, "
+                        "as the task's base")
     p.add_argument("--clear-box", action="store_true")
     p.add_argument("--despite-load", action="store_true",
                    help="send although the machine lacks room for Qwen (logged)")
@@ -117,10 +122,12 @@ def send(args):
     db = cli._db(root)
     _send_guards(a, root, state, q, db, pane, cap=True)
     lead = cli._lead_head(root)
+    inc_base = _includes(a, root, q, lead)
     if a.check:
         panes.warn_missing_check_files(root, lead, a.check)
         try:
-            tree = git_lead(root, "rev-parse", f"{lead}^{{tree}}").stdout.strip()  # the lead's files: the worktree may be behind
+            # the lead's files (and the included ones): the worktree may be behind
+            tree = git_lead(root, "rev-parse", f"{inc_base or lead}^{{tree}}").stdout.strip()
             code, err = cli.run_check(root, state, a.n, tree, lead, a.check)
             err = err.strip()
         except GitError as e:
@@ -152,6 +159,8 @@ def send(args):
         print(f"mates: {q['branch']} had commits the lead lacks; kept on {cli._keep(root, a.n, head)}", file=sys.stderr)
     cli._reset_worktree(root, a.n, q["branch"], lead)
     cli._unsafe(cli.clear_protocol, q["worktree"])
+    if inc_base:
+        include.place(root, a.n, inc_base, sorted(a.inc_files), q["branch"], lead)
     files = [f for f in a.files.split(",") if f]
     summary = a.summary or text.splitlines()[0][:120]
     before = session.opencode_session(q["worktree"], db)
@@ -180,6 +189,23 @@ def send(args):
     _log_started(root, a.n, task)
     cli._remind(a.n, task)
     return 0
+
+
+def _includes(a, root, q, lead):
+    """Read the --include files from the lead's checkout (a resend without --include carries the
+    open task's again) and build their base commit; None when there are none. Sets a.includes
+    (the names given), a.inc_files and a.inc_base for the task record."""
+    old = q.get("task") or {}
+    spec = a.include if a.include is not None else ",".join(old.get("includes") or [])
+    try:
+        a.inc_files = include.collect(root, spec) if spec else {}
+        a.includes = [include.clean(s.strip()) for s in spec.split(",") if s.strip()]
+        a.inc_base = include.build_base(root, a.n, lead, a.inc_files) if a.inc_files else None
+    except include.Refused as e:
+        cli.die(f"--include refused: {e}")
+    except GitError as e:
+        cli.die(f"--include failed: {e}")
+    return a.inc_base
 
 
 def _log_started(root, n, task):
@@ -237,6 +263,7 @@ def _reserve_task(root, a, q, lead, summary, files, before):
             task["opencode_session"] = before
         if a.check:
             task.update(check_cmd=a.check, send_check=a.check, red_on_base=True)
+        task.update(includes=a.includes, include_base=a.inc_base)  # a resend may clear them
         return task
 
     entry = cli._qentry(cli._load(root), a.n)  # the entry as it is now

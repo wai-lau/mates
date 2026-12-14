@@ -204,6 +204,11 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 4. `mates merge N -m "<commit message>"`, or `mates answer N --sendback "<notes>"`.
    If `merge` says the lead moved, `mates sync N` and check again.
 
+- Working files the commit lacks (untracked notes, drafts): `mates send N --include a.md,dir/ ...`
+  copies them into the worktree as the task's base. Never copy them in by hand.
+- A project you never commit: `mates merge N --copy-back -m "<summary>"` copies Qwen's changed
+  files into your checkout, uncommitted. It refuses a file you edited since the send.
+  A task sent with `--include` must close this way.
 - Wai's own work with Qwen merges when she asks: `mates check N -- <cmd>`,
   `mates diff N`, then `mates merge N -m "<commit message>"`.
 - A second failed attempt, or a pane with no new tool call for 30 minutes (when

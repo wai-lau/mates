@@ -215,15 +215,15 @@ def _verify_snapshot(root, n, base, tree, objects=None):
             raise GitError(f"{path} changed while mates read it; not taking this snapshot")
 
 
-def worktree_dirty(root, n):
-    """Paths where Qwen worktree n differs from its HEAD (untracked included, `.mates/`
-    left out); empty means clean."""
-    head = git_safe(root, n, "rev-parse", "HEAD^{tree}").stdout.strip()
-    tree = snapshot(root, n, "HEAD")  # the worktree's HEAD: a commit mates put there
+def worktree_dirty(root, n, base="HEAD"):
+    """Paths where Qwen worktree n differs from `base` (its HEAD, or a task's include base;
+    untracked included, `.mates/` left out); empty means clean."""
+    head = git_safe(root, n, "rev-parse", f"{base}^{{tree}}").stdout.strip()
+    tree = snapshot(root, n, base)  # HEAD is a commit mates put there
     if tree == head:
         return []
-    out = git_safe(root, n, "diff", "--name-only", "-z", "--no-renames", head, tree, attrs="HEAD").stdout
-    return [p for p in out.split("\0") if p]
+    out = git_safe(root, n, "diff", "--name-only", "-z", "--no-renames", head, tree, attrs=base)
+    return [p for p in out.stdout.split("\0") if p]
 
 
 # --- delegation: helpers ---------------------------------------------------------------

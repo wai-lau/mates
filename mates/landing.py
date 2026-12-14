@@ -10,6 +10,7 @@ from pathlib import Path
 import cli
 import gitsafe
 import guard
+import include
 
 
 def _changed_paths(root, a, b):
@@ -52,9 +53,13 @@ def commit_subject(n, summary):
 
 
 def merge(args):
-    p = cli._parser("merge", 'mates merge N [-m "<commit message>"] [--ack kind:path,...]')
+    p = cli._parser("merge",
+                    'mates merge N [--copy-back] [-m "<commit message>"] [--ack kind:path,...]')
     p.add_argument("n", type=int)
     p.add_argument("-m", dest="summary")
+    p.add_argument("--copy-back", action="store_true",
+                   help="copy Qwen's changed files into the checkout, uncommitted, "
+                        "instead of a commit")
     p.add_argument("--ack", default="", help="flags the lead read and accepts, each kind:path (owner-side:Makefile, ...)")
     a = p.parse_args(args)
     root = cli._lead_root()
@@ -82,21 +87,30 @@ def merge(args):
     summary = a.summary.splitlines()[0] if a.summary else task.get("summary")
     if task.get("direct") and not a.summary:
         cli.die(f"this is Wai's own work with Qwen: mates merge {a.n} -m \"<summary>\"")
-    if cli.git_lead(root, "symbolic-ref", "-q", "HEAD", check=False).returncode != 0:
+    if task.get("include_base") and not a.copy_back:  # a commit would hold the included files too
+        cli.die(f"this task carried files in with --include: mates merge {a.n} --copy-back")
+    detached = cli.git_lead(root, "symbolic-ref", "-q", "HEAD", check=False).returncode != 0
+    if detached and not a.copy_back:
         cli.die("the lead checkout is not on a branch (detached HEAD); check out a branch first")
     base = task["base"]
     if cli._lead_head(root) != base:
         cli.die(f"lead moved: run mates sync {a.n}, then check again")
-    clash = sorted(_changed_paths(root, base, checked) & _lead_dirty(root))
-    if clash:
-        cli.die("the lead checkout has uncommitted changes in paths this merge touches: " + ", ".join(clash[:10]))
-    _stop_reply(root, state, q, a.n)  # the worktree is reset below: a running Qwen would edit the new one
-    try:
-        message = a.summary or commit_subject(a.n, summary)
-        commit = cli.git_lead(root, "commit-tree", checked, "-p", base, "-m", message).stdout.strip()
-        cli.git_lead(root, "merge", "--ff-only", "-q", commit, attrs=base)
-    except cli.GitError as e:
-        cli.die(f"merge failed: {e}", 1)
+    message = a.summary or commit_subject(a.n, summary)
+    if a.copy_back:
+        commit = base  # the lead's HEAD stays; the worktree is reset to it below
+        copied = _copy_back(root, state, q, a.n, include.base_of(task), checked)
+    else:
+        clash = sorted(_changed_paths(root, base, checked) & _lead_dirty(root))
+        if clash:
+            cli.die("the lead checkout has uncommitted changes in paths this merge touches: "
+                    + ", ".join(clash[:10]))
+        _stop_reply(root, state, q, a.n)  # the worktree is reset below: a running Qwen edits it
+        try:
+            commit = cli.git_lead(root, "commit-tree", checked, "-p", base, "-m", message)
+            commit = commit.stdout.strip()
+            cli.git_lead(root, "merge", "--ff-only", "-q", commit, attrs=base)
+        except cli.GitError as e:
+            cli.die(f"merge failed: {e}", 1)
     task["summary"] = summary  # merged: close the task, then log it, then tidy the worktree
     logged = dict(q)  # still holding the task, for the log line
     q["task"] = None
@@ -111,11 +125,17 @@ def merge(args):
     cli._clear_brief(root, a.n)
     cli.log_attempt(root, logged, "accepted", qwen_share=100)
     cli._change(root, a.n, lambda e: e.update(lead_since=logged.get("lead_since")))
-    print(f"merged Qwen pane {a.n}: {commit[:12]} {message.splitlines()[0]}")
+    if a.copy_back:
+        print(f"copied back Qwen pane {a.n}'s work, not committed: "
+              + (", ".join(copied) or "no files"))
+    else:
+        print(f"merged Qwen pane {a.n}: {commit[:12]} {message.splitlines()[0]}")
     try:
-        now_tree = cli.snapshot(root, a.n, base)
+        rbase = include.base_of(task)
+        now_tree = cli.snapshot(root, a.n, rbase)
         if now_tree != checked:
-            ref = cli._keep(root, a.n, cli._snapshot_commit(root, a.n, base, now_tree, "edits after the check (not merged)"))
+            ref = cli._keep(root, a.n, cli._snapshot_commit(root, a.n, rbase, now_tree,
+                                                            "edits after the check (not merged)"))
             print(f"mates: Qwen worktree {a.n} changed after the check; those edits are kept on {ref}", file=sys.stderr)
         cli._reset_worktree(root, a.n, q["branch"], commit)
     except cli.GitError as e:
@@ -123,6 +143,23 @@ def merge(args):
               file=sys.stderr)
     cli.unload_if_idle(root, a.n)
     return 0
+
+
+def _copy_back(root, state, q, n, rbase, checked):
+    """Copy the checked snapshot's changes from `rbase` into the lead's checkout, uncommitted
+    (owner decision, 2026-12-13); the paths. Dies, writing nothing, when a target file has the
+    lead's own edits since the base."""
+    try:
+        plan = include.plan_copy_back(root, rbase, checked)
+    except include.Refused as e:
+        cli.die(f"copy-back refused: {e}; nothing was copied")
+    _stop_reply(root, state, q, n)  # the worktree is reset after: a running Qwen would edit it
+    try:
+        include.copy_back(root, plan)
+    except (OSError, cli.GitError) as e:
+        cli.die(f"copy-back failed partway ({e}): some files may be written; "
+                "the task is still open", 1)
+    return [rel for rel, _, _ in plan]
 
 
 def sync(args):
@@ -135,6 +172,8 @@ def sync(args):
     task = q.get("task")
     if not task:
         cli.die(f"Qwen pane {a.n} has no open task")
+    if task.get("include_base"):
+        cli.die(f"a task sent with --include cannot sync: mates discard {a.n}, then send it again")
     base, lead = task["base"], cli._lead_head(root)
     if lead == base:
         print(f"nothing to sync: the lead is still at the task base {base[:12]}")
@@ -177,7 +216,8 @@ def sync(args):
 def keep_work(root, n, task, why="discarded"):
     """Keep Qwen worktree n's work (against the task base, else its HEAD) on a
     `refs/mates/discarded/` ref; returns the ref, or None when there is nothing."""
-    base = task["base"] if task else cli.git_safe(root, n, "rev-parse", "HEAD").stdout.strip()
+    head = None if task else cli.git_safe(root, n, "rev-parse", "HEAD").stdout.strip()
+    base = include.base_of(task) if task else head
     tree = cli.snapshot(root, n, base)
     if tree == cli.git_lead(root, "rev-parse", f"{base}^{{tree}}").stdout.strip():
         return None
@@ -277,7 +317,7 @@ def discard(args):
     current = None
     if a.fixed and task:
         try:
-            current = cli.snapshot(root, a.n, task["base"])
+            current = cli.snapshot(root, a.n, include.base_of(task))
         except cli.GitError as e:
             cli.die(f"git failed on Qwen worktree {a.n}: {e}")
         if task.get("diffed_tree") != current:

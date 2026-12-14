@@ -207,14 +207,18 @@ def own_flags(root, n, task):
     before the row is logged): then from that HEAD, so the lead's commits since the send never
     count as Qwen's (a retro, 2026-12-08: a withdrawn task with no Qwen edits logged the lead's
     files). Sync moves the base with HEAD, so its merged-in lead commits are never counted. A
-    HEAD the lead lacks (commits in a hand-launched worktree) keeps the task base."""
+    HEAD the lead lacks (commits in a hand-launched worktree) keeps the task base. Files sent
+    with --include count from their include base, as in `mates diff`, unless a reset has
+    cleared the worktree (then they are gone, not deleted by Qwen)."""
     try:
         base = task["base"]
         head = git_safe(root, n, "rev-parse", "HEAD").stdout.strip()
         if head != base and git_lead(root, "merge-base", "--is-ancestor", head, "HEAD",
                                      check=False).returncode == 0:
             base = head
-        return cli._snapshot_diff(root, n, {**task, "base": base})[4]
+        elif task.get("include_base") and cli.worktree_dirty(root, n):
+            base = task["include_base"]
+        return cli._snapshot_diff(root, n, {**task, "base": base, "include_base": None})[4]
     except Exception:
         return []
 

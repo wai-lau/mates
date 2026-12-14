@@ -14,6 +14,7 @@ import cli
 import fsutil
 import gitsafe
 import guard
+import include
 import runtime
 import session
 from gitsafe import GitError, git_lead, git_safe
@@ -130,8 +131,9 @@ def check(args):
         if task is None:  # Wai's own work with Qwen
             base = git_lead(root, "merge-base", "HEAD", f"refs/heads/{q['branch']}").stdout.strip()
             task = q["task"] = cli._task(base, direct=True)
-        tree = cli.snapshot(root, n, task["base"])
-        code, output = cli.run_check(root, state, n, tree, task["base"], cmd)  # cli's name: tests patch it
+        base = include.base_of(task)  # the lead's HEAD, plus any files sent with --include
+        tree = cli.snapshot(root, n, base)
+        code, output = cli.run_check(root, state, n, tree, base, cmd)  # cli's name: tests patch it
     except GitError as e:
         cli.die(f"git failed on Qwen worktree {n}: {e}")
     except fsutil.UnsafeDir as e:
@@ -187,8 +189,8 @@ def _binary_paths(numstat):
 
 def _snapshot_diff(root, n, task):
     """(tree, full diff, stat, numstat, guard flags) for Qwen worktree n's snapshot against the
-    task's base. Raises GitError."""
-    base = task["base"]
+    task's base (with the files sent with --include). Raises GitError."""
+    base = include.base_of(task)
     tree = cli.snapshot(root, n, base)
     # --text: a binary-looking file still shows its bytes (attributes come from base anyway)
     full = git_safe(root, n, "diff", "--text", "--no-color", "--no-renames", base, tree, attrs=base).stdout
