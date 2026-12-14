@@ -38,6 +38,7 @@ from pathlib import Path
 
 import claudejson
 import cli
+import feedback
 import fsutil
 import lessons
 import logrec
@@ -295,6 +296,10 @@ def _prompt(day, lines, lessons_text, prior, chats):
         parts.append("## Stretches with no log row (computed, data)\n\n" + "".join(g + "\n" for g in gaps))
     if chats:
         parts.append(_chat_prompt(day, chats))
+    friction = feedback.day_rows(day)
+    if friction:
+        parts.append("## Lead friction (data)\n\n"
+                     + "".join(json.dumps(r, sort_keys=True) + "\n" for r in friction))
     return "\n".join(parts)
 
 

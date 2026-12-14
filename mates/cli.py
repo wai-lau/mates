@@ -25,6 +25,7 @@ if __name__ == "__main__":  # panes.py imports cli: let it get this module, not 
     sys.modules.setdefault("cli", sys.modules[__name__])
 
 import delegate
+import feedback
 import gitsafe
 import layout
 import loadguard
@@ -55,6 +56,7 @@ OPEN_COMMANDS = {"launch", "list", "log", "retro", "followers"}  # the rest run 
 
 
 def die(msg, code=2):
+    feedback.refusal(msg, OPEN_COMMANDS)
     print(f"mates: {msg}", file=sys.stderr)
     raise SystemExit(code)
 
@@ -115,12 +117,6 @@ def _entry(root, n):
     return {"n": n, "worktree": str(Path(root) / ".claude" / "worktrees" / f"mates-qwen-{n}"),
             "branch": f"mates/qwen-{n}", "opencode_session": None, "closed": False, "task": None,
             "idle_since": None}
-
-
-
-
-
-
 
 
 # --- shared helpers ---------------------------------------------------------------------
@@ -222,9 +218,6 @@ def worktree_dirty(root, n):
         return []
     out = git_safe(root, n, "diff", "--name-only", "-z", "--no-renames", head, tree, attrs="HEAD").stdout
     return [p for p in out.split("\0") if p]
-
-
-
 
 
 # --- delegation: helpers ---------------------------------------------------------------
@@ -360,9 +353,6 @@ def _open_qwen_tasks():
     return out
 
 
-
-
-
 def _parser(name, usage):
     return argparse.ArgumentParser(prog=f"mates {name}", usage=usage)
 
@@ -457,14 +447,16 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "diff": diff, "merge": merge, "sync": sync, "discard": discard, "add": panes.add,
             "remove": panes.remove, "list": panes.list_, "log": panes.log,
             "log-route": panes.log_route, "runtime": restarts.runtime_cmd, "restart": restarts.restart_cmd,
-            "parallel": restarts.parallel_cmd, "reap": reaper.reap, "start": start, "followers": followers}
+            "parallel": restarts.parallel_cmd, "reap": reaper.reap, "start": start,
+            "followers": followers,
+            "feedback": feedback.feedback_cmd}
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
         die("usage: cli.py <command> ...")
-    cmd, args = argv[0], argv[1:]
+    cmd, args = feedback.current(argv[0]), argv[1:]
     if cmd not in OPEN_COMMANDS and not _is_lead():
         die(f"`mates {cmd}` runs only from a Claude session (CLAUDECODE=1) or the mates lead (MATES_LEAD=1)")
     if cmd not in COMMANDS:

@@ -180,6 +180,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - One open task per repo, unless `mates parallel on --reason "<why>"`. At most 3
   open Qwen tasks across all repos (`send` refuses past it): merge or discard
   promptly. All panes share one model slot, so a second task slows the first.
+- When mates makes you work around it (a refusal you go around, a loop you hand-write, a raw tmux
+  command into a pane, a step mates has no command for), run `mates feedback "<what happened>"
+  --fix "<the change you would want>"`. Keep project details out of it.
 - A Claude session started as plain `claude` (in tmux, in the repo) becomes the
   lead with `mates start`, which prints these rules; lead commands then work from it.
 
