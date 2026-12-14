@@ -1,12 +1,13 @@
 """`mates send --include` and `mates merge --copy-back`: untracked working files go in as the task's
 base, and Qwen's changes to them come back uncommitted (owner decision, 2026-12-13)."""
 # ruff: noqa: F811  (the m fixture is imported; tests take it as an argument by name)
-
 import importlib.machinery
 import importlib.util
 import os
 import re
 from pathlib import Path
+
+import pytest
 
 import secretnames
 
@@ -88,6 +89,23 @@ def test_secret_names_match_qwen_ignored():
     assert mod.SECRET_NAME.flags == secretnames.SECRET_NAME.flags
     assert secretnames.secret_part("a/.env.local/b") == ".env.local"
     assert secretnames.secret_part("docs/notes.md") is None
+
+
+@pytest.mark.parametrize("name", [
+    "token.txt", "tokens.json", "my_token", "GITHUB_TOKEN", "authToken.txt", "api-token",
+    "secrets.json", "client_secret.txt", "credentials.json", ".git-credentials", "passwords.txt",
+    "passwd", "api_key.txt", "apiKey.json", "private-key.txt", "access_keys.csv", ".env.local",
+    "id_rsa", "notes.db", "server.pem"])
+def test_secret_names_refused(name):
+    assert secretnames.secret_part(name) == name
+
+
+@pytest.mark.parametrize("name", [
+    "tokenizer.py", "detokenize.md", "keyboard.md", "monkey.py", "secretary.md",
+    "credentialing.md", "passage.md", "turkey_api.py"])
+def test_names_with_a_secret_word_inside_pass(name):
+    """Whole words only (owner decision, 2026-12-13): a word that merely contains one is fine."""
+    assert secretnames.secret_part(name) is None
 
 
 def test_diff_and_flags_after_include_show_only_qwen_s_edit(m):
