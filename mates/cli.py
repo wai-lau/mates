@@ -75,6 +75,11 @@ def _load_guard(root, despite, command):
     reason = loadguard.load_refusal()
     if reason is None:
         return
+    if loadguard.qwen_always(root):  # this repo runs Qwen whenever it needs (owner, 2026-12-13)
+        print(f"mates: {reason}; going ahead (this repo runs Qwen whenever it needs)",
+              file=sys.stderr)
+        _log_despite_load(root, reason, command)
+        return
     if despite:
         print(f"mates: {reason}; going ahead (--despite-load)", file=sys.stderr)
         _log_despite_load(root, reason, command)

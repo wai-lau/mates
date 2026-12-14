@@ -36,6 +36,10 @@ LOADAVG_PER_CORE_MAX = 0.9  # fallback when PSI is unreadable: 1-minute loadavg 
 RAM_NEED_MB = 12288  # free RAM a load needs: about 11 GB of the model sits in RAM (as bin/qwen)
 VRAM_NEED_MIB = 4096  # display-card memory a load needs at least: less means another app holds it
 GPU_BUSY_MAX = 80  # % utilisation of the display card by other work, with no Qwen request in flight
+# Repos whose leads run Qwen whenever they need it, past Claude-first and this guard (owner
+# decision, 2026-12-13): one repo path per line, local only, since the names are private.
+QWEN_ALWAYS = (Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+               / "mates" / "qwen-always")
 
 
 def _psi_some_avg60():
@@ -43,6 +47,17 @@ def _psi_some_avg60():
         if field.startswith("avg60="):
             return float(field[len("avg60="):])
     raise ValueError("no avg60 in " + str(PSI_CPU))
+
+
+def qwen_always(root):
+    """True when `root` is listed in QWEN_ALWAYS (a missing or unreadable file lists none)."""
+    try:
+        lines = QWEN_ALWAYS.read_text().splitlines()
+    except OSError:
+        return False
+    want = os.path.realpath(str(root))
+    return any(ln.strip() and os.path.realpath(os.path.expanduser(ln.strip())) == want
+               for ln in lines if not ln.lstrip().startswith("#"))
 
 
 def _cpu_refusal():

@@ -89,6 +89,9 @@ def send(args):
     if a.summary is not None and not 0 < len(a.summary) <= 120:
         cli.die("--summary must be one line of 1 to 120 characters")
     h = usage.read()
+    root = cli._lead_root()
+    if cli.loadguard.qwen_always(root):  # runs Qwen whenever it needs (owner decision, 2026-12-13)
+        h = {}
     if h.get("claude_first") and not h.get("endgame"):
         # Claude first (owner rule, 2026-12-07): more than a day of Claude usage under the pace line
         cli.die(f"Claude first: {h['left']:.1f}% of the week's usage is under the pace line (more than a day), so "
@@ -101,7 +104,6 @@ def send(args):
         cli.die(f"turbo mode: {h['to_reset'] / 3600:.1f} h to the weekly reset and Claude usage is under the "
                 "pace line, so give this task to a Claude subagent instead of Qwen (and hand over any open "
                 "Qwen task: mates discard N --share P, then a subagent finishes it)")
-    root = cli._lead_root()
     cli._load_guard(root, a.despite_load, "send")
     if note := cli.loadguard.refit_if_squeezed():  # before the task: a reload refits
         print(f"mates: {note}")

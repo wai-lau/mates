@@ -194,3 +194,39 @@ def test_merge_unloads_the_model_when_no_other_pane_has_a_task(m, unloads):
     assert code == 0, err
     assert unloads == [1] and "unloaded the Qwen model" in out
 
+
+# --- repos that run Qwen whenever they need (owner decision, 2026-12-13) -------------------------
+
+def _qwen_always(m, monkeypatch, tmp_path, listed):
+    f = tmp_path / "qwen-always"
+    f.write_text(f"# repos\n{m.root}\n" if listed else "# repos\n/some/other/repo\n")
+    monkeypatch.setattr(loadguard, "QWEN_ALWAYS", f)
+
+
+def test_listed_repo_sends_past_the_load_guard(m, monkeypatch, tmp_path):
+    _qwen_always(m, monkeypatch, tmp_path, listed=True)
+    _set_pressure(m, 75.0)
+    code, _, err = m.run("send", 1, "--reason", "r", "do it")
+    assert code == 0, err
+    assert "whenever it needs" in err and m.task() is not None
+    rows = [json.loads(l) for l in cli.LOG.read_text().splitlines()]
+    assert any(r.get("event") == "despite-load" for r in rows)  # still logged
+
+
+def test_unlisted_repo_is_still_refused(m, monkeypatch, tmp_path):
+    _qwen_always(m, monkeypatch, tmp_path, listed=False)
+    _set_pressure(m, 75.0)
+    code, _, err = m.run("send", 1, "--reason", "r", "do it")
+    assert code != 0 and m.task() is None
+
+
+def test_listed_repo_sends_past_claude_first(m, monkeypatch, tmp_path):
+    import usage
+    monkeypatch.setattr(usage, "read", lambda *a, **k: {"on": True, "claude_first": True,
+                                                        "endgame": False, "left": 33.3})
+    _qwen_always(m, monkeypatch, tmp_path, listed=False)
+    code, _, err = m.run("send", 1, "--reason", "r", "do it")
+    assert code != 0 and "Claude first" in err
+    _qwen_always(m, monkeypatch, tmp_path, listed=True)
+    code, _, err = m.run("send", 1, "--reason", "r", "do it")
+    assert code == 0, err
