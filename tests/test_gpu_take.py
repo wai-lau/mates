@@ -2,6 +2,7 @@
 
 bin/qwen-gpu-take drops Charlie (flag off, hosaka-server restarted) only when Charlie is
 loaded; qwen-relay out --take runs it before each chat request and never before other calls."""
+import contextlib
 import os
 import pathlib
 import socket
@@ -75,10 +76,8 @@ def test_the_running_servers_own_env_wins_over_the_flag(tmp_path, charlie_env, r
 class _Ok(socketserver.BaseRequestHandler):
     def handle(self):
         self.request.settimeout(2)
-        try:
+        with contextlib.suppress(OSError):
             self.request.recv(65536)
-        except OSError:
-            pass
         self.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
 
 
