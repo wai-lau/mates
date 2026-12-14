@@ -102,7 +102,7 @@ def busy(q, db, pane, since=0, sid=None, lines=None):
     border = _box_border(lines)
     if _spinner(lines, border):
         return True
-    paste = (q.get("task") or {}).get("paste_ts")
+    paste = (q.get("task") or {}).get("paste_ts") or q.get("chat_ts")
     if sid is None:
         sid = session.opencode_session(q["worktree"], db)
     if border is not None and not (paste and time.time() - paste < cli.PASTE_GRACE_S):

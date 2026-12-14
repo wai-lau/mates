@@ -198,7 +198,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
    stopped when done; no `sleep` polling loops. A Monitor on `mates wait N` (it prints `done:`, `question:`, `idle`, `stalled`,
    `dead` or `failed` and exits 0; `timeout` exits 1: rerun it only on exit 1; any other
    non-zero exit is an error to read, not to retry). On `question:`,
-   `mates answer N "<answer>"`.
+   `mates answer N "<answer>"`. Both also work on an idle pane with no task, for chat
+   (no sendback or update then; wait ends on `idle`).
 3. `mates check N` (reuses the check sent with `--check`), then `mates diff N`.
 4. `mates merge N -m "<commit message>"`, or `mates answer N --sendback "<notes>"`.
    If `merge` says the lead moved, `mates sync N` and check again.

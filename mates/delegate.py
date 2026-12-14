@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 import cli
@@ -315,7 +316,10 @@ def wait(args):
     state = cli._load(root)
     q = cli._qentry(state, a.n)
     task = q.get("task")
-    since = (task.get("paste_ts") or task["attempt_ts"]) if task else time.time()
+    # No task: a chat (answer sent no brief). Count from the last chat paste, else from now.
+    since = q.get("chat_ts") or time.time()
+    if task:
+        since = task.get("paste_ts") or task["attempt_ts"]
     db = cli._db(root)
     deadline = time.time() + a.timeout
     stopped = 0
@@ -381,6 +385,20 @@ def wait(args):
         time.sleep(min(cli.WAIT_POLL_S, max(0.0, deadline - time.time())))
 
 
+def _chat(root, n, pane, text):
+    """An answer to a pane with no open task (owner decision, 2026-12-13): the text goes in plain
+    (ASK_SUFFIX names question.md and tests, which a chat has none of); no task bookkeeping."""
+    ts = time.time()
+    cli._change(root, n, lambda e: e.update(chat_ts=ts))  # busy() and wait count from this paste
+    cli.paste(pane, f"[from Claude] {text}")
+    logrec.write(cli.LOG, {
+        "repo": str(root), "task_id": uuid.uuid4().hex[:12], "summary": "chat answer",
+        "event": "chat",
+        "route": "pane", "reason": "chat with an idle pane", "pane": n, "outcome": "closed"})
+    print(f"answered Qwen pane {n} (chat: no open task)")
+    return 0
+
+
 def answer(args):
     p = cli._parser("answer", 'mates answer N [--sendback] [--clear-box] [--despite-load] "<text>" | N --update "<text>"')
     p.add_argument("n", type=int)
@@ -403,8 +421,9 @@ def answer(args):
     state = cli._load(root)
     q = cli._qentry(state, a.n)
     task = q.get("task")
-    if not task:
-        cli.die(f"Qwen pane {a.n} has no open task (mates send starts one)")
+    if not task and (a.sendback or a.update is not None):
+        cli.die(f"Qwen pane {a.n} has no open task, so --sendback and --update have nothing "
+                f"to change (a plain answer chats; mates send starts a task)")
     cli._load_guard(root, a.despite_load, "answer")  # an answer sets Qwen generating again
     if a.sendback and task.get("attempts", 0) >= cli.MAX_ATTEMPTS:
         # lead.md: "A second failed attempt ... mates discard N and do the task yourself". The log
@@ -419,6 +438,8 @@ def answer(args):
         cli.die(f"Qwen pane {a.n} is busy (OpenCode is replying); wait for it")
     cli._refuse_narrow(a.n, pane)
     cli._box_guard(a.n, pane, a.clear_box)
+    if not task:
+        return _chat(root, a.n, pane, text)
     question = cli._unsafe(cli.read_protocol, q["worktree"], "question.md")
     cli._unsafe(cli.clear_protocol, q["worktree"])
     now = time.time()

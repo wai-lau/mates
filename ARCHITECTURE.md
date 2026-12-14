@@ -342,7 +342,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `start` | no | make a plain `claude` session the lead | `launch.py:start` |
 | `send N` | no | start or resend a task | `delegate.py:send` |
 | `wait N` | no | block until the pane stops, print why | `delegate.py:wait` |
-| `answer N` | no | answer a question, or send notes back with `--sendback` | `delegate.py:answer` |
+| `answer N` | no | answer a question, send notes back with `--sendback`, or chat with an idle pane | `delegate.py:answer` |
 | `check N` | no | run a check on a snapshot of the worktree | `review.py:check` |
 | `diff N` | no | print the snapshot's diff and its flags | `review.py:diff` |
 | `merge N` | no | commit the checked snapshot onto the lead's branch | `landing.py:merge` |
@@ -638,8 +638,8 @@ typing.
 
 ### Answer
 
-`mates answer N [--sendback] "<text>"` (`mates/delegate.py:answer`) needs an open
-task and passes the same busy, size and empty-box guards as `send`. It reads
+`mates answer N [--sendback] "<text>"` (`mates/delegate.py:answer`) passes the same
+busy, size and empty-box guards as `send`. It reads
 and clears the question file, records the question with its answer in the
 task, and pastes `[from Claude] <text>` with the ask line into the same chat.
 
@@ -651,6 +651,13 @@ After `mates restart N` the task is marked restarted (`restarts.py:restart_cmd`)
 answer without `--sendback` still goes, and reminds the lead that the chat may have
 lost the brief and that the rules ask for a `--sendback` restating the goal, files
 and check. A sendback clears the mark.
+
+With no open task (owner decision, 2026-12-13) `answer` is a chat message: the same
+load, busy and input-box guards, then `[from Claude] <text>` alone (the ask line names
+`question.md` and tests, which a chat lacks). No question file is read, no attempt
+counted, `--sendback` and `--update` are refused, and one `event: "chat"` row (route
+`pane`) goes to the audit log. `wait N` on such a pane counts from that paste
+(`chat_ts`) and ends on `idle`, `stalled`, `dead`, `failed` or `timeout`.
 
 ### Check
 

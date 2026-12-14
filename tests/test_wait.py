@@ -309,3 +309,29 @@ def test_a_reply_quiet_for_half_an_hour_reads_idle(m):
 def test_tests_never_reach_the_real_audit_log_or_state(tmp_path):
     """The autouse fixture in conftest.py points both at this test's own folder."""
     assert cli.LOG.is_relative_to(tmp_path) and session.STATE_DIR.is_relative_to(tmp_path)
+
+
+# --- answer and wait on a pane with no open task: chat (owner decision, 2026-12-13).
+
+def test_answer_without_task_chats(m):
+    code, out, err = m.run("answer", 1, "how is it going")
+    assert code == 0, err
+    assert m.buffers()[-1] == "[from Claude] how is it going"
+    (rec,) = m.log()
+    assert (rec["event"], rec["route"], rec["pane"]) == ("chat", "pane", 1)
+    assert m.state()["qwens"][0].get("task") is None
+
+
+@pytest.mark.parametrize("flags", [("--sendback", "text"), ("--update", "x")])
+def test_answer_without_task_refuses_sendback_and_update(m, flags):
+    code, _, err = m.run("answer", 1, *flags)
+    assert code != 0 and "--sendback and --update" in err and m.buffers() == []
+
+
+def test_wait_without_task_returns_on_idle(m):
+    assert m.run("answer", 1, "hello")[0] == 0
+    m.ses("ses_1")
+    t = m.state()["qwens"][0]["chat_ts"]
+    m.msg("ses_1", "user", t + 0.5)
+    m.msg("ses_1", "assistant", t + 1, completed_s=t + 2, finish="stop")
+    assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
