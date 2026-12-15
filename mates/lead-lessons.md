@@ -33,6 +33,7 @@
 - Read Qwen's whole change before closing a task: before finishing it as fixed (its text merges under your commit), and before discarding one pulled for an outside cause (load, a crash), passing what is usable on and giving the share reached; share 0 on unread work blames Qwen for the machine.
 - Log each task you do yourself when it ends, not in a batch at the end of the session: a batch puts the whole window's tokens on the first row and zero on the rest, so the cost of self work cannot be compared with a hand-off.
 - Give each log row's reason as the routing reason (visual, no check, look-only, load refused Qwen, few-line edit), not who asked for the work: a request says nothing about why the task skipped Qwen, so a retro cannot tell a fair self route from a checkable core kept off Qwen.
+- Work done by chatting with an idle pane is still a task: settle what proves it done before the first message, and log its route, reason and result when it ends. 42 chat messages in one day left no outcome, cost or share to judge.
 
 ### Running the panes
 
