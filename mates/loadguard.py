@@ -33,6 +33,11 @@ PROC = Path("/proc")
 MEMINFO = Path(os.environ.get("MATES_MEMINFO", "/proc/meminfo"))
 PRESSURE_MAX = 70.0  # CPU saturated: % of the last 60 s some task waited for a CPU (see docstring)
 LOADAVG_PER_CORE_MAX = 0.9  # fallback when PSI is unreadable: 1-minute loadavg over this * cores
+# At or above this, a silent pane is more likely starved than stuck. Qwen wrote 13.6 tok/s at 18%
+# pressure, 10.8 at 63% and 3.3 at 76-79%, yet a pane once sat silent for an hour near 61%. So the
+# bar is a little under 61, as the reading wobbles, and far above a healthy 18. It only picks the
+# advice: waiting once too often costs minutes, a wrong discard costs the task.
+STALL_PRESSURE = 55.0
 RAM_NEED_MB = 12288  # free RAM a load needs: about 11 GB of the model sits in RAM (as bin/qwen)
 VRAM_NEED_MIB = 4096  # display-card memory a load needs at least: less means another app holds it
 GPU_BUSY_MAX = 80  # % utilisation of the display card by other work, with no Qwen request in flight
@@ -60,13 +65,44 @@ def qwen_always(root):
                for ln in lines if not ln.lstrip().startswith("#"))
 
 
+def _cpu_reading():
+    """(CPU pressure %, None), else (None, 1-minute load average), else (None, None)."""
+    with contextlib.suppress(OSError, ValueError, IndexError):
+        return _psi_some_avg60(), None
+    with contextlib.suppress(OSError, ValueError, IndexError):
+        return None, float(LOADAVG.read_text().split()[0])
+    return None, None
+
+
+def stall_report(n, minutes, has_task):
+    """(notification text, stderr line) for pane `n`, busy but silent for `minutes`: the CPU reading
+    tells a starved model from a stuck one, and the advice follows it."""
+    pressure, load = _cpu_reading()
+    cores = os.cpu_count() or 1
+    if pressure is not None:
+        cpu = f"CPU pressure {pressure:.1f}% over the last 60 s"
+        starved = pressure >= STALL_PRESSURE
+    elif load is not None:
+        cpu = f"CPU pressure unreadable, 1-minute load average {load:.2f} on {cores} cores"
+        starved = load > LOADAVG_PER_CORE_MAX * cores
+    else:
+        cpu, starved = "CPU pressure unreadable", False
+    if starved:
+        advice = (f"Qwen is probably starved, not stuck: once the load drops, give it a few "
+                  f"minutes to write, then `mates wait {n}` again")
+    elif has_task:
+        advice = f"`mates discard {n} --share P` and do it yourself"
+    else:
+        advice = f"no task is open on it; `mates interrupt {n}` stops the reply"
+    return (f"busy but silent for {minutes} minutes; {cpu}",
+            f"mates: Qwen pane {n} reads busy but OpenCode wrote nothing for {minutes} minutes "
+            f"({cpu}); {advice}")
+
+
 def _cpu_refusal():
-    try:
-        pressure = _psi_some_avg60()
-    except (OSError, ValueError, IndexError):
-        try:
-            load = float(LOADAVG.read_text().split()[0])
-        except (OSError, ValueError, IndexError):
+    pressure, load = _cpu_reading()
+    if pressure is None:
+        if load is None:
             return None  # no reading at all: do not block work on a guess
         cores = os.cpu_count() or 1
         if load > LOADAVG_PER_CORE_MAX * cores:

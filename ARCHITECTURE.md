@@ -619,6 +619,13 @@ one line:
 | `stalled` | the pane reads busy, but OpenCode wrote no message or part in any session of the worktree for `STALL_S` (30 min), counted from the paste at the earliest (`delegate.py:_quiet_s`, `session.py:last_activity`); a `mates:` line on stderr says how long | 0 |
 | `timeout` | past `--timeout` (default 1800 s) | 1 |
 
+On `stalled`, the stderr line and the notification also give the 60-second CPU
+pressure (`loadguard.py:stall_report`; the load average when it cannot be read,
+"unreadable" when neither can), since a starved model looks like a stuck one.
+From 55% pressure (`STALL_PRESSURE`), or a load average over 0.9 per core, the
+line advises waiting again once the load drops. Below that, or with no reading,
+it advises discarding the task, or `mates interrupt N` when no task is open.
+
 The lead runs it under its Monitor tool. Because `timeout` exits 1, an
 until-loop keeps waiting.
 
@@ -981,6 +988,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `full_diff_read` | the lead diffed exactly the checked snapshot |
 | `flags` | the guard flags on Qwen's own changes (never the lead's commits since the send) |
 | `why`, `long_window` | a log-route row: the routing reason from the short list; `true` when the long-window warning fired |
+| `checked` | a log-route row: the check the lead ran before the close (`--checked`) |
 | `questions` | Qwen's questions with the answers |
 | `worker_wall_s` | seconds from the attempt's start to Qwen's last reply |
 | `worker_stalled_s` | of those, seconds in silences of over 10 minutes with no OpenCode write (a hung stream, a timeout): infrastructure, not Qwen's work |
@@ -993,7 +1001,8 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`,
 `pane` (`event: idle-close`), and `claude-self` or `claude-subagent` from
 `mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model NAME]
-[--worker-tokens N] [--for TASK_ID] [--why W]`. A log-route line adds `model` (the
+[--worker-tokens N] [--for TASK_ID] [--checked "<check>"] [--why W]`.
+A log-route line adds `model` (the
 follower's model), `worker_tokens` (the follower's own tokens, from its
 completion notice) and `for_task` (the Qwen task a takeover finishes, or the
 `started` row this one closes) when given. A follower's close (a `claude-subagent`
@@ -1002,7 +1011,10 @@ row whose `--for` names a `started` row) always carries `worker_tokens`: without
 number from the follower's completion notice, and `--worker-tokens 0` warns that 0
 is almost certainly wrong (the row still logs 0). A follower's start must give
 `--model`, recorded as `model`; its close without `--model` copies the start's, and
-one whose `--model` differs from the start's warns on stderr, naming both. A
+one whose `--model` differs from the start's warns on stderr, naming both. An
+accepted `claude-subagent` close without `--checked` (the check the lead ran
+itself, recorded as `checked`), or any close of that route whose summary says
+"claims" or "claimed", warns on stderr and is still logged. A
 follower's start is refused, with nothing logged, when no slot is free
 (`panes.py:_refuse_follower_start`: `usage.py:closed_why` of `follower_slots`, so
 followers off, day 1, a full window, or every slot taken by open starts in any repo);

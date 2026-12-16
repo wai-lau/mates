@@ -6,6 +6,7 @@
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -316,6 +317,17 @@ def _close_model(rec, recs, start_id):
               f"logged with --model {model}; check which model the follower ran", file=sys.stderr)
 
 
+def _warn_unchecked(a):
+    """One line when an accepted follower close names no check the lead ran, or when any close's
+    summary passes on a claim (one accepted that way turned out to have two blockers)."""
+    if hit := re.search(r"\bclaim(?:s|ed)\b", a.summary, re.I):
+        print(f'mates: this follower close says "{hit[0]}": a claim is not a check; '
+              'name one you ran yourself with --checked "<the check you ran>"', file=sys.stderr)
+    elif a.outcome == "accepted" and not a.checked:
+        print("mates: this accepted follower close names no check you ran; run one and name it "
+              'with --checked "<the check you ran>"', file=sys.stderr)
+
+
 def _warn_back_to_back(lead_tokens):
     """A row under 30 s after the previous one; with no lead tokens of its own (0, or the cost
     fields empty), say that the previous row took the whole window."""
@@ -385,6 +397,7 @@ def log_route(args):
     p = argparse.ArgumentParser(prog="mates log-route",
                                 usage='mates log-route <route> "<summary>" "<reason>" [--outcome accepted|started|...] '
                                       '[--model NAME] [--worker-tokens N] [--for TASK_ID] '
+                                      '[--checked "<the check you ran>"] '
                                       '[--why visual|no-check|look-only|load|few-line|design|claude-first]')
     p.add_argument("route", choices=sorted(logrec.ROUTES - {"qwen", "runtime", "pane"}))  # those come from their commands
     p.add_argument("summary")
@@ -395,6 +408,8 @@ def log_route(args):
     p.add_argument("--worker-tokens", type=int, help="the follower's own tokens (from its completion notice)")
     p.add_argument("--for", dest="for_task",
                    help="the Qwen task id this takeover finishes, or the started row this one closes")
+    p.add_argument("--checked", type=str.strip, help="the check you ran yourself on a follower's "
+                   "work before this close (its own report is a claim)")
     p.add_argument("--why", choices=WHY, help="the routing reason, from a short list (claude-first: the "
                    "Claude-first rule while Claude usage is plentiful)")
     a = p.parse_args(args)
@@ -423,12 +438,16 @@ def log_route(args):
                   f"with mates discard N --fixed --share P instead (accepted-with-fixes)", file=sys.stderr)
     if a.outcome == "accepted" and "pending" in a.summary.lower():
         print("mates: an accepted close says pending; finish the review, then log it", file=sys.stderr)
+    if a.route == "claude-subagent" and a.outcome != "started":
+        _warn_unchecked(a)
     rec = {"repo": root, "task_id": task_id, "summary": a.summary, "route": a.route,
            "reason": a.reason, "outcome": a.outcome}
     if a.model:
         rec["model"] = a.model
     if a.for_task:
         rec["for_task"] = a.for_task
+    if a.checked:
+        rec["checked"] = a.checked
     if a.worker_tokens is not None:
         rec["worker_tokens"] = a.worker_tokens
     if a.route == "claude-subagent" and a.outcome != "started" and a.for_task and any(

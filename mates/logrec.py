@@ -22,6 +22,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "lead_measure",  # how lead_tokens was measured: since the previous row, since the session began, unmeasured
           "base", "lead_moved",  # a Qwen row: the commit it was sent on; whether the lead's HEAD moved since
           "long_window",  # true when the long-window warning fired (the row spans over an hour)
+          "checked",  # the check the lead ran itself before this close (log-route --checked)
           "why")  # the routing reason from a short list (panes.py:WHY)
 PILOT_FIELDS = ("arm", "full_diff_read", "lead_cache_read", "detail", "commit", "tree")
 REQUIRED = ("repo", "task_id", "summary", "route", "reason", "outcome")

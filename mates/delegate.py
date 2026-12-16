@@ -396,9 +396,9 @@ def wait(args):
             return 0
         if still and (age := _quiet_s(q["worktree"], db, since)) > cli.STALL_S:
             print("stalled")
-            cli._notify(root, a.n, "stalled", f"busy but silent for {int(age // 60)} minutes")
-            print(f"mates: Qwen pane {a.n} reads busy but OpenCode wrote nothing for {int(age // 60)} minutes; "
-                  f"`mates discard {a.n} --share P` and do it yourself", file=sys.stderr)
+            note, line = cli.loadguard.stall_report(a.n, int(age // 60), bool(task))
+            cli._notify(root, a.n, "stalled", note)
+            print(line, file=sys.stderr)
             return 0
         stopped = 0 if still else stopped + 1
         if stopped >= 2:

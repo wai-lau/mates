@@ -335,3 +335,65 @@ def test_wait_without_task_returns_on_idle(m):
     m.msg("ses_1", "user", t + 0.5)
     m.msg("ses_1", "assistant", t + 1, completed_s=t + 2, finish="stop")
     assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
+
+
+# --- a stall names the CPU pressure, so a starved model is told from a stuck one -------------
+
+def _stall(m, monkeypatch, psi=None, loadavg=None, task=True):
+    """A pane 43 minutes silent, on a machine with the given readings (None: cannot be read);
+    returns (code, out, err, the stall notifications)."""
+    for attr, text in (("PSI_CPU", psi), ("LOADAVG", loadavg)):
+        f = m.t / f"stall-{attr}"
+        if text is not None:
+            f.write_text(text)
+        monkeypatch.setattr(cli.loadguard, attr, f)
+    old = time.time() - 2600
+    if task:
+        m.on_enter_creates_session("ses_1")
+        m.send("fix a.txt", "--despite-load")
+    else:
+        m.ses("ses_1", updated_s=old)
+    st = m.state()
+    if task:
+        st["qwens"][0]["task"]["paste_ts"] = old
+    else:
+        st["qwens"][0]["chat_ts"] = old
+    session.save(str(m.root), st)
+    m.msg("ses_1", "user", old + 1)
+    m.msg("ses_1", "assistant", old + 5, completed_s=old + 6, finish="tool-calls")
+    _capture(m, _used_screen(EMPTY_BOX, SPIN_FOOTER))
+    notes = []
+    monkeypatch.setattr(cli, "_notify", lambda root, n, word, text="": notes.append((word, text)))
+    code, out, err = m.run("wait", 1, "--timeout", "5")
+    return code, out, [ln for ln in err.splitlines() if "wrote nothing" in ln], notes
+
+
+def _psi(pct):
+    return f"some avg10=1.00 avg60={pct:.2f} avg300=1.00 total=1\n"
+
+
+def test_wait_stalled_under_high_pressure_advises_waiting(m, monkeypatch):
+    code, out, (line,), ((word, text),) = _stall(m, monkeypatch, _psi(61.2))
+    assert (code, out, word) == (0, "stalled\n", "stalled")
+    assert "61.2%" in line and "43 minutes" in line
+    assert "mates wait 1" in line and "discard" not in line
+    assert "61.2%" in text and "43 minutes" in text
+
+
+def test_wait_stalled_under_low_pressure_advises_discarding(m, monkeypatch):
+    code, out, (line,), ((_, text),) = _stall(m, monkeypatch, _psi(12.0))
+    assert (code, out) == (0, "stalled\n")
+    assert "12.0%" in line and "mates discard 1 --share P" in line and "mates wait" not in line
+    assert "12.0%" in text
+
+
+def test_wait_stalled_with_nothing_readable_still_reports(m, monkeypatch):
+    code, out, (line,), ((_, text),) = _stall(m, monkeypatch)
+    assert (code, out) == (0, "stalled\n")
+    assert "unreadable" in line and "mates discard 1" in line and "unreadable" in text
+
+
+def test_wait_stalled_chat_has_no_task_to_discard(m, monkeypatch):
+    code, out, (line,), _ = _stall(m, monkeypatch, _psi(12.0), task=False)
+    assert (code, out) == (0, "stalled\n")
+    assert "discard" not in line and "mates interrupt 1" in line and "12.0%" in line

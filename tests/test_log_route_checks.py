@@ -85,3 +85,44 @@ def test_a_back_to_back_row_with_no_lead_tokens_says_why(m, monkeypatch):
     monkeypatch.setattr(panes.session, "lead_cost_fields", lambda *a: dict(fields, lead_tokens=500))
     err = m.run("log-route", "claude-self", "four", "r", "--why", "load")[2]
     assert "under 30 s" in err and "got 0 lead tokens" not in err
+
+
+def _close(m, summary, *extra):
+    """Log a follower close; returns its stderr lines that name --checked."""
+    code, _, err = m.run("log-route", "claude-subagent", summary, "r", "--why", "design", *extra)
+    assert code == 0
+    return [ln for ln in err.splitlines() if "--checked" in ln]
+
+
+def test_an_accepted_follower_close_without_checked_warns(m):
+    (line,) = _close(m, "parser fixed")
+    assert "names no check" in line
+    assert m.log()[-1]["outcome"] == "accepted" and "checked" not in m.log()[-1]  # still logged
+
+
+def test_checked_is_recorded_and_silences_the_warning(m):
+    assert _close(m, "parser fixed", "--checked", "pytest tests/test_x.py: 12 passed") == []
+    assert m.log()[-1]["checked"] == "pytest tests/test_x.py: 12 passed"
+
+
+def test_a_blank_checked_counts_as_none(m):
+    assert len(_close(m, "parser fixed", "--checked", "  ")) == 1
+    assert "checked" not in m.log()[-1]
+
+
+def test_a_close_that_reports_a_claim_warns_once_whatever_else_it_says(m):
+    for summary, extra in (("suite Claimed green", ()),
+                           ("it claims a fix", ("--checked", "pytest")),
+                           ("claimed half done", ("--outcome", "escalated"))):
+        (line,) = _close(m, summary, *extra)
+        assert "claim" in line
+    assert _close(m, "unclaimed rows dropped", "--checked", "pytest") == []  # whole words only
+
+
+def test_no_checked_warning_on_other_closes_starts_or_routes(m, monkeypatch):
+    assert _close(m, "did not work", "--outcome", "failed") == []
+    _followers(monkeypatch, True)
+    start = ("--outcome", "started", "--model", "haiku")
+    assert _close(m, "fix the claims page, claimed", *start) == []
+    err = m.run("log-route", "claude-self", "claimed and fixed", "r", "--why", "design")[2]
+    assert "--checked" not in err

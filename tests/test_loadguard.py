@@ -145,3 +145,49 @@ def test_no_gpu_reading_does_not_block(tmp_path, monkeypatch):
     _quiet(tmp_path, monkeypatch)
     none = lambda argv, **_: type("R", (), {"stdout": ""})()  # noqa: E731
     assert loadguard.load_refusal(run=none, http=_ps([])) is None
+
+
+# --- what a stalled pane's report says about the CPU
+
+
+def test_stall_threshold_sits_between_the_healthy_reading_and_the_starved_one():
+    assert loadguard.STALL_PRESSURE == 55.0  # 18% wrote at full speed; a pane starved near 61%
+
+
+def test_stall_advice_turns_at_the_threshold(tmp_path, monkeypatch):
+    _psi(tmp_path, monkeypatch, 54.9)
+    note, line = loadguard.stall_report(2, 31, True)
+    assert note == "busy but silent for 31 minutes; CPU pressure 54.9% over the last 60 s"
+    assert "`mates discard 2 --share P`" in line and "\n" not in line
+    _psi(tmp_path, monkeypatch, 55.0)
+    note, line = loadguard.stall_report(2, 31, True)
+    assert "55.0%" in note and "55.0%" in line
+    assert "`mates wait 2`" in line and "discard" not in line and "\n" not in line
+
+
+def test_stall_advice_for_a_chat_never_says_discard(tmp_path, monkeypatch):
+    for pct in (10.0, 80.0):
+        _psi(tmp_path, monkeypatch, pct)
+        assert "discard" not in loadguard.stall_report(2, 31, False)[1]
+    _psi(tmp_path, monkeypatch, 10.0)
+    assert "`mates interrupt 2`" in loadguard.stall_report(2, 31, False)[1]
+
+
+def test_stall_falls_back_to_the_load_average(tmp_path, monkeypatch):
+    monkeypatch.setattr(loadguard, "PSI_CPU", tmp_path / "missing")
+    monkeypatch.setattr(os, "cpu_count", lambda: 12)
+    la = tmp_path / "la"
+    monkeypatch.setattr(loadguard, "LOADAVG", la)
+    la.write_text("10.81 5.00 5.00 1/1 1\n")  # over 0.9 * 12 = 10.8
+    note, line = loadguard.stall_report(2, 31, True)
+    assert "10.81 on 12 cores" in note and "10.81 on 12 cores" in line and "discard" not in line
+    la.write_text("10.79 5.00 5.00 1/1 1\n")
+    assert "discard" in loadguard.stall_report(2, 31, True)[1]
+
+
+def test_stall_says_when_no_reading_can_be_taken(tmp_path, monkeypatch):
+    monkeypatch.setattr(loadguard, "PSI_CPU", tmp_path / "missing")
+    monkeypatch.setattr(loadguard, "LOADAVG", tmp_path / "missing2")
+    note, line = loadguard.stall_report(2, 31, True)
+    assert "CPU pressure unreadable" in note and "CPU pressure unreadable" in line
+    assert "discard" in line

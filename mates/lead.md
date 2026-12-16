@@ -143,7 +143,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   open starts): give that work to Qwen or do it yourself. When the follower returns, close that row:
   `mates log-route claude-subagent "<what came back>" "<why>" --for <id>`
   `--worker-tokens <N>` (N from the follower's completion notice)
-  (with `--outcome` if it was not accepted). A follower done within one turn needs one plain row.
+  (with `--outcome` if it was not accepted). Check its work first and name the check you ran
+  with `--checked "<check>"`: its report is a claim.
+  A follower done within one turn needs one plain row.
   A close without `--worker-tokens` is logged "unmeasured", and 0 is almost always wrong.
   A close without `--model` takes the start's; one naming another model warns.
 - `mates followers` and `mates log` name each open start by repo and id: close one
