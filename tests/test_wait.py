@@ -314,7 +314,7 @@ def test_tests_never_reach_the_real_audit_log_or_state(tmp_path):
 # --- answer and wait on a pane with no open task: chat (owner decision, 2026-12-13).
 
 def test_answer_without_task_chats(m):
-    code, out, err = m.run("answer", 1, "how is it going")
+    code, out, err = m.run("answer", 1, "--purpose", "a status", "how is it going")
     assert code == 0, err
     assert m.buffers()[-1] == "[from Claude] how is it going"
     (rec,) = m.log()
@@ -329,7 +329,7 @@ def test_answer_without_task_refuses_sendback_and_update(m, flags):
 
 
 def test_wait_without_task_returns_on_idle(m):
-    assert m.run("answer", 1, "hello")[0] == 0
+    assert m.run("answer", 1, "--purpose", "a greeting", "hello")[0] == 0
     m.ses("ses_1")
     t = m.state()["qwens"][0]["chat_ts"]
     m.msg("ses_1", "user", t + 0.5)

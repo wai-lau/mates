@@ -6,7 +6,7 @@ import pytest
 
 import cli  # noqa: F401  (cli first: panes and cli import each other)
 import panes
-from cli_harness import Mates, _env  # noqa: F401  (_env is an autouse fixture)
+from cli_harness import Mates, _env, _lead_transcript  # noqa: F401  (_env is an autouse fixture)
 
 
 @pytest.fixture
@@ -76,7 +76,9 @@ def test_a_back_to_back_row_with_no_lead_tokens_says_why(m, monkeypatch):
     """A row under 30 s after the previous one with 0 lead tokens (or none measured) says the
     previous row took the whole window; one with tokens of its own keeps the plain warning."""
     fields = dict.fromkeys(("lead_cache_read", "lead_input", "lead_cache_write", "lead_output"), 0)
+    _lead_transcript(m, [])  # the window starts at the last row that measured: row one does
     assert m.run("log-route", "claude-self", "one", "r", "--why", "load")[0] == 0
+    (panes.session.PROJECTS_DIR / m.key / "lead-sid.jsonl").unlink()
     err = m.run("log-route", "claude-self", "two", "r", "--why", "load")[2]  # no transcript
     assert "got 0 lead tokens" in err and "took the whole window" in err and "when it ends" in err
     monkeypatch.setattr(panes.session, "lead_cost_fields", lambda *a: dict(fields, lead_tokens=0))

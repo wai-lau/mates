@@ -185,7 +185,7 @@ def test_log_route_counts_lead_tokens_since_the_last_log_line(m):
     import logrec
     now = time.time()
     logrec.append(cli.LOG, {"repo": str(m.root.resolve()), "task_id": "prev", "summary": "s", "route": "qwen",
-                            "reason": "r", "outcome": "accepted",
+                            "reason": "r", "outcome": "accepted", "lead_tokens": 5,  # it measured
                             "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 100))})
     _lead_transcript(m, [_asst(now - 300, "o", "ls", _usage(9000, 0, 9000, 9000)),
                          _asst(now - 50, "a", None, _usage(10, 100, 5, 1000)),

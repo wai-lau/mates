@@ -87,7 +87,8 @@ def test_a_takeover_row_counts_the_fixes_made_before_the_discard(m):
 
     def line(task, outcome, ago, route="qwen"):
         logrec.append(cli.LOG, {"repo": repo, "task_id": task, "summary": "s", "route": route, "reason": "r",
-                                "outcome": outcome, "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - ago))})
+                                "outcome": outcome, "lead_tokens": 0,  # a Qwen close measures
+                                "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - ago))})
     line("other", "accepted", 400)
     line("X", "sent-back", 200)
     line("X", "escalated", 5)
@@ -205,6 +206,7 @@ def test_diff_prints_the_lines_that_raised_an_owner_quote_flag(m):
 
 
 def test_log_route_warns_on_a_row_right_after_the_previous_one(m):
+    _lead_transcript(m, [])  # row one measured: a row that did not starts no window
     assert m.run("log-route", "claude-self", "one", "r")[0] == 0
     code, _, err = m.run("log-route", "claude-self", "two", "r")
     assert code == 0 and "when it ends, not in a batch" in err

@@ -131,6 +131,7 @@ def test_a_qwen_row_records_its_base_and_whether_the_lead_moved(m):
 def test_log_route_warns_when_a_self_row_measures_hours(m, monkeypatch):
     """The retro for 11-30: two self rows each took 1.1M tokens of hours of unrelated, unlogged work."""
     import time as _time
+    _lead_transcript(m, [])  # row one measured: a row that did not starts no window
     assert m.run("log-route", "claude-self", "one", "r")[0] == 0
     real = _time.time
     monkeypatch.setattr(_time, "time", lambda: real() + 2 * 3600)

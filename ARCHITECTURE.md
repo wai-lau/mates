@@ -261,6 +261,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 |---|---|---|
 | Launcher | `bin/mates` | picks or makes the tmux window, runs the lead as its child, passes subcommands to `cli.py` |
 | Lead tools | `mates/cli.py` (entry point and shared helpers) and the modules it dispatches to: `delegate.py` (send, wait, answer), `review.py` (check, diff), `landing.py` (merge, sync, discard), `launch.py` (launch, start, the pane wrapper and launch plan), `restarts.py` (restart, runtime, parallel), `reaper.py` (idle pane closing), `screen.py` (reading and typing to panes), `tasklog.py` (task files and the log), `panes.py` (add, remove, list, log-route) | send, wait, answer, check, diff, merge and the rest. Every moved name stays reachable as `cli.<name>`, so tests patch them there |
+| Chat | `mates/chat.py` | `answer`'s arguments, its chat with an idle pane, `--close-chat`, `--wait` |
 | State and lookups | `mates/session.py` | the per-repo state file; finds panes by tag, OpenCode sessions, the lead's transcript |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
@@ -659,8 +660,8 @@ typing.
 
 ### Answer
 
-`mates answer N [--sendback] "<text>"` (`mates/delegate.py:answer`) passes the same
-busy, size and empty-box guards as `send`. It reads
+`mates answer N [--sendback] [--wait] "<text>"` (`mates/delegate.py:answer`) passes the
+same busy, size and empty-box guards as `send`. It reads
 and clears the question file, records the question with its answer in the
 task, and pastes `[from Claude] <text>` with the ask line into the same chat.
 
@@ -673,12 +674,33 @@ answer without `--sendback` still goes, and reminds the lead that the chat may h
 lost the brief and that the rules ask for a `--sendback` restating the goal, files
 and check. A sendback clears the mark.
 
-With no open task (owner decision, 2026-12-13) `answer` is a chat message: the same
-load, busy and input-box guards, then `[from Claude] <text>` alone (the ask line names
-`question.md` and tests, which a chat lacks). No question file is read, no attempt
-counted, `--sendback` and `--update` are refused, and one `event: "chat"` row (route
-`pane`) goes to the audit log. `wait N` on such a pane counts from that paste
-(`chat_ts`) and ends on `idle`, `stalled`, `dead`, `failed` or `timeout`.
+A busy pane is refused, and the refusal prints the `mates answer N --wait ...` form to run
+instead (with placeholders, since refusals are logged). `--wait` (`mates/chat.py:wait_idle`)
+polls the same busy rule until two polls in a row read idle, then sends. It gives up after
+`--wait-timeout S` (default: `mates wait`'s 1800 s) with exit 1, nothing sent. Every poll reads
+the saved state again, and once the pane is idle every guard runs again on it: when the task
+was merged, discarded, replaced or sent again meanwhile, the answer is refused. The load guard
+runs only after the wait, so an override is logged once.
+
+With no open task (owner decision, 2026-12-13) `answer` is a chat message (`mates/chat.py`):
+the same load, busy and input-box guards, then `[from Claude] <text>` alone (the ask line
+names `question.md` and tests, which a chat lacks). No question file is read, no attempt
+counted, and `--sendback` and `--update` are refused. `wait N` on such a pane counts from
+that paste (`chat_ts`) and ends on `idle`, `stalled`, `dead`, `failed` or `timeout`.
+
+- A chat is refused while Claude comes first or turbo mode is on, by the condition `send`
+  uses (`chat.py:claude_first`, with the same exemption for the qwen-always repos), unless
+  the lead gives `--why-qwen "<specific reason>"` (owner rule, 2026-12-15: Claude first also
+  covers lead-started work done by chat, unless it needs Qwen for a specific reason). Both
+  chat options are refused on an open task.
+- Every chat names its `--purpose "<few words>"`, one line of 1 to 120 characters. One
+  `event: "chat"` row (route `pane`) has it as `summary`, with `message_chars` (the message's
+  length) and `why_qwen` when given. The message itself is never logged.
+- `mates answer N --close-chat "<result>"` ends the chat in the log (`chat.py:close`): one
+  `event: "chat-result"` row with the result as `summary` and `chat_messages`, the chat
+  messages since the last close. The count lives in the pane's saved entry (`chat_count`) and
+  restarts at 0. It sends nothing and looks at no pane, load or usage. It refuses with no chat
+  to close, while a task is open, and together with a text or any option of a message.
 
 ### Interrupt and new
 
@@ -999,7 +1021,8 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
 
 Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`,
-`pane` (`event: idle-close`), and `claude-self` or `claude-subagent` from
+`pane` (an `event`: `idle-close`, `despite-load`, `interrupt`, `chat`, `chat-result`),
+and `claude-self` or `claude-subagent` from
 `mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model NAME]
 [--worker-tokens N] [--for TASK_ID] [--checked "<check>"] [--why W]`.
 A log-route line adds `model` (the
@@ -1020,8 +1043,11 @@ follower's start is refused, with nothing logged, when no slot is free
 followers off, day 1, a full window, or every slot taken by open starts in any repo);
 the message names why and says to give the work to Qwen or do it itself. Every
 log-route line adds the lead's cost fields counted
-over every assistant message since this repo's last log line
-(`logrec.py:last_ts`), or since the session began when there is none. The
+over every assistant message since this repo's last log line that measured the
+lead's tokens (`logrec.py:last_ts`: `lead_tokens` is a number, 0 included), or
+since the session began when there is none. Lines that measure none (a chat, its
+result, an interrupt, a Qwen start, an `unmeasured` line) are passed over, so the
+tokens before them reach the next line that measures. The
 transcript is this lead's own session, named by `CLAUDE_CODE_SESSION_ID`
 (`panes.py:lead_transcript`), else the title lookup. `lead_measure` says which
 window was used: `since the previous row`, `since the session began`, or

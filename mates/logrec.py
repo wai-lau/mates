@@ -23,6 +23,10 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "base", "lead_moved",  # a Qwen row: the commit it was sent on; whether the lead's HEAD moved since
           "long_window",  # true when the long-window warning fired (the row spans over an hour)
           "checked",  # the check the lead ran itself before this close (log-route --checked)
+          # a chat with an idle pane (chat.py), whose message text is never logged: the message's
+          # length in characters, and why it needed Qwen while Claude came first
+          "message_chars", "why_qwen",
+          "chat_messages",  # a chat-result row: the messages sent since the pane's last one
           "why")  # the routing reason from a short list (panes.py:WHY)
 PILOT_FIELDS = ("arm", "full_diff_read", "lead_cache_read", "detail", "commit", "tree")
 REQUIRED = ("repo", "task_id", "summary", "route", "reason", "outcome")
@@ -70,7 +74,11 @@ def write(path, rec: dict) -> None:
 
 
 def last_ts(path, repo, skip_close_of=None):
-    """Epoch seconds of the newest line of `repo` in the log at `path`, or None (no log, no line).
+    """Epoch seconds of the newest line of `repo` in the log at `path` that measured the lead's
+    tokens (a number in lead_tokens, 0 too), or None (no log, no such line). The next log-route
+    row counts from there: a line that measured none (a chat, an interrupt, a Qwen start, an
+    "unmeasured" row) holds no tokens, so starting at it would lose those before it. Older lines
+    have no lead_measure, so lead_tokens decides.
     `skip_close_of`: a Qwen task id whose closing lines (any outcome but sent-back) are passed over."""
     try:
         lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
@@ -79,7 +87,8 @@ def last_ts(path, repo, skip_close_of=None):
     for line in reversed(lines):
         try:
             r = json.loads(line)
-            if isinstance(r, dict) and r.get("repo") == repo:
+            if isinstance(r, dict) and r.get("repo") == repo \
+                    and isinstance(r.get("lead_tokens"), (int, float)):
                 if skip_close_of and r.get("task_id") == skip_close_of and r.get("route") == "qwen" \
                         and r.get("outcome") != "sent-back":
                     continue

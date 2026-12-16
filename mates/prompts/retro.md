@@ -31,6 +31,10 @@ when `mates send` sent it, whose closing rows share its `task_id`: count each pa
 a `started` row with no closing row is a task still open). `updates` lists changes the lead
 sent mid-task on its own; `questions` are Qwen's questions and their answers. A follower row's `followers` field is the `mates followers` switch and
 the usage day when it was logged.
+Rows with route `pane` are events, not attempts. A `chat` event is one message the lead sent an
+idle Qwen pane: `summary` is its purpose, `message_chars` its length, `why_qwen` why it needed
+Qwen while Claude came first. A `chat-result` event ends a chat: `summary` is what came of it,
+`chat_messages` how many messages it took.
 `qwen_share` (when a task ends): the share, 0-100, of the task Qwen completed, each
 part weighed by difficulty (merge logs 100). Judge Qwen by it, not by the outcome alone.
 

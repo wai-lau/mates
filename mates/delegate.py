@@ -7,9 +7,9 @@ import shutil
 import subprocess
 import sys
 import time
-import uuid
 from pathlib import Path
 
+import chat
 import cli
 import fsutil
 import include
@@ -94,22 +94,10 @@ def send(args):
     text = " ".join(a.text)
     if a.summary is not None and not 0 < len(a.summary) <= 120:
         cli.die("--summary must be one line of 1 to 120 characters")
-    h = usage.read()
     root = cli._lead_root()
-    if cli.loadguard.qwen_always(root):  # runs Qwen whenever it needs (owner decision, 2026-12-13)
-        h = {}
-    if h.get("claude_first") and not h.get("endgame"):
-        # Claude first (owner rule, 2026-12-07): more than a day of Claude usage under the pace line
-        cli.die(f"Claude first: {h['left']:.1f}% of the week's usage is under the pace line (more than a day), so "
-                "give this task to a Claude subagent instead of Qwen (and hand over any open Qwen task: "
-                "mates discard N --share P, then a subagent finishes it)")
-    if h.get("endgame") and h.get("on"):
-        # Turbo mode (owner rule, 2026-11-24: move all workloads out of Qwen into Claude subagents during
-        # this time): the last hours before the weekly reset, unused Claude usage
-        # is lost at the reset, so Claude subagents do the work Qwen would have done.
-        cli.die(f"turbo mode: {h['to_reset'] / 3600:.1f} h to the weekly reset and Claude usage is under the "
-                "pace line, so give this task to a Claude subagent instead of Qwen (and hand over any open "
-                "Qwen task: mates discard N --share P, then a subagent finishes it)")
+    if first := chat.claude_first(root, usage.read()):
+        cli.die(f"{first}, so give this task to a Claude subagent instead of Qwen (and hand over "
+                "any open Qwen task: mates discard N --share P, then a subagent finishes it)")
     cli._load_guard(root, a.despite_load, "send")
     if note := cli.loadguard.refit_if_squeezed():  # before the task: a reload refits
         print(f"mates: {note}")
@@ -412,46 +400,22 @@ def wait(args):
         time.sleep(min(cli.WAIT_POLL_S, max(0.0, deadline - time.time())))
 
 
-def _chat(root, n, pane, text):
-    """An answer to a pane with no open task (owner decision, 2026-12-13): the text goes in plain
-    (ASK_SUFFIX names question.md and tests, which a chat has none of); no task bookkeeping."""
-    ts = time.time()
-    cli._change(root, n, lambda e: e.update(chat_ts=ts))  # busy() and wait count from this paste
-    cli.paste(pane, f"[from Claude] {text}")
-    logrec.write(cli.LOG, {
-        "repo": str(root), "task_id": uuid.uuid4().hex[:12], "summary": "chat answer",
-        "event": "chat",
-        "route": "pane", "reason": "chat with an idle pane", "pane": n, "outcome": "closed"})
-    print(f"answered Qwen pane {n} (chat: no open task)")
-    return 0
-
-
-def answer(args):
-    p = cli._parser("answer", 'mates answer N [--sendback] [--clear-box] [--despite-load] "<text>" | N --update "<text>"')
-    p.add_argument("n", type=int)
-    p.add_argument("--sendback", action="store_true")
-    p.add_argument("--update", default=None)
-    p.add_argument("--clear-box", action="store_true")
-    p.add_argument("--despite-load", action="store_true",
-                   help="answer although the machine lacks room for Qwen (logged)")
-    p.add_argument("text", nargs="*")
-    a = p.parse_intermixed_args(args)  # the text may come before or after the options
-    if a.update is not None:
-        if a.text or a.sendback:
-            cli.die("--update takes its own text and is not a sendback: mates answer N --update \"<text>\"")
-        text = a.update
-    elif not a.text:
-        cli.die('mates answer N [--sendback] "<text>"')
-    else:
-        text = " ".join(a.text)
-    root = cli._lead_root()
+def _answer_guards(a, root, waiting=False, before=None):
+    """The refusals of `answer`, on the state as it is now; returns (entry, pane). `waiting`:
+    the first look of --wait, which leaves out what can change until the pane is idle (and the
+    load guard, which logs an override each time). `before`: the work that first look found
+    (a 1-tuple of chat.work), which must still be the pane's."""
     state = cli._load(root)
     q = cli._qentry(state, a.n)
+    if before:
+        chat.refuse_changed(a.n, before[0], q)
     task = q.get("task")
     if not task and (a.sendback or a.update is not None):
         cli.die(f"Qwen pane {a.n} has no open task, so --sendback and --update have nothing "
                 f"to change (a plain answer chats; mates send starts a task)")
-    cli._load_guard(root, a.despite_load, "answer")  # an answer sets Qwen generating again
+    chat.guard(a, root, task)
+    if not waiting:
+        cli._load_guard(root, a.despite_load, "answer")  # an answer sets Qwen generating again
     if a.sendback and task.get("attempts", 0) >= cli.MAX_ATTEMPTS:
         # lead.md: "A second failed attempt ... mates discard N and do the task yourself". The log
         # store got a third one anyway (the retro for 11-18; Wai said yes to refusing it).
@@ -460,13 +424,29 @@ def answer(args):
                 f"--share P if you finish Qwen's diff), then do the task yourself")
     pane = cli._live_pane(root, state, q)
     _stamp_idle(root, a.n)
-    db = cli._db(root)
-    if cli.busy(q, db, pane):
-        cli.die(f"Qwen pane {a.n} is busy (OpenCode is replying); wait for it")
-    cli._refuse_narrow(a.n, pane)
-    cli._box_guard(a.n, pane, a.clear_box)
+    if not waiting:
+        if cli.busy(q, cli._db(root), pane):
+            cli.die(f"Qwen pane {a.n} is busy (OpenCode is replying); wait for it and send in one "
+                    f"step: {chat.wait_form(a)}")
+        cli._refuse_narrow(a.n, pane)
+        cli._box_guard(a.n, pane, a.clear_box)
+    return q, pane
+
+
+def answer(args):
+    a, text = chat.parse(args)
+    if a.close_chat is not None:
+        return chat.close(a, cli._lead_root())
+    root = cli._lead_root()
+    q, pane = _answer_guards(a, root, waiting=a.wait)
+    if a.wait:
+        before = chat.work(q)
+        if not chat.wait_idle(a, root, before):
+            return 1
+        q, pane = _answer_guards(a, root, before=(before,))  # minutes passed: look again
+    task = q.get("task")
     if not task:
-        return _chat(root, a.n, pane, text)
+        return chat.send(a, root, pane, text)
     question = cli._unsafe(cli.read_protocol, q["worktree"], "question.md")
     cli._unsafe(cli.clear_protocol, q["worktree"])
     now = time.time()
