@@ -215,7 +215,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Wai's own work with Qwen merges when she asks: `mates check N -- <cmd>`,
   `mates diff N`, then `mates merge N -m "<commit message>"`.
 - A second failed attempt, or a pane with no new tool call for 30 minutes (when
-  `mates wait` says stalled): `mates discard N --share P` and do the task yourself
+  `mates wait` says stalled with the CPU free; when its line says Qwen is starved, wait for
+  the load to drop instead): `mates discard N --share P` and do the task yourself
   (`answer --sendback` refuses a third attempt).
 - After a crash or pane restart Qwen's edits stay but its chat may not: send
   `mates answer N --sendback` with the goal, files and check restated whole (that

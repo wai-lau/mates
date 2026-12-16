@@ -318,12 +318,14 @@ def _close_model(rec, recs, start_id):
 
 
 def _warn_unchecked(a):
-    """One line when an accepted follower close names no check the lead ran, or when any close's
-    summary passes on a claim (one accepted that way turned out to have two blockers)."""
+    """One line when a follower close names no check the lead ran and is accepted or passes on a
+    claim (one accepted that way turned out to have two blockers)."""
+    if a.checked:
+        return
     if hit := re.search(r"\bclaim(?:s|ed)\b", a.summary, re.I):
         print(f'mates: this follower close says "{hit[0]}": a claim is not a check; '
               'name one you ran yourself with --checked "<the check you ran>"', file=sys.stderr)
-    elif a.outcome == "accepted" and not a.checked:
+    elif a.outcome == "accepted":
         print("mates: this accepted follower close names no check you ran; run one and name it "
               'with --checked "<the check you ran>"', file=sys.stderr)
 

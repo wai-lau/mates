@@ -1013,8 +1013,8 @@ is almost certainly wrong (the row still logs 0). A follower's start must give
 `--model`, recorded as `model`; its close without `--model` copies the start's, and
 one whose `--model` differs from the start's warns on stderr, naming both. An
 accepted `claude-subagent` close without `--checked` (the check the lead ran
-itself, recorded as `checked`), or any close of that route whose summary says
-"claims" or "claimed", warns on stderr and is still logged. A
+itself, recorded as `checked`), or any close of that route without it whose summary
+says "claims" or "claimed", warns on stderr and is still logged. A
 follower's start is refused, with nothing logged, when no slot is free
 (`panes.py:_refuse_follower_start`: `usage.py:closed_why` of `follower_slots`, so
 followers off, day 1, a full window, or every slot taken by open starts in any repo);

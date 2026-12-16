@@ -110,13 +110,15 @@ def test_a_blank_checked_counts_as_none(m):
     assert "checked" not in m.log()[-1]
 
 
-def test_a_close_that_reports_a_claim_warns_once_whatever_else_it_says(m):
+def test_a_close_that_reports_a_claim_warns_once_unless_a_check_is_named(m):
     for summary, extra in (("suite Claimed green", ()),
-                           ("it claims a fix", ("--checked", "pytest")),
+                           ("it claims a fix", ()),
                            ("claimed half done", ("--outcome", "escalated"))):
         (line,) = _close(m, summary, *extra)
         assert "claim" in line
-    assert _close(m, "unclaimed rows dropped", "--checked", "pytest") == []  # whole words only
+    assert _close(m, "it claimed a fix, and holds", "--checked", "pytest") == []
+    (line,) = _close(m, "unclaimed rows dropped")  # whole words only
+    assert "names no check" in line
 
 
 def test_no_checked_warning_on_other_closes_starts_or_routes(m, monkeypatch):
