@@ -713,6 +713,9 @@ that paste (`chat_ts`) and ends on `idle`, `stalled`, `dead`, `failed` or `timeo
   messages since the last close. The count lives in the pane's saved entry (`chat_count`) and
   restarts at 0. It sends nothing and looks at no pane, load or usage. It refuses with no chat
   to close, while a task is open, and together with a text or any option of a message.
+- A pane the idle close ends with a chat still open keeps `chat_unclosed`: the `idle-close`
+  row gives its `chat_messages`, and each lead command names the chat (`chat.py:unclosed_notice`)
+  until `--close-chat` records its result.
 
 ### Interrupt and new
 
@@ -1023,12 +1026,12 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `full_diff_read` | the lead diffed exactly the checked snapshot |
 | `flags` | the guard flags on Qwen's own changes (never the lead's commits since the send) |
 | `why`, `long_window` | a log-route row: the routing reason from the short list; `true` when the long-window warning fired |
+| `back_to_back` | a log-route row under 30 s after the previous one, with 0 lead tokens: that row took the window |
 | `checked` | a log-route row: the check the lead ran before the close (`--checked`) |
 | `questions` | Qwen's questions with the answers |
 | `worker_wall_s` | seconds from the attempt's start to Qwen's last reply |
 | `worker_stalled_s` | of those, seconds in silences of over 10 minutes with no OpenCode write (a hung stream, a timeout): infrastructure, not Qwen's work |
 | `worker_tokens`, `compactions` | summed over every OpenCode session in the worktree since the attempt began (`session.py:opencode_usage`) |
-| `back_to_back` | a log-route row under 30 s after the previous one, with 0 lead tokens: that row took the window |
 | `worker_tokens` (follower close) | a `claude-subagent` row closing a `started` one: the follower's number, or `"unmeasured"` |
 | `model` (follower) | a `claude-subagent` start's `--model` (required); its close's `--model`, or the start's when none is given |
 | `answered_by` | the model the server had loaded at log time (`tasklog.py:answered_by`) |

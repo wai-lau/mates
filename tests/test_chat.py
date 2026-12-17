@@ -16,6 +16,7 @@ import usage
 from cli_harness import _env  # noqa: F401  (autouse: the isolated environment every test runs in)
 from cli_harness import EMPTY_BOX, IDLE_FOOTER, SPIN_FOOTER
 from cli_harness import _asst, _capture, _lead_transcript, _usage, _used_screen
+from cli_harness import _idle_since, _old_chat, _reap
 from cli_harness import m  # noqa: F401  (a fixture: tests take it as an argument)
 
 PURPOSE = ("--purpose", "compare two parsers")
@@ -163,7 +164,6 @@ def test_close_chat_needs_no_room_no_claude_first_check_and_no_pane(m, monkeypat
     assert m.log()[-1]["chat_messages"] == 3
 
 
-def test_close_chat_refuses_while_a_task_is_open_and_keeps_the_count(m):
 def test_an_idle_close_names_a_chat_without_a_result_until_it_is_logged(m):
     _chat(m, 2)
     st = m.state()
@@ -205,6 +205,7 @@ def test_a_chat_after_a_send_refused_over_unmerged_work_warns(m):
     assert "unchecked" not in m.run("answer", 1, *PURPOSE, "hello")[2]
 
 
+def test_close_chat_refuses_while_a_task_is_open_and_keeps_the_count(m):
     _chat(m)
     m.send()
     rows = len(m.log())

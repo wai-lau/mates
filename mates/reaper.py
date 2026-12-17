@@ -96,7 +96,8 @@ def reap(args):
             if r.returncode != 0:
                 print(f"mates reap: cannot close {pane}: {r.stderr.strip()}", file=sys.stderr)
                 return
-            e.update(closed=True, closed_idle=True, idle_since=now)
+            e.update(closed=True, closed_idle=True, idle_since=now,
+                     chat_unclosed=e.get("chat_count") or 0)
             closed.append(dict(e))
         change(n, close)
         for e in closed:
@@ -107,11 +108,15 @@ def reap(args):
 
 
 def _log_idle_close(root, q):
-    """Log an idle close as a pane event (route "pane"), never as a Qwen task."""
+    """Log an idle close as a pane event (route "pane"), never as a Qwen task. A chat still open on
+    the pane is named in the row, and chat.unclosed_notice asks the lead for its result."""
+    n_chat = q.get("chat_unclosed")
+    chat = {"chat_messages": n_chat} if n_chat else {}
     logrec.write(cli.LOG, {"repo": str(root), "task_id": uuid.uuid4().hex[:12],
                            "summary": f"idle-close qwen-{q['n']}", "event": "idle-close", "n": q["n"],
-                           "route": "pane", "reason": f"unused for {cli.IDLE_CLOSE_S // 60} minutes",
-                           "outcome": "closed", "pane": q["n"]})
+                           "route": "pane", "reason": f"unused for {cli.IDLE_CLOSE_S // 60} minutes"
+                           + ("; its chat has no result logged" if n_chat else ""),
+                           "outcome": "closed", "pane": q["n"], **chat})
 
 
 def reaper_lock(root):

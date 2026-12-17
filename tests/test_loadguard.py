@@ -1,5 +1,7 @@
 import os
-
+import subprocess
+import sys
+from pathlib import Path
 
 import loadguard
 
@@ -128,8 +130,6 @@ def test_full_display_card_refuses_a_load(tmp_path, monkeypatch):
     assert msg and "3000 MiB" in msg
 
 
-def test_busy_display_card_refuses(tmp_path, monkeypatch):
-    _quiet(tmp_path, monkeypatch)
 def _tcp(tmp_path):
     """A /proc/net/tcp with one open request to the server on port 5000 (0x1388)."""
     f = tmp_path / "tcp"
@@ -166,6 +166,8 @@ def test_a_full_card_names_what_holds_it(tmp_path, monkeypatch):
     assert "another app holds it" in msg  # Windows could not say
 
 
+def test_busy_display_card_refuses(tmp_path, monkeypatch):
+    _quiet(tmp_path, monkeypatch)
     msg = loadguard.load_refusal(run=_smi([(6144, 6000, 0), (16303, 14000, 95)]), http=_ps([]),
                                  tcp=str(tmp_path / "no-tcp"))
     assert msg and "95% busy" in msg

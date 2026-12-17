@@ -7,6 +7,7 @@ import uuid
 
 import cli
 import logrec
+import session
 import usage
 
 PURPOSE_MAX = 120
@@ -95,8 +96,8 @@ def send(a, root, pane, text):
     """An answer to a pane with no open task (owner decision, 2026-12-13): the text goes in plain
     (ASK_SUFFIX names question.md and tests, which a chat has none of); no task bookkeeping. The
     log row holds the purpose and the message's length, never the message."""
-    ts = time.time()
     _warn_unchecked(root, a.n)
+    ts = time.time()
     cli._change(root, a.n, lambda e: e.update(chat_ts=ts))  # busy() and wait count from this paste
     cli.paste(pane, f"[from Claude] {text}")
     cli._change(root, a.n, lambda e: e.update(chat_count=(e.get("chat_count") or 0) + 1))
@@ -128,7 +129,7 @@ def close(a, root):
         counts.append(e["chat_count"])
         _log(root, a.n, "chat-result", summary=result, reason="closed the chat",
              chat_messages=counts[0])
-        e["chat_count"] = 0
+        e["chat_count"] = e["chat_unclosed"] = 0
     cli._change(root, a.n, apply)
     if not counts:
         cli.die(f"there is no Qwen pane {a.n}")
@@ -136,7 +137,6 @@ def close(a, root):
     return 0
 
 
-# --- answer --wait --------------------------------------------------------------------------
 def unclosed_notice(root):
     """One line per pane the idle close ended with a chat that has no result yet, or "". Reads the
     state itself: cli._load refuses a repo without one, and every refusal is logged."""
@@ -162,6 +162,7 @@ def _warn_unchecked(root, n):
               "send, gives the job both", file=sys.stderr)
 
 
+# --- answer --wait --------------------------------------------------------------------------
 
 def work(q):
     """What pane entry `q` is on: its task and attempt, or None (a chat)."""

@@ -21,6 +21,8 @@ def interrupt(args):
     lead then answers or sends back. No load guard: a stop starts no generation."""
     p = cli._parser("interrupt", 'mates interrupt N [--reason "<why>"]')
     p.add_argument("n", type=int)
+    p.add_argument("--reason", default="",
+                   help="why the reply is stopped (slow, wrong, ...); logged")
     a = p.parse_args(args)
     root, q, pane = _pane(a.n)
     cli._stamp_idle(root, a.n)
@@ -28,9 +30,10 @@ def interrupt(args):
     if not cli.busy(q, db, pane):
         print(f"Qwen pane {a.n} is idle; nothing to stop")
         return 0
-    stopped = cli.stop_pane(q, db, pane)
     sent = (q.get("task") or {}).get("paste_ts") or q.get("chat_ts")  # the lead's last message
     ran = {"reply_s": round(time.time() - sent)} if sent else {}
+    stopped = cli.stop_pane(q, db, pane)
+    why = " ".join(a.reason.split())
     logrec.write(cli.LOG, {
         "repo": str(root), "task_id": uuid.uuid4().hex[:12], "summary": "interrupt",
         "event": "interrupt", "route": "pane", "pane": a.n, "outcome": "closed",

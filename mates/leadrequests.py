@@ -7,6 +7,7 @@ import re
 import sys
 from pathlib import Path
 
+import chat
 import cli
 
 SHOW_MAX = 4000  # characters of the newest requests the lead is shown
@@ -41,11 +42,12 @@ def notice(root):
 
 
 def remind(wanted):
-    """After a lead command: one line on stderr while requests wait (never fails the command)."""
-    if wanted:
+    """After a lead command: a line on stderr while requests wait, and one for each chat that an
+    idle close ended without a result (never fails the command)."""
+    for look in (notice, chat.unclosed_notice) if wanted else ():
         try:
-            note = notice(cli._lead_root())
-        except (OSError, SystemExit, cli.GitError):
+            note = look(cli._lead_root())
+        except (OSError, SystemExit, ValueError, KeyError, cli.GitError):
             note = None
         if note:
             print(note, file=sys.stderr)
