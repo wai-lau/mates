@@ -1029,7 +1029,9 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
 
 Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`,
-`pane` (an `event`: `idle-close`, `despite-load`, `interrupt`, `chat`, `chat-result`),
+`pane` (an `event`: `idle-close`, `despite-load`, `interrupt`, `chat`, `chat-result`,
+`restart`: the machine booted at `ts`, logged once per boot and repo when mates next starts
+there, `boots.py`; the retro's stretches with no rows name it),
 and `claude-self` or `claude-subagent` from
 `mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model NAME]
 [--worker-tokens N] [--for TASK_ID] [--checked "<check>"] [--why W]`.
@@ -1039,8 +1041,9 @@ completion notice) and `for_task` (the Qwen task a takeover finishes, or the
 `started` row this one closes) when given. A follower's close (a `claude-subagent`
 row whose `--for` names a `started` row) always carries `worker_tokens`: without
 `--worker-tokens` it is logged as `"unmeasured"` with a stderr line asking for the
-number from the follower's completion notice, and `--worker-tokens 0` warns that 0
-is almost certainly wrong (the row still logs 0). A follower's start must give
+number from the follower's completion notice, and so is `--worker-tokens 0` on accepted
+work (a follower that failed or was withdrawn may never have run: its 0 stands). A
+follower's start must give
 `--model`, recorded as `model`; its close without `--model` copies the start's, and
 one whose `--model` differs from the start's warns on stderr, naming both. An
 accepted `claude-subagent` close without `--checked` (the check the lead ran

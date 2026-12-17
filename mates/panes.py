@@ -278,16 +278,14 @@ def follower_slots(h, now=None):
 
 def _close_tokens(rec, tokens):
     """A follower's close always carries worker_tokens: the number, or "unmeasured" when none was
-    given (the retro for 12-07: some closes logged 0 for real work, others had no field)."""
-    if tokens is None:
+    given, or 0 for accepted work, which must have used some (the retros for 12-07 and 12-15). A
+    follower that failed or was withdrawn may never have run, so its 0 stands."""
+    zero = tokens == 0 and rec["outcome"].startswith("accepted")
+    if tokens is None or zero:
         rec["worker_tokens"] = "unmeasured"
-        print('mates: no --worker-tokens on this follower close, so it is logged "unmeasured"; '
-              "take the number from the follower's completion notice (total tokens) and pass "
-              "--worker-tokens N", file=sys.stderr)
-    elif tokens == 0:
-        print("mates: --worker-tokens 0 on a follower close is almost certainly wrong (a follower "
-              "that did work used tokens); take the number from its completion notice",
-              file=sys.stderr)
+        print(f"mates: {'--worker-tokens 0' if zero else 'no --worker-tokens'} on this follower "
+              'close, so it is logged "unmeasured"; take the number from the follower\'s '
+              "completion notice (total tokens) and pass --worker-tokens N", file=sys.stderr)
 
 
 def _refuse_follower_start(model):

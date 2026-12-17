@@ -116,12 +116,15 @@ def test_a_follower_close_without_tokens_is_logged_unmeasured(m, four):
     assert m.log()[-1]["worker_tokens"] == "unmeasured"
 
 
-def test_a_follower_close_with_zero_tokens_warns_and_still_logs_zero(m, four):
+@pytest.mark.parametrize(("outcome", "logged"), [
+    ("accepted", "unmeasured"), ("accepted-with-fixes", "unmeasured"),
+    ("failed", 0), ("withdrawn", 0)])  # one that never ran did use none
+def test_zero_tokens_on_accepted_follower_work_is_unmeasured(m, four, outcome, logged):
     tid = _started_id(m)
     code, _, err = m.run("log-route", "claude-subagent", "done", "r", "--for", tid,
-                         "--worker-tokens", "0")
-    assert code == 0 and "almost certainly wrong" in err
-    assert m.log()[-1]["worker_tokens"] == 0
+                         "--worker-tokens", "0", "--outcome", outcome)
+    assert code == 0 and ("completion notice" in err) == (logged == "unmeasured")
+    assert m.log()[-1]["worker_tokens"] == logged
 
 
 def test_a_follower_close_with_tokens_logs_them_quietly(m, four):
