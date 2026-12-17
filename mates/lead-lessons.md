@@ -26,6 +26,7 @@
 - Keep owner names, attributed decisions and the form of owner quotes out of the text Qwen builds from unless the code must carry them; name existing quotes only neutrally ('quoted comments move unchanged'), even in a rule against inventing them. Qwen copies them and invented a dated quote.
 - Size each task to fit Qwen's 128K context: one plan task, a few functions, pointers (plan sections, line ranges, grep patterns) into big files; compactions lose detail. A new module plus its wiring returns with only the checked part done: give each step a check case or split the send.
 - Before launching a follower or sending Qwen a task planned earlier, confirm on the current head that it is still undone (a search of recent commits or a probe); a split brief written before its work landed spent a whole follower run finding nothing to do.
+- Ask for a long piece of writing in parts from the first message, each with its own scope and check, and read each part before asking for the next. One whole-chapter request was interrupted after 36 minutes; split in four, the parts went out 9 to 18 minutes apart.
 
 ### Review, merge and logging
 
@@ -40,6 +41,7 @@
 - Before sending, confirm the pane has the runtime at the version the check needs and can open the proof files it reads; a missing runtime or mount looks like a worker stall. After a pane restart, confirm the task resumed before waiting on it.
 - Wait on Qwen with long blocking waits, not frequent polls: lead cache reads grow with every turn spent checking a slow pane and were most of the lead's cost.
 - While a Qwen task is open in a repo, keep your own commits there off the files and tests its check reads, or sync the pane after them; a base that moves mid-task mixes your work into its change and its flags.
+- When a send is refused because the worktree holds unmerged work, merge or discard that work first, then send the task with its check. Moving it to chat leaves no check run, share or outcome on record; a chapter with a ready check went out as five chat messages that way.
 
 ### Claude followers
 
