@@ -29,7 +29,7 @@ from pathlib import Path
 # depend on how busy the machine running them is.
 PSI_CPU = Path(os.environ.get("MATES_PSI_CPU", "/proc/pressure/cpu"))
 LOADAVG = Path(os.environ.get("MATES_LOADAVG", "/proc/loadavg"))
-PROC = Path("/proc")
+PROC = Path(os.environ.get("MATES_PROC", "/proc"))  # an empty folder hides the real model server
 MEMINFO = Path(os.environ.get("MATES_MEMINFO", "/proc/meminfo"))
 PRESSURE_MAX = 70.0  # CPU saturated: % of the last 60 s some task waited for a CPU (see docstring)
 LOADAVG_PER_CORE_MAX = 0.9  # fallback when PSI is unreadable: 1-minute loadavg over this * cores

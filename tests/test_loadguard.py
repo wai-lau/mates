@@ -191,3 +191,13 @@ def test_stall_says_when_no_reading_can_be_taken(tmp_path, monkeypatch):
     note, line = loadguard.stall_report(2, 31, True)
     assert "CPU pressure unreadable" in note and "CPU pressure unreadable" in line
     assert "discard" in line
+
+
+def test_mates_run_as_a_command_can_be_kept_off_the_real_model_server(tmp_path):
+    """The end-to-end tests unloaded the live model in the middle of another lead's work
+    (2026-12-17): they run mates as its own program, which no monkeypatch reaches."""
+    code = "import loadguard; print(loadguard.PROC, loadguard.ollama_hosts())"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                         cwd=Path(loadguard.__file__).parent,
+                         env={**os.environ, "MATES_PROC": str(tmp_path)}).stdout
+    assert out == f"{tmp_path} []\n"

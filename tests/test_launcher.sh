@@ -28,6 +28,7 @@ mkdir -p "$T/home" "$T/ctl" "$T/oc"
 printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$T/psi"
 export MATES_PSI_CPU=$T/psi
 printf 'MemTotal: 37748736 kB\nMemAvailable: 33554432 kB\n' > "$T/meminfo"  # and plenty of RAM,
+mkdir -p "$T/noproc"; export MATES_PROC=$T/noproc  # never unload the real model
 export MATES_MEMINFO=$T/meminfo MATES_NVIDIA_SMI=/bin/false  # no GPU reading
 export HOME=$T/home SHELL=/bin/sh MATES_CLAUDE=$T/claude MATES_QWEN=$T/qwen MATES_CRASH_MIN_S=0
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
