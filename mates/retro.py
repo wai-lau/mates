@@ -256,10 +256,12 @@ def _lead_times(repo):
 def gap_lines(lines):
     """One line per stretch over GAP_HOURS between two log rows of a repo (same day) in which the
     repo's lead conversation still has messages: the lead worked and logged nothing."""
-    by_repo = {}
+    by_repo, boots = {}, {}
     for r in lines:
         t = _stamp(r.get("ts"))
-        if t is not None and r.get("repo"):
+        if t is not None and r.get("event") == "restart":  # downtime, not a sign of logged work
+            boots.setdefault(r.get("repo"), []).append(t)
+        elif t is not None and r.get("repo"):
             by_repo.setdefault(r["repo"], []).append(t)
     out = []
     for repo, ts in sorted(by_repo.items()):
@@ -273,7 +275,9 @@ def gap_lines(lines):
             if any(a < t < b for t in active):
                 hm = lambda x: time.strftime("%H:%M", time.gmtime(x))  # noqa: E731
                 out.append(f"{Path(repo).name}: no log rows {hm(a)}-{hm(b)} ({(b - a) / 3600:.1f} h) "
-                           "while the lead was active")
+                           "while the lead was active"
+                           + "".join(f"; the machine restarted at {hm(t)}"
+                                     for t in sorted(boots.get(repo, [])) if a < t < b))
     return out
 
 

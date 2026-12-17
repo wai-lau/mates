@@ -115,7 +115,8 @@ def records(path):
     return out
 
 
-def _epoch(ts):
+def epoch(ts):
+    """Epoch seconds of a row's `ts`, or None."""
     try:
         return calendar.timegm(time.strptime(ts, "%Y-%m-%dT%H:%M:%SZ"))
     except (ValueError, TypeError, OverflowError):
@@ -131,7 +132,7 @@ def open_followers(rows, since=None):
         if r.get("route") != "claude-subagent" or r.get("outcome") != "started" \
                 or r.get("task_id") in closed:
             continue
-        if since is not None and (_epoch(r.get("ts")) or 0) < since:
+        if since is not None and (epoch(r.get("ts")) or 0) < since:
             continue
         out.append(r)
     return out

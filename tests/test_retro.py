@@ -337,6 +337,18 @@ def test_retro_flags_a_log_gap_while_the_lead_was_active(rt, tmp_path, monkeypat
     assert stdin.count("no log rows") == 1
 
 
+def test_a_gap_with_a_restart_in_it_says_so(rt, tmp_path, monkeypatch):
+    """The restart row neither splits the gap nor hides it."""
+    repo = "/home/x/src/widget"
+    rt.line("2026-11-19", repo=repo, ts="2026-11-19T02:00:00Z")
+    rt.line("2026-11-19", repo=repo, ts="2026-11-19T14:00:00Z")
+    rt.line("2026-11-19", repo=repo, ts="2026-11-19T05:30:00Z", route="pane", event="restart")
+    _transcript(tmp_path, monkeypatch, repo, ["2026-11-19T05:00:00.000Z"])
+    assert rt.run("--date", "2026-11-19")[0] == 0
+    assert ("widget: no log rows 02:00-14:00 (12.0 h) while the lead was active; the machine "
+            "restarted at 05:30") in rt.calls()[0]["stdin"]
+
+
 def test_retro_does_not_flag_a_gap_the_lead_was_idle(rt, tmp_path, monkeypatch):
     repo = "/home/x/src/widget"
     rt.line("2026-11-19", repo=repo, ts="2026-11-19T01:00:00Z")

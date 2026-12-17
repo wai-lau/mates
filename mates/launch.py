@@ -12,6 +12,7 @@ import time
 import uuid
 from pathlib import Path
 
+import boots
 import cli
 import fsutil
 import layout
@@ -377,6 +378,7 @@ def start(args):
             cli.die(f"tmux {' '.join(argv[:2])} {argv[4]} failed: {r.stderr.strip()}", 1)
     cli.save_state(root, state)
     cli.start_reaper(root)  # cli's name, so tests can patch it
+    boots.log_restart(root)
     print(_lead_prompt())
     print(f"\nmates: this session is now the mates lead for {root}. Open a Qwen pane with `mates add`; "
           "the rules above apply from here on.")
@@ -451,6 +453,7 @@ def launch(args):
         cli.die(f"tmux set-option @mates-window failed: {r.stderr.strip()}", 1)
     cli.save_state(root, state)
     cli.start_reaper(root)  # closes Qwen panes unused for IDLE_CLOSE_S (one per repo, under a lock)
+    boots.log_restart(root)
     sys.stdout.buffer.write(b"".join(a.encode() + b"\0" for a in argv))
     sys.stdout.flush()
     return 0

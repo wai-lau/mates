@@ -131,6 +131,13 @@ def _launch(tmp_path, monkeypatch, old, *args):
     return log.read_text(), len(warmed)
 
 
+def test_launch_logs_a_restart(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(launch.boots, "log_restart", seen.append)
+    _launch(tmp_path, monkeypatch, None)
+    assert seen == [str(tmp_path / "repo")]
+
+
 def test_fresh_launch_opens_no_pane_and_does_not_warm(tmp_path, monkeypatch):
     calls, warmed = _launch(tmp_path, monkeypatch, None)
     assert "split-window" not in calls and "QWEN_ROOT=" not in calls and warmed == 0
