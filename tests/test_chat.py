@@ -164,6 +164,47 @@ def test_close_chat_needs_no_room_no_claude_first_check_and_no_pane(m, monkeypat
 
 
 def test_close_chat_refuses_while_a_task_is_open_and_keeps_the_count(m):
+def test_an_idle_close_names_a_chat_without_a_result_until_it_is_logged(m):
+    _chat(m, 2)
+    st = m.state()
+    st["qwens"][0]["chat_ts"] = time.time() - 1900
+    session.save(str(m.root), st)
+    _idle_since(m, 1900)
+    _old_chat(m, 1900)
+    _reap(m)
+    row = m.log()[-1]
+    assert (row["event"], row["chat_messages"]) == ("idle-close", 2)
+    assert "no result logged" in row["reason"]
+    for _ in range(2):
+        err = m.run("parallel", "off", "--reason", "r")[2]
+        assert "chat of 2 message(s)" in err and 'mates answer 1 --close-chat "<result>"' in err
+    code, _, err = m.run("answer", 1, "--close-chat", "the draft was kept")
+    assert code == 0 and "no result" not in err
+    assert m.log()[-1]["chat_messages"] == 2
+    assert "no result" not in m.run("parallel", "off", "--reason", "r")[2]
+
+
+def test_an_idle_close_after_a_closed_chat_says_nothing(m):
+    _chat(m)
+    m.run("answer", 1, "--close-chat", "done")
+    _idle_since(m, 1900)
+    _old_chat(m, 1900)
+    _reap(m)
+    assert m.log()[-1]["event"] == "idle-close" and "chat_messages" not in m.log()[-1]
+    assert "no result" not in m.run("parallel", "off", "--reason", "r")[2]
+
+
+def test_a_chat_after_a_send_refused_over_unmerged_work_warns(m):
+    (m.wt / "a.txt").write_text("qwen's work\n")
+    _, _, err = m.run("answer", 1, *PURPOSE, "hello")
+    assert "unchecked" not in err  # no send was refused
+    assert "not merged" in m.run("send", 1, "--reason", "r", "fix a.txt")[2]
+    code, _, err = m.run("answer", 1, *PURPOSE, "fix a.txt")
+    assert code == 0 and "unchecked" in err and "mates discard 1" in err
+    assert m.run("discard", 1, "--failed")[0] == 0
+    assert "unchecked" not in m.run("answer", 1, *PURPOSE, "hello")[2]
+
+
     _chat(m)
     m.send()
     rows = len(m.log())

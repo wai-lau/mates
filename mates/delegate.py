@@ -63,6 +63,8 @@ def _send_guards(a, root, state, q, db, pane, cap):
         dirty = cli.worktree_dirty(root, a.n, (q.get("task") or {}).get("include_base") or "HEAD")
     except GitError as e:
         cli.die(f"cannot read Qwen worktree {a.n}: {e}")
+    if bool(dirty) != bool(q.get("send_refused")):  # chat._warn_unchecked reads it
+        cli._change(root, a.n, lambda e: e.update(send_refused=bool(dirty)))
     if dirty:
         cli.die(f"Qwen worktree {a.n} has work not merged ({', '.join(dirty[:10])}): "
                 f"mates merge {a.n} or mates discard {a.n} first")

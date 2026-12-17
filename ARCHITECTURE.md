@@ -557,7 +557,9 @@ again); `mates discard` gives up on the task and keeps Qwen's work on a ref.
 5. the input box holds text (`input_text`): the refusal prints it, and the same
    command with `--clear-box` deletes it (Backspace presses) and goes on;
 6. parallel is off and another pane in this repo has an open task;
-7. the worktree has work that is not merged (`worktree_dirty`);
+7. the worktree has work that is not merged (`worktree_dirty`); the entry keeps
+   `send_refused`, and a chat sent while that work is still there warns that it goes
+   unchecked (`chat.py:_warn_unchecked`);
 8. with `--include`: a path is absolute, leaves the repo, is missing, is or holds a
    symlink, lies in `.git`, `.mates` or `.claude/worktrees`, has a secret-looking name
    (`secretnames.py`, the same pattern as `bin/qwen-ignored`), or the files number more

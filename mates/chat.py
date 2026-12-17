@@ -96,6 +96,7 @@ def send(a, root, pane, text):
     (ASK_SUFFIX names question.md and tests, which a chat has none of); no task bookkeeping. The
     log row holds the purpose and the message's length, never the message."""
     ts = time.time()
+    _warn_unchecked(root, a.n)
     cli._change(root, a.n, lambda e: e.update(chat_ts=ts))  # busy() and wait count from this paste
     cli.paste(pane, f"[from Claude] {text}")
     cli._change(root, a.n, lambda e: e.update(chat_count=(e.get("chat_count") or 0) + 1))
@@ -136,6 +137,31 @@ def close(a, root):
 
 
 # --- answer --wait --------------------------------------------------------------------------
+def unclosed_notice(root):
+    """One line per pane the idle close ended with a chat that has no result yet, or "". Reads the
+    state itself: cli._load refuses a repo without one, and every refusal is logged."""
+    state = session.load(root) or {}
+    return "\n".join(
+        f"mates: Qwen pane {q['n']} closed unused after a chat of {q['chat_unclosed']} message(s) "
+        f'with no result logged: mates answer {q["n"]} --close-chat "<result>"'
+        for q in state.get("qwens", []) if q.get("chat_unclosed") and not q.get("task"))
+
+
+def _warn_unchecked(root, n):
+    """A chat right after `mates send` refused over unmerged work skips the check and the diff that
+    send would have led to: say so. Only while that work is still there."""
+    if not cli._qentry(cli._load(root), n).get("send_refused"):
+        return
+    try:
+        dirty = cli.worktree_dirty(root, n)
+    except cli.GitError:
+        return
+    if dirty:
+        print(f"mates: send was refused on Qwen pane {n} over unmerged work, and this chat goes "
+              f"unchecked (no check, no diff): mates merge {n} or mates discard {n}, then mates "
+              "send, gives the job both", file=sys.stderr)
+
+
 
 def work(q):
     """What pane entry `q` is on: its task and attempt, or None (a chat)."""
