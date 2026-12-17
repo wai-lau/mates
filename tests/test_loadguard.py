@@ -130,6 +130,42 @@ def test_full_display_card_refuses_a_load(tmp_path, monkeypatch):
 
 def test_busy_display_card_refuses(tmp_path, monkeypatch):
     _quiet(tmp_path, monkeypatch)
+def _tcp(tmp_path):
+    """A /proc/net/tcp with one open request to the server on port 5000 (0x1388)."""
+    f = tmp_path / "tcp"
+    f.write_text("  sl  local rem st\n   0: 0100007F:9C40 0100007F:1388 01 0\n")
+    return str(f)
+
+
+def test_qwens_own_load_is_not_another_app(tmp_path, monkeypatch):
+    """Ollama lists no model while it loads one, and the card is already filling with it."""
+    _quiet(tmp_path, monkeypatch)
+    _mem(tmp_path, monkeypatch, 8000)
+    card = _smi([(16303, 2514, 90)])
+    assert loadguard.load_refusal(run=card, http=_ps([]), tcp=_tcp(tmp_path)) is None
+
+    def slow(url, body=None):
+        raise TimeoutError
+    assert loadguard.load_refusal(run=card, http=slow, tcp=_tcp(tmp_path)) is None
+    assert loadguard.load_refusal(run=card, http=_ps([]), tcp=str(tmp_path / "none"))
+
+
+def test_a_full_card_names_what_holds_it(tmp_path, monkeypatch):
+    _quiet(tmp_path, monkeypatch)
+    smi = _smi([(16303, 3000, 0)])
+    rows = ("0x1_0xa\t2048\tvmwp\r\n0x1_0xb\t9216\tchrome\r\n0x1_0xb\t1024\tchrome\r\n"
+            "0x1_0xb\t3072\tvmwp\r\n")
+
+    def run(argv, **kw):
+        if "powershell" in argv[0]:
+            return type("R", (), {"stdout": rows})()
+        return smi(argv, **kw)
+    msg = loadguard.load_refusal(run=run, http=_ps([]), tcp=str(tmp_path / "none"))
+    assert "held by chrome 10.0 GB, programs in WSL 3.0 GB" in msg and "\n" not in msg
+    msg = loadguard.load_refusal(run=smi, http=_ps([]), tcp=str(tmp_path / "none"))
+    assert "another app holds it" in msg  # Windows could not say
+
+
     msg = loadguard.load_refusal(run=_smi([(6144, 6000, 0), (16303, 14000, 95)]), http=_ps([]),
                                  tcp=str(tmp_path / "no-tcp"))
     assert msg and "95% busy" in msg

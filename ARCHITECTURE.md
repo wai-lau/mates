@@ -473,7 +473,9 @@ reopens it.
 No Qwen starts without room for it (`mates/loadguard.py:load_refusal`, on the
 resources Qwen4 uses, 2026-12-13): before a load, at least 12 GB of free RAM and
 4 GB free on the display card; the display card at most 80% busy with other work
-while no Qwen request is in flight; and the CPU not saturated (the `some avg60`
+while no Qwen request is in flight (one in flight with no model listed is Qwen's own load, so
+memory is not judged then; a memory refusal names the programs holding the card,
+`card_holders`); and the CPU not saturated (the `some avg60`
 figure in `/proc/pressure/cpu` at most 70%, the 1-minute load average only when
 that file cannot be read). A reading that cannot be taken never blocks. `send`, `answer` and
 `add` refuse then (`--despite-load` goes ahead and is logged), and `launch`

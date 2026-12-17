@@ -141,26 +141,57 @@ def display_busy_pct(run=None, samples=3):
     return min(seen)
 
 
+POWERSHELL = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+HOLDERS_PS = r"""(Get-Counter '\GPU Process Memory(*)\Dedicated Usage' -EA SilentlyContinue).
+CounterSamples | ? CookedValue -gt 300MB | % {
+if ($_.InstanceName -match 'pid_(\d+)_luid_(\w+)_phys') { $m = $matches;
+$name = (Get-Process -Id $m[1]).ProcessName;
+"$($m[2])`t$([int]($_.CookedValue/1MB))`t$name" } }"""
+HOLDER_NAMES = {"vmwp": "programs in WSL", "dwm": "the Windows desktop"}
+
+
+def card_holders(run=subprocess.run):
+    """What holds the most display-card memory, for a refusal (Windows takes about 2 s to say, so
+    nothing else asks): "held by chrome 5.1 GB, ..."; "another app holds it" when it cannot say."""
+    cards = {}
+    with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError):
+        out = run([POWERSHELL, "-NoProfile", "-Command", HOLDERS_PS.replace("\n", " ")],
+                  capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL).stdout
+        for line in out.splitlines():
+            card, mib, name = [*line.strip().split("\t"), "", ""][:3]
+            if name:
+                held = cards.setdefault(card, {})
+                held[name] = held.get(name, 0) + int(mib)
+    if not cards:
+        return "another app holds it"
+    # A refusal means over 12 GB is in use on the display card: more than the other card has.
+    held = max(cards.values(), key=lambda c: sum(c.values()))
+    top = sorted(held.items(), key=lambda kv: -kv[1])[:3]
+    return "held by " + ", ".join(f"{HOLDER_NAMES.get(k, k)} {v / 1024:.1f} GB" for k, v in top)
+
+
 def load_refusal(run=None, http=None, tcp="/proc/net/tcp"):
     """None when the machine has room for Qwen, else the one-line reason it does not."""
     run, http = run or subprocess.run, http or _http  # defined further down
     if reason := _cpu_refusal():
         return reason
-    try:
-        hosts = ollama_hosts()
+    hosts, loaded = ollama_hosts(), False
+    with contextlib.suppress(Exception):
         loaded = any(http(f"http://{h}/api/ps").get("models") for h in hosts)
-    except Exception:
-        hosts, loaded = [], False
-    if not loaded:  # a load needs RAM and display-card memory; a loaded model already holds both
+    # Ollama lists a model only once it has loaded. A request in flight with none listed is Qwen's
+    # own load (about a minute), and what fills the card then is Qwen (a chat was refused over it,
+    # 2026-12-15).
+    replying = bool(hosts and in_flight(hosts, tcp))
+    if not loaded and not replying:  # a load needs RAM and display-card memory
         with contextlib.suppress(OSError, ValueError):
             if (avail := _mem_available_mb()) < RAM_NEED_MB:
                 return (f"only {avail} MB of RAM is free and the model needs {RAM_NEED_MB} MB to "
                         "load; close an app (qBittorrent, a browser)")
         free = display_free_mib(run)
         if free is not None and free < VRAM_NEED_MIB:
-            return (f"the display card has only {free} MiB free (another app holds it); the model "
+            return (f"the display card has only {free} MiB free ({card_holders(run)}); the model "
                     f"needs at least {VRAM_NEED_MIB} MiB there")
-    if not (hosts and in_flight(hosts, tcp)):  # busy with Qwen's own reply is not other work
+    if not replying:  # busy with Qwen's own reply is not other work
         busy = display_busy_pct(run)
         if busy is not None and busy > GPU_BUSY_MAX:
             return f"the display card is {busy}% busy with other work (limit {GPU_BUSY_MAX}%)"
