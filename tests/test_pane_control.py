@@ -48,6 +48,22 @@ def test_interrupt_stops_the_reply_and_keeps_the_task_open(m):
     assert rows[0]["pane"] == 1
 
 
+def test_interrupt_logs_why_and_how_long_the_reply_ran(m):
+    _busy_task(m)
+    _escapes(m)
+    code, _, err = m.run("interrupt", 1, "--reason", "wrong\nfile")
+    assert code == 0 and "--reason" not in err
+    row = m.log()[-1]
+    assert row["reason"] == "stopped the reply: wrong file" and 600 <= row["reply_s"] < 660
+
+
+def test_interrupt_without_a_reason_works_and_asks_for_one(m):
+    _busy_task(m)
+    _escapes(m)
+    code, _, err = m.run("interrupt", 1)
+    assert code == 0 and "--reason" in err and m.log()[-1]["reason"] == "stopped the reply"
+
+
 def test_interrupt_fails_in_one_line_when_the_reply_goes_on(m, monkeypatch):
     monkeypatch.setattr(cli, "STOP_S", 0.5)
     monkeypatch.setattr(cli, "STOP_ARM_S", 0.3)

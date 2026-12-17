@@ -718,7 +718,8 @@ that paste (`chat_ts`) and ends on `idle`, `stalled`, `dead`, `failed` or `timeo
 generating with discard's two-Escape stop (`stop_pane`). An idle pane gets no keys
 and exits 0; a stopped one exits 0; one still replying after the stop window exits
 1. An open task stays open, for an answer or a sendback, and one `event:
-"interrupt"` row (route `pane`) goes to the audit log. There is no load guard: a
+"interrupt"` row (route `pane`) goes to the audit log, with the `--reason` given and `reply_s`,
+the seconds since the lead's last message to the pane. There is no load guard: a
 stop starts no generation.
 
 `mates new N [--clear-box]` (`mates/panectl.py:new`) pastes `/new` alone, as `send`

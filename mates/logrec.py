@@ -26,6 +26,8 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           # a chat with an idle pane (chat.py), whose message text is never logged: the message's
           # length in characters, and why it needed Qwen while Claude came first
           "message_chars", "why_qwen",
+          "reply_s",  # an interrupt row: seconds since the lead's last message to the pane
+          "back_to_back",  # true: 0 lead tokens, as the row under 30 s before took the window
           "chat_messages",  # a chat-result row: the messages sent since the pane's last one
           "why")  # the routing reason from a short list (panes.py:WHY)
 PILOT_FIELDS = ("arm", "full_diff_read", "lead_cache_read", "detail", "commit", "tree")

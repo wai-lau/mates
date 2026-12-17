@@ -19,7 +19,7 @@ def _pane(n):
 def interrupt(args):
     """Two Escapes (landing.stop_pane) into a replying pane. An open task stays open: the
     lead then answers or sends back. No load guard: a stop starts no generation."""
-    p = cli._parser("interrupt", "mates interrupt N")
+    p = cli._parser("interrupt", 'mates interrupt N [--reason "<why>"]')
     p.add_argument("n", type=int)
     a = p.parse_args(args)
     root, q, pane = _pane(a.n)
@@ -29,10 +29,16 @@ def interrupt(args):
         print(f"Qwen pane {a.n} is idle; nothing to stop")
         return 0
     stopped = cli.stop_pane(q, db, pane)
+    sent = (q.get("task") or {}).get("paste_ts") or q.get("chat_ts")  # the lead's last message
+    ran = {"reply_s": round(time.time() - sent)} if sent else {}
     logrec.write(cli.LOG, {
         "repo": str(root), "task_id": uuid.uuid4().hex[:12], "summary": "interrupt",
         "event": "interrupt", "route": "pane", "pane": a.n, "outcome": "closed",
-        "reason": "stopped the reply" if stopped else "the reply went on after two Escapes"})
+        "reason": ("stopped the reply" if stopped else "the reply went on after two Escapes")
+        + (f": {why}" if why else ""), **ran})
+    if stopped and not why:
+        print('mates: no reason logged; next time add --reason "<slow, wrong, ...>"',
+              file=sys.stderr)
     if not stopped:
         print(f"mates: Qwen pane {a.n} is still replying after two Escapes; restart it "
               f"(mates remove {a.n}, then mates add)", file=sys.stderr)

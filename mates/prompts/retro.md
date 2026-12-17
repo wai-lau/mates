@@ -34,7 +34,11 @@ the usage day when it was logged.
 Rows with route `pane` are events, not attempts. A `chat` event is one message the lead sent an
 idle Qwen pane: `summary` is its purpose, `message_chars` its length, `why_qwen` why it needed
 Qwen while Claude came first. A `chat-result` event ends a chat: `summary` is what came of it,
-`chat_messages` how many messages it took. A `restart` event is the machine booting at `ts`:
+`chat_messages` how many messages it took. An `idle-close` with `chat_messages` ended a chat whose
+result the lead had not logged yet; a later `chat-result` row may hold it. An `interrupt` gives the
+lead's reason and `reply_s`, the seconds since the lead's last message to that pane. `back_to_back`
+on a row: its lead tokens are in the row just before it.
+A `restart` event is the machine booting at `ts`:
 it was down for some time before, which is not unlogged work.
 `qwen_share` (when a task ends): the share, 0-100, of the task Qwen completed, each
 part weighed by difficulty (merge logs 100). Judge Qwen by it, not by the outcome alone.
