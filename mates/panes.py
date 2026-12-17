@@ -477,6 +477,8 @@ def log_route(args):
     rec.update(session.lead_cost_fields(transcript, None, since or 0))
     if soon:
         _warn_back_to_back(rec.get("lead_tokens"))
+        if not rec.get("lead_tokens"):
+            rec["back_to_back"] = True  # a bare 0 reads as free work
     # Say how the lead's tokens were measured (the retros for 11-25 to 11-27: null, 0 and a
     # whole-session count all looked alike): since the previous row, since the session began, or not.
     rec["lead_measure"] = "unmeasured" if transcript is None else \

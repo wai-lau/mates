@@ -1026,6 +1026,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `worker_wall_s` | seconds from the attempt's start to Qwen's last reply |
 | `worker_stalled_s` | of those, seconds in silences of over 10 minutes with no OpenCode write (a hung stream, a timeout): infrastructure, not Qwen's work |
 | `worker_tokens`, `compactions` | summed over every OpenCode session in the worktree since the attempt began (`session.py:opencode_usage`) |
+| `back_to_back` | a log-route row under 30 s after the previous one, with 0 lead tokens: that row took the window |
 | `worker_tokens` (follower close) | a `claude-subagent` row closing a `started` one: the follower's number, or `"unmeasured"` |
 | `model` (follower) | a `claude-subagent` start's `--model` (required); its close's `--model`, or the start's when none is given |
 | `answered_by` | the model the server had loaded at log time (`tasklog.py:answered_by`) |

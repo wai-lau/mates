@@ -87,6 +87,16 @@ def test_a_back_to_back_row_with_no_lead_tokens_says_why(m, monkeypatch):
     monkeypatch.setattr(panes.session, "lead_cost_fields", lambda *a: dict(fields, lead_tokens=500))
     err = m.run("log-route", "claude-self", "four", "r", "--why", "load")[2]
     assert "under 30 s" in err and "got 0 lead tokens" not in err
+    assert [r.get("back_to_back") for r in m.log()] == [None, True, True, None]
+
+
+def test_a_back_to_back_follower_close_says_so_in_its_row(m, monkeypatch):
+    fields = dict.fromkeys(("lead_cache_read", "lead_input", "lead_cache_write", "lead_output"), 0)
+    _lead_transcript(m, [])
+    monkeypatch.setattr(panes.session, "lead_cost_fields", lambda *a: dict(fields, lead_tokens=0))
+    for name in ("one", "two"):
+        _close(m, name)
+    assert [r.get("back_to_back") for r in m.log()] == [None, True]
 
 
 def _close(m, summary, *extra):
