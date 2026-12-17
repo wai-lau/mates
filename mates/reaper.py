@@ -37,7 +37,7 @@ def reap(args):
         root = cli._lead_root()
         lock = reaper_lock(root)
         lock.parent.mkdir(parents=True, exist_ok=True)
-        with open(lock, "a") as f:
+        with open(lock, "a") as f, open(refit_lock(), "a") as card:
             try:  # one watcher per repo: a relaunch finds the first one running and leaves
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -46,7 +46,7 @@ def reap(args):
                 cli.reap([])  # through cli, so a patched cli.reap is what runs
                 end = time.time() + cli.REAP_POLL_S
                 while time.time() < end:  # the refit needs a gap between requests: look often
-                    if note := cli.loadguard.refit_if_squeezed():
+                    if _holds(card) and (note := cli.loadguard.refit_if_squeezed()):
                         print(f"mates: {note}", file=sys.stderr)
                     time.sleep(min(REFIT_POLL_S, max(0.0, end - time.time())))
         return 0
@@ -118,6 +118,20 @@ def reaper_lock(root):
     """The lock that keeps one `mates reap --watch` per repo."""
     base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
     return base / "mates" / f"reap-{session.repo_key(str(root))}.lock"
+
+
+def refit_lock():
+    """The lock of the one watcher on this machine that looks at the display card."""
+    return reaper_lock("/").with_name("refit.lock")
+
+
+def _holds(f):
+    """True when this process has, or now gets, the lock on `f`; it keeps it until it ends."""
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
 
 
 def start_reaper(root):

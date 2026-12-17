@@ -160,6 +160,26 @@ def test_one_reap_watcher_per_repo(m, monkeypatch):
     assert m.run("reap", "--watch")[0] == 0 and len(cycles) == 1  # no lock held: it does run
 
 
+def test_one_watcher_on_the_machine_looks_at_the_card(m, monkeypatch):
+    """Every repo has a watcher, but there is one display card: the others leave it alone, and
+    take over when the one that looks is gone."""
+    import fcntl
+
+    import reaper
+    looks = []
+    monkeypatch.setattr(cli.loadguard, "refit_if_squeezed", lambda: looks.append(1))
+    lock = reaper.refit_lock()
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        m.lead_pane()
+        _count_reap_cycles(m, monkeypatch)
+        assert m.run("reap", "--watch")[0] == 0 and looks == []
+    m.lead_pane()
+    _count_reap_cycles(m, monkeypatch)
+    assert m.run("reap", "--watch")[0] == 0 and looks
+
+
 def test_merge_restarts_the_idle_clock(m):
     m.send()
     _checked_and_diffed(m)

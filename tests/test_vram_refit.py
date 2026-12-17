@@ -53,3 +53,41 @@ def test_no_nvidia_smi_means_no_action():
         raise FileNotFoundError(argv[0])
     assert loadguard.display_free_mib(run) is None
     assert loadguard.refit_if_squeezed(run) is None
+
+
+# --- each Linux nvidia-smi run leaves about 21 objects in the Windows NVIDIA driver until a
+# restart; 1.4 million of them made Windows lag (2026-12-16). So: ask seldom, with the Windows tool.
+
+def test_the_card_is_not_asked_unless_an_idle_model_is_loaded(monkeypatch, tmp_path):
+    seen = []
+
+    def look(argv, **kw):
+        seen.append(argv)
+        return _smi([(16303, 900)])(argv, **kw)
+    http, _ = _server(monkeypatch)
+    loadguard.refit_if_squeezed(look, http, _tcp(tmp_path, "01"))  # mid-reply
+    unloaded, _ = _server(monkeypatch, loaded=False)
+    loadguard.refit_if_squeezed(look, unloaded, _tcp(tmp_path))
+    monkeypatch.setattr(loadguard, "ollama_hosts", lambda *a, **k: [])
+    loadguard.refit_if_squeezed(look, http, _tcp(tmp_path))
+    assert seen == []
+    _server(monkeypatch)
+    loadguard.refit_if_squeezed(look, http, _tcp(tmp_path))
+    assert len(seen) == 1
+
+
+def test_the_windows_tool_comes_first(monkeypatch, tmp_path):
+    exe = tmp_path / "nvidia-smi.exe"
+    monkeypatch.delenv("MATES_NVIDIA_SMI", raising=False)
+    assert loadguard.nvidia_smi(exe) == "nvidia-smi"  # not on WSL
+    exe.write_text("")
+    assert loadguard.nvidia_smi(exe) == str(exe)
+    monkeypatch.setenv("MATES_NVIDIA_SMI", "/bin/false")
+    assert loadguard.nvidia_smi(exe) == "/bin/false"
+
+
+def test_windows_line_ends_are_read():
+    def run(argv, **kw):
+        out = "6144, 4919\r\n16303, 14530\r\n"
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+    assert loadguard.display_free_mib(run) == 14530

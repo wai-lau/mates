@@ -129,7 +129,7 @@ def display_busy_pct(run=None, samples=3):
         try:
             out = run([NVIDIA_SMI, "--query-gpu=memory.total,utilization.gpu",
                        "--format=csv,noheader,nounits"], capture_output=True, text=True,
-                      timeout=10).stdout
+                      timeout=10, stdin=subprocess.DEVNULL).stdout
             cards = [tuple(int(x) for x in ln.split(",")) for ln in out.splitlines() if ln.strip()]
         except (OSError, ValueError, subprocess.SubprocessError):
             return None
@@ -227,7 +227,17 @@ def unload_model(hosts=None, http=_http):
 # 1.3 GB the day before), the card overfills and generation fell from 7 to 2.4 tokens/s (and to 0.4
 # mid-task). Unloading between requests makes the next load fit around what the card has now.
 SQUEEZE_MIB = int(os.environ.get("MATES_VRAM_SQUEEZE_MIB", "400"))
-NVIDIA_SMI = os.environ.get("MATES_NVIDIA_SMI", "nvidia-smi")
+WINDOWS_SMI = Path("/mnt/c/Windows/System32/nvidia-smi.exe")
+
+
+def nvidia_smi(exe=WINDOWS_SMI):
+    """The tool that reads the cards. On WSL the Windows one: each run of the Linux one leaves about
+    21 objects in the Windows NVIDIA driver until a restart, and 1.4 million of them made Windows
+    lag (measured 2026-12-16; the Windows one leaves about none). It can hang: keep the timeouts."""
+    return os.environ.get("MATES_NVIDIA_SMI") or (str(exe) if exe.exists() else "nvidia-smi")
+
+
+NVIDIA_SMI = nvidia_smi()
 
 
 def display_free_mib(run=subprocess.run):
@@ -235,7 +245,7 @@ def display_free_mib(run=subprocess.run):
     or None when nvidia-smi cannot say."""
     try:
         out = run([NVIDIA_SMI, "--query-gpu=memory.total,memory.free", "--format=csv,noheader,nounits"],
-                  capture_output=True, text=True, timeout=10).stdout
+                  capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL).stdout
         cards = [tuple(int(x) for x in line.split(",")) for line in out.splitlines() if line.strip()]
         return max(cards)[1] if cards else None
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -262,11 +272,11 @@ def refit_if_squeezed(run=subprocess.run, http=_http, tcp="/proc/net/tcp"):
     answered, even in the middle of a task: the next request reloads it in about a minute, fitted to
     what the card has now, instead of running at a fifth of its speed. Returns a line, or None."""
     try:
-        free = display_free_mib(run)
-        if free is None or free >= SQUEEZE_MIB:
-            return None
-        hosts = ollama_hosts()
+        hosts = ollama_hosts()  # the card comes last: asking it costs the most (nvidia_smi)
         if not hosts or in_flight(hosts, tcp) or not any(http(f"http://{h}/api/ps").get("models") for h in hosts):
+            return None
+        free = display_free_mib(run)
+        if free is None or free >= SQUEEZE_MIB or in_flight(hosts, tcp):  # one may have begun
             return None
         return f"display card down to {free} MiB free: {unload_model(hosts, http)}, so the next load fits around it"
     except Exception:  # best effort, like unload_model
