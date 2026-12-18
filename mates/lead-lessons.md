@@ -7,6 +7,7 @@
 - Fixes a linter or formatter can apply in place are a small task: run the tool yourself and read the result. A brief, a long suite run and a hand-off cost more than the edits.
 - When a task mixes judgement with a checkable part (a migration, a data transform, a sim option, a pinned value change), keep the judgement and send the checkable part with a contract; a bundle logged as judgement or small edits keeps all of it off Qwen.
 - A fix named by a review, diagnosis or owner ask (a lock, a cap with its value), or a port of a fix with tests, is settled: log design only for deciding; send the build to Qwen or a cheaper follower with red tests (yours, or the fix's own on the target base) as check; keep PR text and audits.
+- Before opening a Qwen pane in a repo, look for an owner rule about Qwen there; when the owner gives one, record it where the next lead will read it. A review of four diffs ran on Qwen for 46 minutes before the owner said that repo uses none.
 
 ### Checks
 
@@ -35,6 +36,7 @@
 - Log each task you do yourself when it ends, not in a batch at the end of the session: a batch puts the whole window's tokens on the first row and zero on the rest, so the cost of self work cannot be compared with a hand-off.
 - Give each log row's reason as the routing reason (visual, no check, look-only, load refused Qwen, few-line edit), not who asked for the work: a request says nothing about why the task skipped Qwen, so a retro cannot tell a fair self route from a checkable core kept off Qwen.
 - Work done by chatting with an idle pane is still a task: settle what proves it done before the first message, and log its route, reason and result when it ends. 42 chat messages in one day left no outcome, cost or share to judge.
+- In a long chat series, log one result per finished piece (a chapter, a file), not one at the very end: close the chat with what passed, what was redone and why, then open the next. 63 messages over eight pieces in one day, one piece sent twice, left no result to judge.
 
 ### Running the panes
 
