@@ -333,3 +333,42 @@ def refit_if_squeezed(run=subprocess.run, http=_http, tcp="/proc/net/tcp"):
         return f"display card down to {free} MiB free: {unload_model(hosts, http)}, so the next load fits around it"
     except Exception:  # best effort, like unload_model
         return None
+
+
+# A loaded model when Windows runs short (owner yes, 2026-12-17, as long as the shortage is
+# sustained and it does not thrash): unloaded between replies once Windows has stayed under
+# WINDOWS_FREE_MIN_MB for SHORT_FOR_S, then left alone for HOLD_OFF_S, so a reload is not undone
+# again at once. Windows is asked at most once a READ_EVERY_S, only while an idle model is loaded.
+SHORT_FOR_S = 300
+HOLD_OFF_S = 1800
+READ_EVERY_S = 60
+
+
+def unload_if_windows_short(st, now=None, run=subprocess.run, http=_http, tcp="/proc/net/tcp"):
+    """For the one card watcher: `st` is its own dict, kept between calls. Returns a line when it
+    unloaded the model, else None. Never raises."""
+    now = time.time() if now is None else now
+    try:
+        if now < st.get("hold_until", 0) or now - st.get("read_at", -READ_EVERY_S) < READ_EVERY_S:
+            return None
+        hosts = ollama_hosts()
+        if not hosts or in_flight(hosts, tcp):
+            return None
+        if not any(http(f"http://{h}/api/ps").get("models") for h in hosts):
+            st.pop("since", None)
+            return None
+        st["read_at"] = now
+        free = windows_free_mb(run)
+        if free is None or free >= WINDOWS_FREE_MIN_MB:
+            st.pop("since", None)
+            return None
+        since = st.setdefault("since", now)
+        if now - since < SHORT_FOR_S or in_flight(hosts, tcp):
+            return None
+        st.pop("since", None)
+        st["hold_until"] = now + HOLD_OFF_S
+        return (f"Windows had under {WINDOWS_FREE_MIN_MB} MB free for {round((now - since) / 60)} "
+                f"minutes ({free} MB now): {unload_model(hosts, http)}; no second unload for "
+                f"{HOLD_OFF_S // 60} minutes")
+    except Exception:  # best effort, like refit_if_squeezed
+        return None

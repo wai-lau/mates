@@ -42,12 +42,16 @@ def reap(args):
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return 0
+            short = {}  # unload_if_windows_short's memory, kept for this watcher's life
             while session.find_lead(root):
                 cli.reap([])  # through cli, so a patched cli.reap is what runs
                 end = time.time() + cli.REAP_POLL_S
                 while time.time() < end:  # the refit needs a gap between requests: look often
                     if _holds(card) and (note := cli.loadguard.refit_if_squeezed()):
                         print(f"mates: {note}", file=sys.stderr)
+                    if _holds(card) and (note := cli.loadguard.unload_if_windows_short(short)):
+                        print(f"mates: {note}", file=sys.stderr)
+                        _log_windows_unload(root, note)
                     time.sleep(min(REFIT_POLL_S, max(0.0, end - time.time())))
         return 0
 
@@ -105,6 +109,13 @@ def reap(args):
             print(f"closed idle Qwen pane {n} ({hit[0]})")
             cli.unload_if_idle(root, n)
     return 0
+
+
+def _log_windows_unload(root, note):
+    logrec.write(cli.LOG, {"repo": str(root), "task_id": uuid.uuid4().hex[:12],
+                           "summary": "unloaded the model: Windows short of memory",
+                           "event": "windows-unload", "route": "pane", "reason": note,
+                           "outcome": "closed", "pane": None})
 
 
 def _log_idle_close(root, q):

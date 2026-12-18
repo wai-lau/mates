@@ -91,3 +91,41 @@ def test_windows_line_ends_are_read():
         out = "6144, 4919\r\n16303, 14530\r\n"
         return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
     assert loadguard.display_free_mib(run) == 14530
+
+
+# --- a loaded model when Windows runs short (2026-12-17): only when it lasts, and no thrashing
+
+def _windows(free_mb):
+    def run(argv, **kw):
+        return subprocess.CompletedProcess(argv, 0, stdout=f"{free_mb * 1024}\r\n", stderr="")
+    return run
+
+
+def test_windows_short_unloads_only_after_five_minutes_and_then_holds_off(monkeypatch, tmp_path):
+    http, calls = _server(monkeypatch)
+    tcp, st, low = _tcp(tmp_path, "06"), {}, _windows(900)
+    go = lambda t, run=low: loadguard.unload_if_windows_short(st, t, run, http, tcp)  # noqa: E731
+    assert go(0) is None and go(30) is None  # asked at most once a minute
+    assert go(240) is None  # short for 4 minutes: not yet
+    note = go(300)
+    assert note and "900 MB now" in note and "30 minutes" in note
+    unloads = [b for _, b in calls if b]
+    assert len(unloads) == 1
+    assert go(1000) is None and go(2000) is None  # held off for 30 minutes
+    assert len([b for _, b in calls if b]) == 1
+
+
+def test_a_short_dip_or_a_reply_in_flight_does_not_unload(monkeypatch, tmp_path):
+    http, calls = _server(monkeypatch)
+    st = {}
+    def go(t, free, tcp):
+        return loadguard.unload_if_windows_short(st, t, _windows(free), http, tcp)
+    idle, busy = _tcp(tmp_path, "06"), tmp_path / "busy"
+    busy.write_text("  sl  local_address rem_address   st\n"
+                    "   0: 0100007F:9C40 0100007F:04D2 01 0\n")
+    busy = str(busy)
+    assert go(0, 900, idle) is None and go(120, 9000, idle) is None  # recovered: the clock restarts
+    assert go(240, 900, idle) is None and go(480, 900, idle) is None
+    assert go(600, 900, busy) is None  # mid-reply: waits for a gap
+    assert go(660, 900, idle)
+    assert len([b for _, b in calls if b]) == 1

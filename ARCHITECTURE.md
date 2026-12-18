@@ -472,7 +472,10 @@ reopens it.
 
 No Qwen starts without room for it (`mates/loadguard.py:load_refusal`, on the
 resources Qwen4 uses, 2026-12-13): before a load, at least 12 GB of free RAM in WSL,
-4 GB free in Windows itself (`windows_free_mb`; WSL's figure cannot see Windows run short) and
+4 GB free in Windows itself (`windows_free_mb`; WSL's figure cannot see Windows run short);
+a model already loaded is unloaded
+between replies once Windows has stayed under 4 GB free for 5 minutes, then left alone for 30,
+`unload_if_windows_short`, a `windows-unload` row) and
 4 GB free on the display card; the display card at most 80% busy with other work
 while no Qwen request is in flight (one in flight with no model listed is Qwen's own load, so
 memory is not judged then; a memory refusal names the programs holding the card,
@@ -1039,7 +1042,8 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
 
 Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`,
-`pane` (an `event`: `idle-close`, `despite-load`, `interrupt`, `chat`, `chat-result`,
+`pane` (an `event`: `idle-close`, `windows-unload`, `despite-load`, `interrupt`, `chat`,
+`chat-result`,
 `restart`: the machine booted at `ts`, logged once per boot and repo when mates next starts
 there, `boots.py`; the retro's stretches with no rows name it),
 and `claude-self` or `claude-subagent` from
