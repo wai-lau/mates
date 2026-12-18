@@ -69,7 +69,8 @@ esac
                         MATES_ROOT=str(self.root), MATES_LEAD="1", XDG_STATE_HOME=str(private_dir / "state"),
                         XDG_RUNTIME_DIR=str(run), MATES_PSI_CPU=str(psi),
                         MATES_MEMINFO=str(meminfo),
-                        MATES_PROC=str(noproc),  # merge and discard unload the model found there
+                        # merge and discard unload the model found there; no Windows reading
+                        MATES_PROC=str(noproc), MATES_POWERSHELL=str(noproc / "none"),
                         MATES_NVIDIA_SMI="/bin/false", FAKE_OPENCODE_DB=str(dbdir / "opencode.db"),
                         FAKE_OPENCODE_WORK_S="0.5", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
                         GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")

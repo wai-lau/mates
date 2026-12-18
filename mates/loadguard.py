@@ -39,6 +39,9 @@ LOADAVG_PER_CORE_MAX = 0.9  # fallback when PSI is unreadable: 1-minute loadavg 
 # advice: waiting once too often costs minutes, a wrong discard costs the task.
 STALL_PRESSURE = 55.0
 RAM_NEED_MB = 12288  # free RAM a load needs: about 11 GB of the model sits in RAM (as bin/qwen)
+# Windows' own free memory before a load (2026-12-17: WSL reported 22 GB available while Windows
+# had 1.1 GB free and the desktop lagged); WSL's MemAvailable cannot see that.
+WINDOWS_FREE_MIN_MB = 4096
 VRAM_NEED_MIB = 4096  # display-card memory a load needs at least: less means another app holds it
 GPU_BUSY_MAX = 80  # % utilisation of the display card by other work, with no Qwen request in flight
 # Repos whose leads run Qwen whenever they need it, past Claude-first and this guard (owner
@@ -141,13 +144,27 @@ def display_busy_pct(run=None, samples=3):
     return min(seen)
 
 
-POWERSHELL = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+POWERSHELL = os.environ.get("MATES_POWERSHELL",  # tests name a missing file: no Windows reading
+                            "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe")
 HOLDERS_PS = r"""(Get-Counter '\GPU Process Memory(*)\Dedicated Usage' -EA SilentlyContinue).
 CounterSamples | ? CookedValue -gt 300MB | % {
 if ($_.InstanceName -match 'pid_(\d+)_luid_(\w+)_phys') { $m = $matches;
 $name = (Get-Process -Id $m[1]).ProcessName;
 "$($m[2])`t$([int]($_.CookedValue/1MB))`t$name" } }"""
 HOLDER_NAMES = {"vmwp": "programs in WSL", "dwm": "the Windows desktop"}
+
+
+def windows_free_mb(run=subprocess.run):
+    """Windows' available RAM in MB, or None off WSL or when it cannot say (about 2 s: asked only
+    before a load)."""
+    if not Path(POWERSHELL).exists() and run is subprocess.run:
+        return None
+    with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError):
+        out = run([POWERSHELL, "-NoProfile", "-Command",
+                   "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
+                  capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL).stdout
+        return int(out.strip()) // 1024
+    return None
 
 
 def card_holders(run=subprocess.run):
@@ -187,6 +204,10 @@ def load_refusal(run=None, http=None, tcp="/proc/net/tcp"):
             if (avail := _mem_available_mb()) < RAM_NEED_MB:
                 return (f"only {avail} MB of RAM is free and the model needs {RAM_NEED_MB} MB to "
                         "load; close an app (qBittorrent, a browser)")
+        win = windows_free_mb(run)
+        if win is not None and win < WINDOWS_FREE_MIN_MB:
+            return (f"Windows has only {win} MB of RAM free (at least {WINDOWS_FREE_MIN_MB} MB "
+                    "before the model loads, or the desktop lags)")
         free = display_free_mib(run)
         if free is not None and free < VRAM_NEED_MIB:
             return (f"the display card has only {free} MiB free ({card_holders(run)}); the model "

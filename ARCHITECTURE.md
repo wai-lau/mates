@@ -471,7 +471,8 @@ close is a log line with route `pane`. The worktree stays, and `mates add`
 reopens it.
 
 No Qwen starts without room for it (`mates/loadguard.py:load_refusal`, on the
-resources Qwen4 uses, 2026-12-13): before a load, at least 12 GB of free RAM and
+resources Qwen4 uses, 2026-12-13): before a load, at least 12 GB of free RAM in WSL,
+4 GB free in Windows itself (`windows_free_mb`; WSL's figure cannot see Windows run short) and
 4 GB free on the display card; the display card at most 80% busy with other work
 while no Qwen request is in flight (one in flight with no model listed is Qwen's own load, so
 memory is not judged then; a memory refusal names the programs holding the card,

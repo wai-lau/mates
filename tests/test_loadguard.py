@@ -239,3 +239,21 @@ def test_mates_run_as_a_command_can_be_kept_off_the_real_model_server(tmp_path):
                          cwd=Path(loadguard.__file__).parent,
                          env={**os.environ, "MATES_PROC": str(tmp_path)}).stdout
     assert out == f"{tmp_path} []\n"
+
+
+def test_little_windows_memory_refuses_a_load(tmp_path, monkeypatch):
+    """WSL's own figure said 22 GB while Windows had 1.1 GB free (2026-12-17)."""
+    _quiet(tmp_path, monkeypatch)
+    smi = _smi([(16303, 14000, 0)])
+
+    def run(free_kb):
+        def go(argv, **kw):
+            if "Win32_OperatingSystem" in " ".join(argv):
+                return type("R", (), {"stdout": f"{free_kb}\r\n"})()
+            return smi(argv, **kw)
+        return go
+    none = str(tmp_path / "none")
+    msg = loadguard.load_refusal(run=run(1043464), http=_ps([]), tcp=none)
+    assert msg and "Windows has only 1019 MB" in msg and "\n" not in msg
+    assert loadguard.load_refusal(run=run(8 * 1024 * 1024), http=_ps([]), tcp=none) is None
+    assert loadguard.load_refusal(run=run(1043464), http=_ps([{"name": "q"}]), tcp=none) is None
