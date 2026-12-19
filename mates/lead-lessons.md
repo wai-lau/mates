@@ -35,8 +35,7 @@
 - Read Qwen's whole change before closing a task: before finishing it as fixed (its text merges under your commit), and before discarding one pulled for an outside cause (load, a crash), passing what is usable on and giving the share reached; share 0 on unread work blames Qwen for the machine.
 - Log each task you do yourself when it ends, not in a batch at the end of the session: a batch puts the whole window's tokens on the first row and zero on the rest, so the cost of self work cannot be compared with a hand-off.
 - Give each log row's reason as the routing reason (visual, no check, look-only, load refused Qwen, few-line edit), not who asked for the work: a request says nothing about why the task skipped Qwen, so a retro cannot tell a fair self route from a checkable core kept off Qwen.
-- Work done by chatting with an idle pane is still a task: settle what proves it done before the first message, and log its route, reason and result when it ends. 42 chat messages in one day left no outcome, cost or share to judge.
-- In a long chat series, log one result per finished piece (a chapter, a file), not one at the very end: close the chat with what passed, what was redone and why, then open the next. 63 messages over eight pieces in one day, one piece sent twice, left no result to judge.
+- Chat work with an idle pane is a task: settle what proves it done before the first message, log its route and reason, and close it with one result per finished piece (a chapter, a file): what passed, what was redone and why, before opening the next. 143 messages in two days left none.
 
 ### Running the panes
 
@@ -52,3 +51,4 @@
 - Before a follower opens a public PR or marks one ready, run the repo's whole suite yourself on its branch, cross-cutting cases included (every-language, lint); a draft opened on a follower's 'tests pass' broke a translation test and was fixed in public.
 - When a follower's change is due for an independent review, put it live (deploy, release) only after that review's findings are handled; a patch deployed before its planned review was then found to drop another hold.
 - Have a follower commit its work on its own branch before it starts a long suite run, and after a crash rerun the checks on that commit before closing the row; when a machine crash hit mid-run, the committed fixes survived and only the test run was lost.
+- Run a repo's own structure, lint and test suites on a branch before paying for an independent review of it, so the review spends its tokens on judgement; one of four reviewed changes failed a structure test that a plain local run shows.
