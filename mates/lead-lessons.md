@@ -43,6 +43,7 @@
 - Wait on Qwen with long blocking waits, not frequent polls: lead cache reads grow with every turn spent checking a slow pane and were most of the lead's cost.
 - While a Qwen task is open in a repo, keep your own commits there off the files and tests its check reads, or sync the pane after them; a base that moves mid-task mixes your work into its change and its flags.
 - When a send is refused because the worktree holds unmerged work, merge or discard that work first, then send the task with its check. Moving it to chat leaves no check run, share or outcome on record; a chapter with a ready check went out as five chat messages that way.
+- When a command refuses, fix the cause its message names and confirm it is fixed before running the command again. One message to a pane that was too narrow was refused five times in under four minutes, though the refusal named the command that widens it.
 
 ### Claude followers
 
