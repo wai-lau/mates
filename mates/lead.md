@@ -77,7 +77,8 @@ warm-up; open one with `mates add` once there is room. Route that task to a Clau
 do it yourself; `--despite-load` overrides
 and is logged, so use it only when Wai asked for Qwen. The model is unloaded from memory
 when Qwen work ends (`mates discard`, `mates remove`, an idle pane closing) and no other
-pane has a task.
+pane has a task. `mates send` or `mates answer` with `--wait-room` waits up to 30 minutes for
+lasting room, then sends: run it in the background, like `mates wait`.
 
 If send or answer refuses on text in Qwen's input box, read it, put what matters
 into your message, and run the command again with `--clear-box`; never wait on it.

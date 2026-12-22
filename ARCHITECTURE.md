@@ -474,15 +474,18 @@ No Qwen starts without room for it (`mates/loadguard.py:load_refusal`, on the
 resources Qwen4 uses, 2026-12-13): before a load, at least 12 GB of free RAM in WSL,
 4 GB free in Windows itself (`windows_free_mb`; WSL's figure cannot see Windows run short);
 a model already loaded is unloaded
-between replies once Windows has stayed under 4 GB free for 5 minutes, then left alone for 30,
-`unload_if_windows_short`, a `windows-unload` row) and
+between replies once Windows has stayed under 4 GB free for 5 minutes, then left alone for 30
+(`unload_if_windows_short`, a `windows-unload` row; the hold-off is read from the `UNLOADED`
+file, so a restarted watcher keeps it) and
 4 GB free on the display card; the display card at most 80% busy with other work
 while no Qwen request is in flight (one in flight with no model listed is Qwen's own load, so
 memory is not judged then; a memory refusal names the programs holding the card,
 `card_holders`); and the CPU not saturated (the `some avg60`
 figure in `/proc/pressure/cpu` at most 70%, the 1-minute load average only when
 that file cannot be read). A reading that cannot be taken never blocks. `send`, `answer` and
-`add` refuse then (`--despite-load` goes ahead and is logged), and `launch`
+`add` refuse then (`--despite-load` goes ahead and is logged; `send` and `answer` with
+`--wait-room` wait up to 30 minutes for 3 minutes of room in a row, keeping the pane's idle
+clock fresh meanwhile), and `launch`
 starts the lead alone: no `qwen warm`, and each pane it would have opened stays
 closed with `closed_load` set, so `mates add` reopens it later.
 

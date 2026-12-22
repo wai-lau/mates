@@ -129,3 +129,53 @@ def test_a_short_dip_or_a_reply_in_flight_does_not_unload(monkeypatch, tmp_path)
     assert go(600, 900, busy) is None  # mid-reply: waits for a gap
     assert go(660, 900, idle)
     assert len([b for _, b in calls if b]) == 1
+
+
+def test_the_hold_off_outlives_the_watchers_memory(monkeypatch, tmp_path):
+    http, calls = _server(monkeypatch)
+    monkeypatch.setattr(loadguard, "UNLOADED", tmp_path / "u.json")
+    tcp, low = _tcp(tmp_path, "06"), _windows(900)
+    loadguard.note_unload(0)  # a watcher unloaded, then was replaced (exec, lock taken over)
+    st = {}
+    for t in range(0, 1500, 60):
+        assert loadguard.unload_if_windows_short(st, t, low, http, tcp) is None
+    assert not [b for _, b in calls if b]
+
+
+# --- after an unload for a Windows shortage: refusals name it, --wait-room waits for lasting room
+
+def test_a_recent_unload_is_remembered_for_the_hold_off(tmp_path, monkeypatch):
+    monkeypatch.setattr(loadguard, "UNLOADED", tmp_path / "u.json")
+    assert loadguard.recent_unload() is None
+    loadguard.note_unload(1000)
+    assert loadguard.recent_unload(1000 + 600) == 10
+    assert loadguard.recent_unload(1000 + loadguard.HOLD_OFF_S) is None
+
+
+def test_wait_room_needs_three_minutes_of_room_in_a_row():
+    t = [0.0]
+    answers = iter([None, None, "short", None, None, None, None, None, None, None, None])
+
+    def sleep(s):
+        t[0] += s
+    assert loadguard.wait_room(lambda: next(answers), sleep, lambda: t[0]) is None
+    assert t[0] == 90 + 180  # the dip at 60 s restarted the count
+
+
+def test_wait_room_gives_up_after_half_an_hour():
+    t = [0.0]
+
+    def sleep(s):
+        t[0] += s
+    assert loadguard.wait_room(lambda: "Windows short", sleep, lambda: t[0]) == "Windows short"
+    assert t[0] == loadguard.WAIT_ROOM_MAX_S
+
+
+def test_wait_room_runs_its_tick_on_each_look():
+    t, ticks = [0.0], []
+
+    def sleep(s):
+        t[0] += s
+    tick = lambda: ticks.append(t[0])  # noqa: E731
+    assert loadguard.wait_room(lambda: None, sleep, lambda: t[0], tick) is None
+    assert ticks == [0, 30, 60, 90, 120, 150, 180]

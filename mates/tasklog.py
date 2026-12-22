@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 
 import cli
+import logrec
 from gitsafe import git_lead, git_safe
 
 def _message(text, worktree):
@@ -197,7 +198,7 @@ def log_attempt(root, entry, outcome, qwen_share=None, tree=None, full_diff_read
         # guard flags, from the worktree as it is (the retro for 11-17: one left 4 scratch files at
         # the repo root and logged flags: []; Wai said yes to this).
         rec["flags"] = own_flags(root, entry["n"], t)
-    cli.logrec.write(cli.LOG, rec)
+    logrec.write(cli.LOG, rec)
 
 
 def own_flags(root, n, task):

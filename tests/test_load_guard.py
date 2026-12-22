@@ -230,3 +230,52 @@ def test_listed_repo_sends_past_claude_first(m, monkeypatch, tmp_path):
     _qwen_always(m, monkeypatch, tmp_path, listed=True)
     code, _, err = m.run("send", 1, "--reason", "r", "do it")
     assert code == 0, err
+
+
+def test_a_refusal_soon_after_an_unload_names_it_and_the_wait(m, monkeypatch, tmp_path):
+    monkeypatch.setattr(loadguard, "UNLOADED", tmp_path / "u.json")
+    monkeypatch.setattr(loadguard, "load_refusal", lambda *a, **k: "Windows has only 900 MB")
+    loadguard.note_unload()
+    code, _, err = m.run("send", 1, "--reason", "r", "task")
+    assert code != 0 and "unloaded Qwen 0 min ago" in err and "mates send --wait-room" in err
+
+
+def test_wait_room_sends_once_there_is_room(m, monkeypatch):
+    calls = []
+    monkeypatch.setattr(loadguard, "wait_room", lambda *a, **k: calls.append(1))
+    monkeypatch.setattr(loadguard, "load_refusal", lambda *a, **k: "Windows has only 900 MB")
+    code, _, err = m.run("send", 1, "--reason", "r", "--wait-room", "task")
+    assert code == 0, err
+    assert calls == [1] and "waiting for lasting room" in err
+
+
+def test_wait_room_refuses_when_room_never_lasts(m, monkeypatch):
+    monkeypatch.setattr(loadguard, "wait_room", lambda *a, **k: "Windows has only 900 MB")
+    code, _, err = m.run("answer", 1, "--purpose", "p", "--wait-room", "hello")
+    assert code != 0 and "no lasting room" in err and m.buffers() == []
+
+
+def test_wait_room_keeps_the_pane_from_idle_closing(m, monkeypatch):
+    stamps = []
+
+    def wait_room(*a, tick=None, **k):
+        tick()
+        stamps.append(m.state()["qwens"][0]["idle_since"])
+    monkeypatch.setattr(loadguard, "wait_room", wait_room)
+    t0 = time.time()
+    code, _, err = m.run("answer", 1, "--purpose", "p", "--wait-room", "hello")
+    assert code == 0, err
+    assert stamps and stamps[0] >= t0
+
+
+def test_wait_room_and_despite_load_do_not_go_together(m):
+    code, _, err = m.run("send", 1, "--reason", "r", "--wait-room", "--despite-load", "task")
+    assert code != 0 and "not allowed with" in err and m.task() is None
+
+
+def test_a_listed_repo_does_not_wait_for_room(m, monkeypatch, tmp_path):
+    _qwen_always(m, monkeypatch, tmp_path, listed=True)
+    monkeypatch.setattr(loadguard, "wait_room", lambda *a, **k: pytest.fail("waited"))
+    code, _, err = m.run("send", 1, "--reason", "r", "--wait-room", "task")
+    assert code == 0, err
+    assert "waiting" not in err and m.task() is not None

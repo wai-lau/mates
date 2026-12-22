@@ -78,7 +78,7 @@ def _cap_message(holding):
 def send(args):
     p = cli._parser("send", 'mates send N --reason "<why Qwen>" [--files a,b] [--continue] [--check "<cmd>"] '
                             '[--include a.md,dir/] [--summary "<line>"] [--clear-box] '
-                            '[--despite-load] "<text>"')
+                            '[--despite-load | --wait-room] "<text>"')
     p.add_argument("n", type=int)
     p.add_argument("--reason", required=True)
     p.add_argument("--summary", default=None)
@@ -89,8 +89,12 @@ def send(args):
                    help="files and folders to copy from the checkout into the worktree, "
                         "as the task's base")
     p.add_argument("--clear-box", action="store_true")
-    p.add_argument("--despite-load", action="store_true",
-                   help="send although the machine lacks room for Qwen (logged)")
+    room = p.add_mutually_exclusive_group()
+    room.add_argument("--despite-load", action="store_true",
+                      help="send although the machine lacks room for Qwen (logged)")
+    room.add_argument("--wait-room", action="store_true",
+                      help="wait until the machine has had room for Qwen for 3 minutes, then "
+                           "send (run it in the background: it waits up to 30 minutes)")
     p.add_argument("text", nargs="+")
     a = p.parse_args(args)
     text = " ".join(a.text)
@@ -100,7 +104,7 @@ def send(args):
     if first := chat.claude_first(root, usage.read()):
         cli.die(f"{first}, so give this task to a Claude subagent instead of Qwen (and hand over "
                 "any open Qwen task: mates discard N --share P, then a subagent finishes it)")
-    cli._load_guard(root, a.despite_load, "send")
+    cli._load_guard(root, a.despite_load, "send", a.wait_room, lambda: _stamp_idle(root, a.n))
     if note := cli.loadguard.refit_if_squeezed():  # before the task: a reload refits
         print(f"mates: {note}")
     state = cli._load(root)
@@ -407,6 +411,9 @@ def _answer_guards(a, root, waiting=False, before=None):
     the first look of --wait, which leaves out what can change until the pane is idle (and the
     load guard, which logs an override each time). `before`: the work that first look found
     (a 1-tuple of chat.work), which must still be the pane's."""
+    stamp = lambda: _stamp_idle(root, a.n)  # noqa: E731
+    if not waiting and a.wait_room:  # waits minutes: before the state is read, so every check
+        cli._load_guard(root, False, "answer", True, stamp)  # below sees it as it is after
     state = cli._load(root)
     q = cli._qentry(state, a.n)
     if before:
@@ -416,8 +423,8 @@ def _answer_guards(a, root, waiting=False, before=None):
         cli.die(f"Qwen pane {a.n} has no open task, so --sendback and --update have nothing "
                 f"to change (a plain answer chats; mates send starts a task)")
     chat.guard(a, root, task)
-    if not waiting:
-        cli._load_guard(root, a.despite_load, "answer")  # an answer sets Qwen generating again
+    if not waiting and not a.wait_room:  # an answer sets Qwen generating again
+        cli._load_guard(root, a.despite_load, "answer", False)
     if a.sendback and task.get("attempts", 0) >= cli.MAX_ATTEMPTS:
         # lead.md: "A second failed attempt ... mates discard N and do the task yourself". The log
         # store got a third one anyway (the retro for 11-18; Wai said yes to refusing it).

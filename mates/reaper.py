@@ -1,6 +1,7 @@
 """Idle pane reaper: close panes that sit idle, and log the close as a pane event."""
 import contextlib
 import fcntl
+import json
 import os
 import subprocess
 import sys
@@ -44,10 +45,10 @@ def reap(args):
             except BlockingIOError:
                 return 0
             short = {}  # unload_if_windows_short's memory, kept for this watcher's life
-            while session.find_lead(root):
             code = code_stamp()
-                cli.reap([])  # through cli, so a patched cli.reap is what runs
+            while session.find_lead(root):
                 code = restart_on_new_code(code)
+                cli.reap([])  # through cli, so a patched cli.reap is what runs
                 end = time.time() + cli.REAP_POLL_S
                 while time.time() < end:  # the refit needs a gap between requests: look often
                     if _holds(card) and (note := cli.loadguard.refit_if_squeezed()):
@@ -114,11 +115,37 @@ def reap(args):
     return 0
 
 
+def _panes_in_use():
+    """Qwen panes, in any repo, that hold a task or had a chat message in the last hour:
+    [(repo, pane number)], the most recently used first. The unload is a machine event; these
+    are the panes it affects. The hand-launched Qwen's entry is a worktree, not a pane."""
+    used, now = [], time.time()
+    for path in sorted(session.STATE_DIR.glob("*.json")):
+        try:
+            st = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        for q in st.get("qwens", []) if isinstance(st, dict) else []:
+            if q.get("closed") or q.get("hand"):
+                continue
+            last = max((q.get("task") or {}).get("paste_ts") or 0, q.get("chat_ts") or 0)
+            if q.get("task") or now - (q.get("chat_ts") or 0) < 3600:
+                used.append((last, str(st.get("root")), q.get("n")))
+    return [(r, n) for _, r, n in sorted(used, key=lambda u: -u[0])]
+
+
 def _log_windows_unload(root, note):
-    logrec.write(cli.LOG, {"repo": str(root), "task_id": uuid.uuid4().hex[:12],
+    """One row per unload, logged under the repo whose pane was in use (the watcher's own repo
+    when none was). It happens only between replies, so no reply is cut off."""
+    cli.loadguard.note_unload()
+    used = _panes_in_use()
+    logrec.write(cli.LOG, {"repo": used[0][0] if used else str(root),
+                           "task_id": uuid.uuid4().hex[:12],
                            "summary": "unloaded the model: Windows short of memory",
                            "event": "windows-unload", "route": "pane", "reason": note,
-                           "outcome": "closed", "pane": None})
+                           "outcome": "closed", "pane": used[0][1] if len(used) == 1 else None,
+                           "panes_in_use": [f"{os.path.basename(r)}:{n}" for r, n in used],
+                           "cut_off": False})
 
 
 def _log_idle_close(root, q):
@@ -153,12 +180,6 @@ def _holds(f):
     return True
 
 
-def start_reaper(root):
-    """Start `mates reap --watch` for this repo, detached: it ends with the lead pane."""
-    subprocess.Popen([sys.executable, str(cli.HERE / "cli.py"), "reap", "--watch"],
-                     env={**os.environ, "MATES_LEAD": "1", "MATES_ROOT": str(root)},
-                     cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
 CODE_SETTLE_S = 30  # a change this recent may be half written (a checkout, an edit): wait
 # The new code must import and still have the entry points a watcher runs (cli.main, reaper.reap).
 IMPORT_CHECK = ("import cli, reaper; "
@@ -208,3 +229,9 @@ def restart_on_new_code(seen, here=None, now=None, execv=os.execv):
     return stamp
 
 
+def start_reaper(root):
+    """Start `mates reap --watch` for this repo, detached: it ends with the lead pane."""
+    subprocess.Popen([sys.executable, str(cli.HERE / "cli.py"), "reap", "--watch"],
+                     env={**os.environ, "MATES_LEAD": "1", "MATES_ROOT": str(root)},
+                     cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)

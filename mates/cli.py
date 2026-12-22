@@ -18,7 +18,6 @@ import stat
 import subprocess
 import sys
 import tempfile
-import uuid
 from pathlib import Path
 
 if __name__ == "__main__":  # panes.py imports cli: let it get this module, not a second copy
@@ -30,13 +29,13 @@ import gitsafe
 import layout
 import loadguard
 import landing
-import logrec
 import launch
 import panectl
 import panes
 import leadrequests
 import reaper
 import restarts
+import roomguard
 import review
 import screen
 import session
@@ -60,34 +59,6 @@ def die(msg, code=2):
     feedback.refusal(msg, OPEN_COMMANDS)
     print(f"mates: {msg}", file=sys.stderr)
     raise SystemExit(code)
-
-
-def _log_despite_load(root, reason, command):
-    """Log, as a pane event (route "pane"), that the lead overrode the CPU-load guard."""
-    logrec.write(LOG, {"repo": str(root), "task_id": uuid.uuid4().hex[:12],
-                       "summary": f"despite-load {command}", "event": "despite-load", "route": "pane",
-                       "reason": reason, "outcome": "closed"})
-
-
-def _load_guard(root, despite, command):
-    """Refuse to start Qwen generating while the machine lacks room for it (owner rule, 2026-12-13:
-    the bar is on the resources Qwen uses; see loadguard). `--despite-load` goes
-    ahead, says so and logs it."""
-    reason = loadguard.load_refusal()
-    if reason is None:
-        return
-    if loadguard.qwen_always(root):  # this repo runs Qwen whenever it needs (owner, 2026-12-13)
-        print(f"mates: {reason}; going ahead (this repo runs Qwen whenever it needs)",
-              file=sys.stderr)
-        _log_despite_load(root, reason, command)
-        return
-    if despite:
-        print(f"mates: {reason}; going ahead (--despite-load)", file=sys.stderr)
-        _log_despite_load(root, reason, command)
-        return
-    die(f"{reason}: Qwen is skipped while the machine lacks room for it. Route this task to a "
-        "Claude follower or do it "
-        f"yourself (mates {command} --despite-load overrides)")
 
 
 def _qwen_work_open(skip=None):
@@ -481,6 +452,7 @@ def main(argv=None):
         die(f"cannot read OpenCode's database: {e}", 3)
 
 
+_load_guard, _log_despite_load = roomguard.load_guard, roomguard.log_despite_load  # moved
 # Moved to restarts.py, reaper.py, landing.py, review.py, and delegate.py; kept reachable as cli.<name> (tests patch some here).
 restart_cmd, runtime_cmd, parallel_cmd, retro = restarts.restart_cmd, restarts.runtime_cmd, restarts.parallel_cmd, restarts.retro
 _refuse_narrow = restarts._refuse_narrow  # send and answer use it

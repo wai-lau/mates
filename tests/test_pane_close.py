@@ -1,6 +1,8 @@
 """Closing unused Qwen panes and reaping them."""
 # ruff: noqa: F811  (the m fixture is imported; tests take it as an argument by name)
 
+import json
+import os
 import time
 
 import pytest

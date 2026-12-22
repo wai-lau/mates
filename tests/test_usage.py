@@ -26,7 +26,7 @@ def _data(used, hours_to_reset, five=10):
     (75, 30, 6, 78.0, 1),     # 3.0 under: 0.22
     (80, 30, 6, 78.0, 0),     # over the line
     (0, 150, 1, 10.2, 0),     # day 1: none, however far under
-    (20, 80, 4, 49.8, 4),     # 29.8 under: full
+    (20, 80, 4, 49.8, 99),    # 29.8 under: full room, no limit (owner rule, 2026-12-22)
     (90, 4, 7, 92.7, 1),      # just past the endgame: 2.7 under
     (77, 30, 6, 78.0, 0),     # 1.0 under: 0.07, rounds to none
 ])
@@ -41,7 +41,8 @@ def test_the_line_has_no_steps():
     assert round(b - a, 4) == round(95 / 168, 4)
 
 
-@pytest.mark.parametrize("five,followers", [(10, 4), (25, 4), (50, 2), (70, 1), (76, 1), (90, 0), (91, 0)])
+@pytest.mark.parametrize("five,followers",
+                         [(10, 99), (25, 99), (50, 2), (70, 1), (76, 1), (90, 0), (91, 0)])
 def test_the_five_hour_window_scales_followers_down(five, followers):
     """Full room up to 25 %, none at 90 % (owner rule, 2026-12-08: followers off only from 90 % of the 5-hour window)."""
     assert usage.headroom(_data(20, 80, five=five), NOW)["followers"] == followers

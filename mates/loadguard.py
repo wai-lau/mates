@@ -351,6 +351,8 @@ def unload_if_windows_short(st, now=None, run=subprocess.run, http=_http, tcp="/
     try:
         if now < st.get("hold_until", 0) or now - st.get("read_at", -READ_EVERY_S) < READ_EVERY_S:
             return None
+        if recent_unload(now) is not None:  # the hold-off kept on disk: outlives an exec or a lock
+            return None                     # taken over by another watcher
         hosts = ollama_hosts()
         if not hosts or in_flight(hosts, tcp):
             return None
@@ -372,3 +374,50 @@ def unload_if_windows_short(st, now=None, run=subprocess.run, http=_http, tcp="/
                 f"{HOLD_OFF_S // 60} minutes")
     except Exception:  # best effort, like refit_if_squeezed
         return None
+
+
+# The last unload for a Windows shortage, so a refusal soon after can say so (and the log row can
+# name the panes in use): one small file for the machine.
+UNLOADED = (Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+            / "mates" / "windows-unload.json")
+ROOM_FOR_S = 180  # --wait-room: Windows must have had room this long before Qwen loads again
+WAIT_ROOM_MAX_S = 1800
+WAIT_ROOM_POLL_S = 30
+
+
+def note_unload(now=None):
+    with contextlib.suppress(OSError):
+        UNLOADED.parent.mkdir(parents=True, exist_ok=True)
+        UNLOADED.write_text(json.dumps({"ts": time.time() if now is None else now}))
+
+
+def recent_unload(now=None):
+    """Minutes since mates unloaded Qwen for a Windows shortage, when under HOLD_OFF_S ago."""
+    now = time.time() if now is None else now
+    try:
+        ago = now - float(json.loads(UNLOADED.read_text())["ts"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return round(ago / 60) if 0 <= ago < HOLD_OFF_S else None
+
+
+def wait_room(refusal=None, sleep=time.sleep, clock=time.time, tick=None):
+    """--wait-room: wait until the machine has had room for Qwen (load_refusal None) for
+    ROOM_FOR_S in a row, at most WAIT_ROOM_MAX_S. None once it has, else the last refusal.
+    `tick` runs on each look (the caller keeps its pane's idle clock fresh with it)."""
+    refusal = refusal or load_refusal
+    start, since, reason = clock(), None, None
+    while True:
+        if tick:
+            tick()
+        reason = refusal()
+        now = clock()
+        if reason is None:
+            since = now if since is None else since
+            if now - since >= ROOM_FOR_S:
+                return None
+        else:
+            since = None
+        if now - start >= WAIT_ROOM_MAX_S:
+            return reason or "the room did not last long enough"
+        sleep(WAIT_ROOM_POLL_S)
