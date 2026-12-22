@@ -6,7 +6,6 @@
 """
 import argparse
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -276,18 +275,6 @@ def follower_slots(h, now=None):
     return h
 
 
-def _close_tokens(rec, tokens):
-    """A follower's close always carries worker_tokens: the number, or "unmeasured" when none was
-    given, or 0 for accepted work, which must have used some (the retros for 12-07 and 12-15). A
-    follower that failed or was withdrawn may never have run, so its 0 stands."""
-    zero = tokens == 0 and rec["outcome"].startswith("accepted")
-    if tokens is None or zero:
-        rec["worker_tokens"] = "unmeasured"
-        print(f"mates: {'--worker-tokens 0' if zero else 'no --worker-tokens'} on this follower "
-              'close, so it is logged "unmeasured"; take the number from the follower\'s '
-              "completion notice (total tokens) and pass --worker-tokens N", file=sys.stderr)
-
-
 def _refuse_follower_start(model):
     """A follower start is refused, nothing logged, without --model or with no slot free across
     every repo (follower_slots: off, day 1, a full window, or every slot taken by open starts)."""
@@ -315,30 +302,7 @@ def _close_model(rec, recs, start_id):
               f"logged with --model {model}; check which model the follower ran", file=sys.stderr)
 
 
-def _warn_unchecked(a):
-    """One line when a follower close names no check the lead ran and is accepted or passes on a
-    claim (one accepted that way turned out to have two blockers)."""
-    if a.checked:
-        return
-    if hit := re.search(r"\bclaim(?:s|ed)\b", a.summary, re.I):
-        print(f'mates: this follower close says "{hit[0]}": a claim is not a check; '
-              'name one you ran yourself with --checked "<the check you ran>"', file=sys.stderr)
-    elif a.outcome == "accepted":
-        print("mates: this accepted follower close names no check you ran; run one and name it "
-              'with --checked "<the check you ran>"', file=sys.stderr)
-
-
-def _warn_back_to_back(lead_tokens):
-    """A row under 30 s after the previous one; with no lead tokens of its own (0, or the cost
-    fields empty), say that the previous row took the whole window."""
-    if not lead_tokens:
-        print("mates: this row comes under 30 s after the previous one and got 0 lead tokens: the "
-              "previous row took the whole window. Log each task when it ends, not in a batch",
-              file=sys.stderr)
-        return
-    print("mates: this row comes under 30 s after the previous one; log each task when it ends, "
-          "not in a batch (the lead's tokens are measured since the previous row)", file=sys.stderr)
-
+from logwarn import _close_tokens, _warn_back_to_back, _warn_unchecked  # noqa: E402 (moved)
 
 WHY = ("visual", "no-check", "look-only", "load", "few-line", "design", "claude-first")
 LONG_WINDOW_S = 3600  # a self row measuring more than this likely holds other, unlogged work
@@ -406,6 +370,7 @@ def log_route(args):
     p.add_argument("--model", help="the follower's model (a follower start needs it; a close "
                    "without it takes the start's)")
     p.add_argument("--worker-tokens", type=int, help="the follower's own tokens (from its completion notice)")
+    p.add_argument("--tokens-why", type=str.strip, help="why a follower close has no token count")
     p.add_argument("--for", dest="for_task",
                    help="the Qwen task id this takeover finishes, or the started row this one closes")
     p.add_argument("--checked", type=str.strip, help="the check you ran yourself on a follower's "
@@ -452,8 +417,11 @@ def log_route(args):
         rec["worker_tokens"] = a.worker_tokens
     if a.route == "claude-subagent" and a.outcome != "started" and a.for_task and any(
             r.get("task_id") == a.for_task and r.get("outcome") == "started" for r in recs):
-        _close_tokens(rec, a.worker_tokens)
+        _close_tokens(rec, a.worker_tokens, a.tokens_why)
         _close_model(rec, recs, a.for_task)
+    elif a.tokens_why:
+        print("mates: --tokens-why goes with a follower close (--for its start) that has no "
+              "--worker-tokens; not logged", file=sys.stderr)
     if a.why:
         rec["why"] = a.why
     elif a.route in ("claude-self", "claude-subagent"):
@@ -467,7 +435,13 @@ def log_route(args):
     # task closed, since the lead fixes Qwen's diff before the discard (4 rows logged 0 on 11-18)
     since = logrec.last_ts(cli.LOG, root, skip_close_of=a.for_task)
     soon = since is not None and time.time() - since < 30
-    if a.route == "claude-self" and since is not None and time.time() - since > LONG_WINDOW_S:
+    # a follower close measured from its own start row spans the follower's run, not other work
+    own_start = a.route == "claude-subagent" and a.for_task and since is not None \
+        and any(r.get("task_id") == a.for_task and r.get("outcome") == "started"
+                and r.get("ts") == time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(since))
+                for r in _records() or [])
+    if a.route in ("claude-self", "claude-subagent") and since is not None and not own_start \
+            and time.time() - since > LONG_WINDOW_S:
         # the retro for 11-30: two rows each took 1.1M tokens of hours of unrelated, unlogged work
         rec["long_window"] = True
         print(f"mates: this row measures {(time.time() - since) / 3600:.1f} h of the lead's work since the previous "

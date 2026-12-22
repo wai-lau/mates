@@ -6,6 +6,7 @@ import time
 import uuid
 
 import cli
+import logwarn
 import logrec
 import session
 import usage
@@ -150,6 +151,14 @@ def unclosed_notice(root):
 def _warn_unchecked(root, n):
     """A chat right after `mates send` refused over unmerged work skips the check and the diff that
     send would have led to: say so. Only while that work is still there."""
+    if a.checked and (hit := logwarn.FUTURE_CHECK.search(a.checked)):
+        print(f'mates: --checked says "{hit[0]}": a check still to come is not one you ran',
+              file=sys.stderr)
+    given = (("--pieces", a.pieces), ("--checked", a.checked), ("--share", a.share))
+    missing = [f for f, v in given if v in (None, "")]
+    if missing and counts[0] >= LONG_CHAT:
+        print(f"mates: a chat of {counts[0]} messages is work to judge like a task; next time add "
+              f"{', '.join(missing)}", file=sys.stderr)
     if not cli._qentry(cli._load(root), n).get("send_refused"):
         return
     try:

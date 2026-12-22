@@ -139,3 +139,46 @@ def test_a_follower_close_with_tokens_logs_them_quietly(m, four):
 def test_a_start_row_gets_no_tokens_field(m, four):
     _started_id(m)
     assert "worker_tokens" not in m.log()[-1]
+
+
+def test_a_follower_close_without_tokens_can_say_why(m, four):
+    tid = _started_id(m)
+    code, _, err = m.run("log-route", "claude-subagent", "done", "r", "--for", tid,
+                         "--checked", "suite",
+                         "--tokens-why", "the notice gave no count")
+    assert code == 0 and "--tokens-why" not in err
+    row = m.log()[-1]
+    assert (row["worker_tokens"], row["tokens_why"]) == ("unmeasured", "the notice gave no count")
+    tid = _started_id(m)
+    err = m.run("log-route", "claude-subagent", "done2", "r", "--for", tid, "--checked", "suite")[2]
+    assert "--tokens-why" in err and "tokens_why" not in m.log()[-1]
+
+
+def test_a_follower_start_after_hours_of_work_is_marked_long(m, four):
+    """The retro for 12-18: a start carried 5.07M lead tokens with no long_window mark."""
+    logrec.write(cli.LOG, {"repo": str(m.root), "task_id": "old000000000", "summary": "s",
+                           "reason": "r", "route": "claude-self", "outcome": "accepted",
+                           "lead_tokens": 5, "lead_measure": "since the previous row",
+                           "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                               time.gmtime(time.time() - 7200))})
+    _started_id(m)
+    assert m.log()[-1].get("long_window") is True
+
+
+def test_a_long_follower_run_is_not_flagged_on_its_own_close(m, four):
+    """A close measured from its own start row spans the follower's run, not other work."""
+    tid = _started_id(m)
+    rows = m.log()
+    rows[-1]["ts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 7200))
+    rows[-1]["lead_tokens"] = 1
+    cli.LOG.write_text("".join(__import__("json").dumps(r) + "\n" for r in rows))
+    err = m.run("log-route", "claude-subagent", "done", "r", "--for", tid, "--checked", "suite",
+                "--worker-tokens", "5")[2]
+    assert "long_window" not in m.log()[-1] and "h of the lead's work" not in err
+
+
+def test_tokens_why_with_a_count_warns(m, four):
+    tid = _started_id(m)
+    err = m.run("log-route", "claude-subagent", "done", "r", "--for", tid, "--checked", "suite",
+                "--worker-tokens", "5", "--tokens-why", "x")[2]
+    assert "--tokens-why goes with" in err and "tokens_why" not in m.log()[-1]

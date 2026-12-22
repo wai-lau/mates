@@ -140,3 +140,17 @@ def test_no_checked_warning_on_other_closes_starts_or_routes(m, monkeypatch):
     assert _close(m, "fix the claims page, claimed", *start) == []
     err = m.run("log-route", "claude-self", "claimed and fixed", "r", "--why", "design")[2]
     assert "--checked" not in err
+
+
+def test_a_checked_note_that_describes_a_check_to_come_warns(m):
+    (line,) = _close(m, "parser fixed", "--checked", "will verify each while fixing")
+    assert '"will"' in line or "still to come" in line
+    assert _close(m, "parser fixed again", "--checked", "ran the suite: 1035 passed") == []
+
+
+@pytest.mark.parametrize("note", ["ran suite after the fix", "checked once more",
+                                  "read it next to X",
+                                  "confirmed it to be green", "verified no pending migrations",
+                                  "reran later in the session"])
+def test_a_finished_check_is_not_taken_for_one_to_come(m, note):
+    assert _close(m, "parser fixed", "--checked", note) == []

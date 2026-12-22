@@ -1,0 +1,57 @@
+"""Warnings `mates log-route` prints about a row (and the fields they set): a follower close
+with no check or no token count, a row logged right after another."""
+import re
+import sys
+
+
+def _close_tokens(rec, tokens, why=None):
+    """A follower's close always carries worker_tokens: the number, or "unmeasured" when none was
+    given, or 0 for accepted work, which must have used some (the retros for 12-07 and 12-15). A
+    follower that failed or was withdrawn may never have run, so its 0 stands."""
+    zero = tokens == 0 and rec["outcome"].startswith("accepted")
+    if why and not (tokens is None or zero):
+        print("mates: --tokens-why goes with a close that has no --worker-tokens; not logged",
+              file=sys.stderr)
+    if tokens is None or zero:
+        rec["worker_tokens"] = "unmeasured"
+        if why:  # a count missing for a reason, told apart from a forgotten one
+            rec["tokens_why"] = why
+            return
+        print(f"mates: {'--worker-tokens 0' if zero else 'no --worker-tokens'} on this follower "
+              'close, so it is logged "unmeasured"; take the number from the follower\'s '
+              "completion notice (total tokens) and pass --worker-tokens N, or say why there is "
+              "none "
+              'with --tokens-why "<reason>"', file=sys.stderr)
+
+
+FUTURE_CHECK = re.compile(
+    r"\b(?:will (?:run|check|verify|test|confirm|review|read)|going to|yet to|still to"
+    r"|plan(?:s|ned)? to|to be (?:run|checked|done|verified|tested))\b", re.I)
+
+
+def _warn_unchecked(a):
+    """One line when a follower close names no check the lead ran and is accepted or passes on a
+    claim (one accepted that way turned out to have two blockers)."""
+    if a.checked:
+        if a.outcome == "accepted" and (hit := FUTURE_CHECK.search(a.checked)):
+            print(f'mates: --checked says "{hit[0]}": a check still to come is not one you ran; '
+                  "run it, then close the follower", file=sys.stderr)
+        return
+    if hit := re.search(r"\bclaim(?:s|ed)\b", a.summary, re.I):
+        print(f'mates: this follower close says "{hit[0]}": a claim is not a check; '
+              'name one you ran yourself with --checked "<the check you ran>"', file=sys.stderr)
+    elif a.outcome == "accepted":
+        print("mates: this accepted follower close names no check you ran; run one and name it "
+              'with --checked "<the check you ran>"', file=sys.stderr)
+
+
+def _warn_back_to_back(lead_tokens):
+    """A row under 30 s after the previous one; with no lead tokens of its own (0, or the cost
+    fields empty), say that the previous row took the whole window."""
+    if not lead_tokens:
+        print("mates: this row comes under 30 s after the previous one and got 0 lead tokens: the "
+              "previous row took the whole window. Log each task when it ends, not in a batch",
+              file=sys.stderr)
+        return
+    print("mates: this row comes under 30 s after the previous one; log each task when it ends, "
+          "not in a batch (the lead's tokens are measured since the previous row)", file=sys.stderr)
