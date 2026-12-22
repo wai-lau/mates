@@ -58,16 +58,39 @@ def _refuse_narrow(n, pane):
     """A pane under layout.MIN_COLS wide or layout.MIN_ROWS tall cannot draw OpenCode, so its
     input box is unreadable and the typing guard would misreport it (human-music, 2026-11-16:
     a 1-column pane)."""
+    def size():
+        out = cli._tmux_out("display", "-p", "-t", pane, "#{pane_width} #{pane_height}")
+        return map(int, out.split())
     try:
-        width, height = map(int, cli._tmux_out("display", "-p", "-t", pane, "#{pane_width} #{pane_height}").split())
+        width, height = size()
+        if width < layout.MIN_COLS and _widen(pane):  # what `mates add` does: the lead gives way
+            width, height = size()
     except (RuntimeError, ValueError):
         return  # size unknown: the input-box guard still fails closed
     if width < layout.MIN_COLS:
-        cli.die(f"Qwen pane {n} is {width} columns wide, too narrow for OpenCode (needs {layout.MIN_COLS}); "
-                f"widen it (tmux resize-pane -t {pane} -x 60) or close another pane")
+        cli.die(f"Qwen pane {n} is {width} columns wide, too narrow for OpenCode "
+                f"(needs {layout.MIN_COLS}), "
+                f"and the window has no room to widen it: close another pane")
     if height < layout.MIN_ROWS:
         cli.die(f"Qwen pane {n} is {height} rows tall, too short for OpenCode (needs {layout.MIN_ROWS}); "
                 f"heighten it (tmux resize-pane -t {pane} -y 20) or close another pane with `mates remove N`")
+
+
+def _widen(pane):
+    """Widen a narrow Qwen pane the way `mates add` does (layout.even_qwen_panes: the lead pane
+    directly left of it gives up columns, never below a third of the window). True when it
+    resized anything."""
+    try:
+        lead = session.find_lead(cli._lead_root())
+        if not lead:
+            return False
+        resize, _ = layout.even_qwen_panes({lead: "lead", pane: "qwen"})
+    except (RuntimeError, OSError, SystemExit):
+        return False
+    widths = [argv for argv in resize if "-x" in argv]
+    for argv in widths:
+        layout._tmux(*argv)
+    return bool(widths)
 
 
 def _not_restartable(q, pane, db):

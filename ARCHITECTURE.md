@@ -557,7 +557,8 @@ again); `mates discard` gives up on the task and keeps Qwen's work on a ref.
 2. OpenCode is replying (`busy`);
 3. this would be a new task and 3 lead tasks are already open across all repos
    (`QWEN_TASK_CAP`, `_open_qwen_tasks`);
-4. the pane is under 40 columns or 12 rows (`_refuse_narrow`);
+4. the pane is under 40 columns or 12 rows (`_refuse_narrow`); a narrow one is first widened
+   the way `mates add` does (`_widen`: the lead gives way, never below a third of the window);
 5. the input box holds text (`input_text`): the refusal prints it, and the same
    command with `--clear-box` deletes it (Backspace presses) and goes on;
 6. parallel is off and another pane in this repo has an open task;

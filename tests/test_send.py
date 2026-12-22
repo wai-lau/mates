@@ -142,6 +142,33 @@ def test_send_refuses_a_too_narrow_pane(m):
     assert m.run("send", 1, "--reason", "r", "task")[0] == 0
 
 
+def _narrow_beside_lead(m, lead_cols):
+    """Qwen pane %1 is 30 columns wide right of the lead %0 in a 120-column window; a resize of
+    the lead gives the pane its columns back (the fake tmux then reports 60)."""
+    m.lead_pane()
+    (m.t / "widths").write_text(f"%0 0 {lead_cols} 120 0 40\n%1 {lead_cols + 1} 30 120 0 40\n")
+    (m.t / "pane-width").write_text("30 40\n")
+    hook = m.t / "on-any"
+    hook.write_text(f"#!/bin/sh\ntail -1 '{m.t}/tmux.log' | grep -q '^resize-pane -t %0 -x' && "
+                    f"echo '60 40' > '{m.t}/pane-width'\nexit 0\n")
+    hook.chmod(0o755)
+    m.input("┃  Ask anything… \"Fix a TODO in the codebase\"\n")
+
+
+def test_send_widens_a_narrow_pane_instead_of_refusing(m):
+    _narrow_beside_lead(m, 89)
+    code, _, err = m.run("send", 1, "--reason", "r", "task")
+    assert code == 0, err
+    assert "resize-pane -t %0 -x 79" in m.tmux_calls()  # 10 columns from the lead
+
+
+def test_send_refuses_a_narrow_pane_when_the_window_has_no_room(m):
+    _narrow_beside_lead(m, 40)  # the lead is already a third of the window: it gives nothing
+    code, _, err = m.run("send", 1, "--reason", "r", "task")
+    assert code != 0 and "30 columns wide" in err and "no room" in err and m.buffers() == []
+    assert not any(c.startswith("resize-pane") for c in m.tmux_calls())
+
+
 def test_send_refuses_a_too_short_pane(m):
     """A stacked pane squeezed to a few rows cannot draw OpenCode either: say so."""
     (m.t / "pane-width").write_text("100 5\n")
