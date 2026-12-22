@@ -30,7 +30,9 @@ escalation), `sent-back`, `escalated` (the lead gave up on Qwen's attempt), `fai
 when `mates send` sent it, whose closing rows share its `task_id`: count each pair once, and
 a `started` row with no closing row is a task still open). `updates` lists changes the lead
 sent mid-task on its own; `questions` are Qwen's questions and their answers. A follower row's `followers` field is the `mates followers` switch and
-the usage day when it was logged.
+the usage day when it was logged; a `max` of 99 there means no limit (full room). A follower
+close may carry `tokens_why` (why no token count) and `long_window` (hours of lead work before it).
+A `chat-result` row may carry `pieces`, `checked` and `qwen_share`, as a task close does.
 Rows with route `pane` are events, not attempts. A `chat` event is one message the lead sent an
 idle Qwen pane: `summary` is its purpose, `message_chars` its length, `why_qwen` why it needed
 Qwen while Claude came first. A `chat-result` event ends a chat: `summary` is what came of it,
