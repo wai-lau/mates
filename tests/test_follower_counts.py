@@ -27,7 +27,8 @@ def four(monkeypatch):
     data = {"usage": {"seven_day": {"utilization": 20, "resets_at": reset},
                       "five_hour": {"utilization": 10, "resets_at": reset}}}
     h = usage.headroom(data, NOW)
-    assert (h["on"], h["followers"]) == (True, 4)
+    assert (h["on"], h["followers"]) == (True, usage.NO_LIMIT)
+    h["followers"] = 4  # these tests count against a capped max, as at partial room
     monkeypatch.setattr(usage, "read", lambda *a, **k: dict(h))
 
 

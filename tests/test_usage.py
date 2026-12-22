@@ -161,3 +161,10 @@ def test_send_refuses_while_claude_comes_first(monkeypatch):
                                                         "left": 33.3})
     with pytest.raises(SystemExit):
         delegate.send(["1", "--reason", "r", "a task"])
+
+
+def test_full_room_has_no_follower_limit():
+    """Owner rule, 2026-12-22: followers are uncapped at full room."""
+    h = usage.headroom(_data(20, 80), NOW)
+    assert h["followers"] == usage.NO_LIMIT and "no limit" in usage.report(h)
+    assert usage.headroom(_data(71, 23.7), NOW)["followers"] == 3  # partial room keeps its cap

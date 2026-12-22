@@ -32,7 +32,10 @@ def _switch(monkeypatch, used, hours, five=10):
 @pytest.fixture
 def four(monkeypatch):
     """The switch on, with a max of 4."""
-    assert _switch(monkeypatch, 20, 80)["followers"] == 4
+    h = _switch(monkeypatch, 20, 80)
+    assert h["followers"] == usage.NO_LIMIT
+    h["followers"] = 4  # a capped max, as at partial room
+    monkeypatch.setattr(usage, "read", lambda *a, **k: dict(h))
 
 
 def _start(repo, task_id, model=None, ago_s=600):
@@ -81,7 +84,9 @@ def test_an_endgame_with_no_room_says_off_window_full_first(m, monkeypatch):
 
 
 def test_every_slot_taken_says_off_not_on(m, monkeypatch):
-    _switch(monkeypatch, 90, 2)  # the endgame, the switch on
+    h = _switch(monkeypatch, 90, 2)  # the endgame, the switch on
+    h["followers"] = 4  # capped, so four open starts take every slot
+    monkeypatch.setattr(usage, "read", lambda *a, **k: dict(h))
     for i in range(4):
         _start("warrz", f"t{i}")
     out = m.run("followers")[1]

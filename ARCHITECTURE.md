@@ -1191,8 +1191,10 @@ usage, and clamp limits to 0..1. Aggressiveness is full one day's share
 ($95/7 \approx 13.6$) under the line and falls to none at the line; the rolling
 5-hour window gives full room up to 25 % used (`FIVE_HOUR_EASY`) and none at
 90 % (`FIVE_HOUR_MAX`). Up to
-`followers` (0 to `MAX_FOLLOWERS`, 4) Claude
-followers may run at once across every repo; day 1 of the week has none. In the
+`followers` (0 to `MAX_FOLLOWERS`, 4, while room is partial) Claude
+followers may run at once across every repo; at full room (the pace factor and the
+5-hour factor both 1) there is no limit (`NO_LIMIT`, 99, stands in for any number;
+owner rule, 2026-12-22). Day 1 of the week has none. In the
 endgame the pace factor is 1 below 99.5 % and 0 at it.
 A cache that is missing, unreadable or over
 10 minutes old means off (`read`).

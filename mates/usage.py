@@ -5,7 +5,8 @@ followers if there is more than one day's worth of usage left under the pace-sno
 (~/.claude/hooks/pace-cap.py, snoozed
 with `pace-snooze`) starts one day's share up and rises evenly; the followers' line is the even
 one, without that day (owner rule, 2026-12-01): 95 % times the share of the 7-day window elapsed. How many Claude followers
-may run at once (0 to MAX_FOLLOWERS) scales with how far usage is under that line (full at one
+may run at once (0 to MAX_FOLLOWERS, no limit at full room) scales with how far usage is
+under that line (full at one
 day's share, 95/7 %, under it) times the room in the rolling 5-hour window (full up to
 FIVE_HOUR_EASY used, none past FIVE_HOUR_MAX (owner rule, 2026-12-08: off only from 90 %; was 75 %), as a burst of
 followers fills that window, and then every session stalls). Usage comes from the statusline's cache,
@@ -23,7 +24,11 @@ WEEK = 7 * 86400
 DAY_SHARE = RESERVE / 7
 FIVE_HOUR_MAX = 90.0
 FIVE_HOUR_EASY = 25.0  # the 5-hour window allows full aggressiveness up to here, then less, linearly
-MAX_FOLLOWERS = 4  # Claude followers at once at full aggressiveness
+MAX_FOLLOWERS = 4  # Claude followers at once per unit of aggressiveness, while room is partial
+# At full room (a day's share or more under the pace line, the 5-hour window at FIVE_HOUR_EASY or
+# less, or the endgame) there is no cap (owner rule, 2026-12-22: followers uncapped at full
+# room): the count is this stand-in for "any number".
+NO_LIMIT = 99
 # The last ENDGAME_S before the weekly reset (owner rule, 2026-11-17: when there are 3 hours before weekly
 # usage refreshes, set a pace to reach 99% usage at the refresh; do not burn arbitrarily, but significantly
 # downweight model costs during this time): a pace line
@@ -78,7 +83,8 @@ def headroom(data, now):
             pace = 0.0  # no Claude followers on day 1 of the week (owner rule, 2026-11-20)
     room = min(1.0, max(0.0, (FIVE_HOUR_MAX - five) / (FIVE_HOUR_MAX - FIVE_HOUR_EASY)))
     h["aggr"] = pace * room
-    h["followers"] = math.floor(h["aggr"] * MAX_FOLLOWERS + 0.5)  # under 1/8 aggressiveness: none
+    h["followers"] = NO_LIMIT if h["aggr"] >= 1.0 else \
+        math.floor(h["aggr"] * MAX_FOLLOWERS + 0.5)  # under 1/8 aggressiveness: none
     h["on"] = h["followers"] > 0
     # Claude first (owner rule, 2026-12-07): with more than a day of usage under the pace line, or in
     # the endgame, work goes to Claude subagents and none to Qwen; Qwen covers only while followers are off.
@@ -142,7 +148,11 @@ def _slots(h):
     """How many Claude followers may start: the switch's own number, or with the open ones taken
     off (`max`, set by panes.follower_slots) what is left of it."""
     if "max" not in h:
+        if h["followers"] >= NO_LIMIT:
+            return "no limit (full room)"
         return f"up to {h['followers']} at once"
+    if h["max"] >= NO_LIMIT:
+        return f"any number may start now (no limit at full room; {_opened(h)})"
     return f"{h['followers']} more may start now (up to {h['max']} at once; {_opened(h)})"
 
 

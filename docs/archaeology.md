@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-22 | Claude followers have no cap at full room (a day's share or more under the pace line and the 5-hour window at 25 % or less, or the endgame); the cap of 4 scaled by room stays while room is partial. | The owner wants more subagents whenever there is room; the cap held work back on days well under pace |
 | 2026-12-15 | Claude first also covers lead-started work done by chat with an idle Qwen pane: refused then unless the lead names a specific reason it needs Qwen, which is logged (`mates answer N --why-qwen`). | Chat was a way around the rule `mates send` already keeps |
 | 2026-12-11 | Qwen panes and hand-launched qwen use `qwen4-35b-a3b-heretic:iq4xs` (Qwen4-35B-A3B, 4-bit, uncensored); a new Qwen server refuses to start under 12 GB of available RAM; the 27B turbo stays installed. WSL gets 36 GB of the 48. | Measured under normal load: 4-6 times faster writing with the same recall; the MoE keeps about 11 GB in RAM |
 | 2026-12-10 | A launch opens no Qwen pane; the lead opens one with `mates add` when it has a task, and a restore reopens only panes that hold an open task. | No idle Qwen pane or model warm-up at every launch |

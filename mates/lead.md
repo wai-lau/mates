@@ -93,8 +93,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   the old path, which is checked by pace).
 
 - On: run `mates followers` before each one. It says how many Claude followers may run
-  at once (0 to 4): more the further the week's usage is under a linear pace line (95%
-  spread evenly over the 7 days; all 4 at one day's share under it), fewer as the 5-hour
+  at once (0 to 4, or no limit at full room): more the further the week's usage is under
+  a linear pace line (95% spread evenly over the 7 days; no limit at one day's share under
+  it), fewer as the 5-hour
   window fills (full up to 25% used, none at 90%; owner rule, 2026-12-08: followers off only from 90% of the 5-hour window):
 - That max is shared by every lead on the machine: `mates followers` takes off the
   followers still open in every repo (started in the last 24 h, not closed with `--for`)
