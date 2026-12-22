@@ -12,6 +12,7 @@ import session
 import usage
 
 PURPOSE_MAX = 120
+LONG_CHAT = 10  # messages: past this, a chat's close should say what it made and how it was checked
 
 
 def parse(args):
@@ -19,7 +20,8 @@ def parse(args):
     p = cli._parser("answer", 'mates answer N [--sendback] [--wait] [--clear-box] [--despite-load] '
                               '"<text>" | N --update "<text>" | N --purpose "<few words>" '
                               '[--why-qwen "<specific reason>"] "<text>" | '
-                              'N --close-chat "<result>"')
+                              'N --close-chat "<result>" [--pieces "<list>"] '
+                              '[--checked "<check>"] [--share P]')
     p.add_argument("n", type=int)
     p.add_argument("--sendback", action="store_true")
     p.add_argument("--update", default=None)
@@ -35,6 +37,11 @@ def parse(args):
                    help="seconds --wait waits (default: as mates wait)")
     p.add_argument("text", nargs="*")
     a = p.parse_intermixed_args(args)  # the text may come before or after the options
+    p.add_argument("--pieces", type=str.strip,
+                   help="with --close-chat: the pieces the chat finished")
+    p.add_argument("--checked", type=str.strip, help="with --close-chat: the check you ran on them")
+    p.add_argument("--share", type=int, choices=range(101), metavar="P",
+                   help="with --close-chat: the share (0-100) of the work Qwen completed")
     if a.wait_timeout is not None and not a.wait:
         cli.die("--wait-timeout goes with --wait")
     if a.close_chat is not None:
@@ -44,6 +51,8 @@ def parse(args):
             cli.die("--update takes its own text and is not a sendback: "
                     'mates answer N --update "<text>"')
         return a, a.update
+    if a.pieces is not None or a.checked is not None or a.share is not None:
+        cli.die("--pieces, --checked and --share go with --close-chat")
     if not a.text:
         cli.die('mates answer N [--sendback] "<text>"')
     return a, " ".join(a.text)
@@ -133,6 +142,8 @@ def close(a, root):
         e["chat_count"] = e["chat_unclosed"] = 0
     cli._change(root, a.n, apply)
     if not counts:
+        judged = {k: v for k, v in (("pieces", a.pieces), ("checked", a.checked),
+                                    ("qwen_share", a.share)) if v not in (None, "")}
         cli.die(f"there is no Qwen pane {a.n}")
     print(f"closed the chat with Qwen pane {a.n} ({counts[0]} messages)")
     return 0
@@ -140,6 +151,14 @@ def close(a, root):
 
 def unclosed_notice(root):
     """One line per pane the idle close ended with a chat that has no result yet, or "". Reads the
+    if a.checked and (hit := logwarn.FUTURE_CHECK.search(a.checked)):
+        print(f'mates: --checked says "{hit[0]}": a check still to come is not one you ran',
+              file=sys.stderr)
+    given = (("--pieces", a.pieces), ("--checked", a.checked), ("--share", a.share))
+    missing = [f for f, v in given if v in (None, "")]
+    if missing and counts[0] >= LONG_CHAT:
+        print(f"mates: a chat of {counts[0]} messages is work to judge like a task; next time add "
+              f"{', '.join(missing)}", file=sys.stderr)
     state itself: cli._load refuses a repo without one, and every refusal is logged."""
     state = session.load(root) or {}
     return "\n".join(
@@ -151,14 +170,6 @@ def unclosed_notice(root):
 def _warn_unchecked(root, n):
     """A chat right after `mates send` refused over unmerged work skips the check and the diff that
     send would have led to: say so. Only while that work is still there."""
-    if a.checked and (hit := logwarn.FUTURE_CHECK.search(a.checked)):
-        print(f'mates: --checked says "{hit[0]}": a check still to come is not one you ran',
-              file=sys.stderr)
-    given = (("--pieces", a.pieces), ("--checked", a.checked), ("--share", a.share))
-    missing = [f for f, v in given if v in (None, "")]
-    if missing and counts[0] >= LONG_CHAT:
-        print(f"mates: a chat of {counts[0]} messages is work to judge like a task; next time add "
-              f"{', '.join(missing)}", file=sys.stderr)
     if not cli._qentry(cli._load(root), n).get("send_refused"):
         return
     try:

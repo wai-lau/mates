@@ -712,7 +712,9 @@ that paste (`chat_ts`) and ends on `idle`, `stalled`, `dead`, `failed` or `timeo
 - Every chat names its `--purpose "<few words>"`, one line of 1 to 120 characters. One
   `event: "chat"` row (route `pane`) has it as `summary`, with `message_chars` (the message's
   length) and `why_qwen` when given. The message itself is never logged.
-- `mates answer N --close-chat "<result>"` ends the chat in the log (`chat.py:close`): one
+- `mates answer N --close-chat "<result>" [--pieces "<list>"] [--checked "<check>"] [--share P]`
+  ends the chat in the log (`chat.py:close`); the three options go in the row as `pieces`,
+  `checked` and `qwen_share`, and a chat of 10 messages or more closed without them warns. One
   `event: "chat-result"` row with the result as `summary` and `chat_messages`, the chat
   messages since the last close. The count lives in the pane's saved entry (`chat_count`) and
   restarts at 0. It sends nothing and looks at no pane, load or usage. It refuses with no chat

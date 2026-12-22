@@ -410,3 +410,31 @@ def test_last_ts_without_a_measured_row_is_none(tmp_path):
 
 def test_the_new_fields_validate():
     json.dumps(logrec.validate(_rec(message_chars=3, why_qwen="x", chat_messages=2)))
+
+
+def test_close_chat_takes_pieces_the_check_and_the_share(m):
+    _chat(m, 2)
+    code, _, err = m.run("answer", 1, "--close-chat", "two chapters", "--pieces", "ch 4, ch 5",
+                         "--checked", "lint and the review", "--share", "80")
+    assert code == 0, err
+    row = m.log()[-1]
+    got = (row["pieces"], row["checked"], row["qwen_share"])
+    assert got == ("ch 4, ch 5", "lint and the review", 80)
+
+
+def test_a_long_chat_closed_without_them_warns(m):
+    _chat(m, 10)
+    err = m.run("answer", 1, "--close-chat", "many chapters")[2]
+    assert "10 messages" in err and "--pieces" in err and "--share" in err
+    _chat(m, 2)
+    assert "--pieces" not in m.run("answer", 1, "--close-chat", "short")[2]
+
+
+def test_the_judging_options_go_only_with_close_chat(m):
+    code, _, err = m.run("answer", 1, "--purpose", "p", "--share", "50", "hello")
+    assert code == 2 and "go with --close-chat" in err and m.buffers() == []
+
+
+def test_answer_takes_wait_room_or_despite_load_not_both(m):
+    code, _, err = m.run("answer", 1, "--purpose", "p", "--wait-room", "--despite-load", "hello")
+    assert code == 2 and "not allowed with" in err and m.buffers() == []

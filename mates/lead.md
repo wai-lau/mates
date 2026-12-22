@@ -206,7 +206,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
    non-zero exit is an error to read, not to retry). On `question:`,
    `mates answer N "<answer>"` (`--wait` first waits for a busy pane). Both also work on an
    idle pane with no task, for chat: `mates answer N --purpose "<few words>" "<text>"` (no
-   sendback or update; wait ends on `idle`), then `mates answer N --close-chat "<result>"`.
+   sendback or update; wait ends on `idle`), then `mates answer N --close-chat "<result>"`
+   (with `--pieces`, `--checked` and `--share P` when the chat made something).
 3. `mates check N` (reuses the check sent with `--check`), then `mates diff N`.
 4. `mates merge N -m "<commit message>"`, or `mates answer N --sendback "<notes>"`.
    If `merge` says the lead moved, `mates sync N` and check again.
