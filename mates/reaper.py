@@ -1,4 +1,5 @@
 """Idle pane reaper: close panes that sit idle, and log the close as a pane event."""
+import contextlib
 import fcntl
 import os
 import subprocess
@@ -44,7 +45,9 @@ def reap(args):
                 return 0
             short = {}  # unload_if_windows_short's memory, kept for this watcher's life
             while session.find_lead(root):
+            code = code_stamp()
                 cli.reap([])  # through cli, so a patched cli.reap is what runs
+                code = restart_on_new_code(code)
                 end = time.time() + cli.REAP_POLL_S
                 while time.time() < end:  # the refit needs a gap between requests: look often
                     if _holds(card) and (note := cli.loadguard.refit_if_squeezed()):
@@ -156,3 +159,52 @@ def start_reaper(root):
                      env={**os.environ, "MATES_LEAD": "1", "MATES_ROOT": str(root)},
                      cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
+CODE_SETTLE_S = 30  # a change this recent may be half written (a checkout, an edit): wait
+# The new code must import and still have the entry points a watcher runs (cli.main, reaper.reap).
+IMPORT_CHECK = ("import cli, reaper; "
+                "assert callable(getattr(cli, 'main', None)) "
+                "and callable(getattr(reaper, 'reap', None))")
+
+
+def code_stamp(here=None):
+    """The newest modification time of mates' own Python files (one unlinked between the glob
+    and its stat is skipped: a checkout replaces files)."""
+    times = []
+    for p in Path(here or cli.HERE).glob("*.py"):
+        with contextlib.suppress(OSError):
+            times.append(p.stat().st_mtime)
+    return max(times, default=0.0)
+
+
+def restart_on_new_code(seen, here=None, now=None, execv=os.execv):
+    """A watcher runs for days and keeps the code it started with (a fix that never reached the
+    running watchers had to be restarted by hand, 2026-12-18). When mates' files have changed
+    and settled, and the new code imports, replace this process with one on it: the same argv
+    and environment; the locks it held are released and taken again by the new process.
+    Returns the stamp to keep looking from."""
+    here = Path(here or cli.HERE)
+    if Path(sys.argv[0]).name != "cli.py":  # run in-process (tests): nothing to replace
+        return seen
+    try:
+        stamp = code_stamp(here)
+        if stamp == seen or (now or time.time()) - stamp < CODE_SETTLE_S:
+            return seen
+        if empty := sorted(p.name for p in here.glob("*.py") if p.stat().st_size == 0):
+            # a crash can leave a file 0 bytes, and an empty cli.py imports fine
+            print(f"mates reap: mates' code changed but {', '.join(empty)} is empty; "
+                  "keeping the old",
+                  file=sys.stderr)
+            return stamp
+        ok = subprocess.run([sys.executable, "-c", IMPORT_CHECK], cwd=here,
+                            capture_output=True, timeout=60).returncode == 0
+        if not ok:
+            print("mates reap: mates' code changed but does not import; keeping the old",
+                  file=sys.stderr)
+            return stamp
+        execv(sys.executable, [sys.executable, *sys.argv])
+    except (OSError, subprocess.SubprocessError) as e:  # the watcher lives on; next poll retries
+        print(f"mates reap: cannot restart on mates' new code: {e}", file=sys.stderr)
+        return seen
+    return stamp
+
+

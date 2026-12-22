@@ -206,3 +206,119 @@ def test_idle_close_is_logged_as_a_pane_event(m):
     _reap(m)
     (rec,) = m.log()
     assert (rec["route"], rec["outcome"]) == ("pane", "closed") and rec["task_id"]
+
+
+# --- a watcher replaces itself when mates' code changes (by hand before, 2026-12-18)
+
+def _code(tmp_path, ok=True):
+    here = tmp_path / "code"
+    here.mkdir()
+    (here / "cli.py").write_text("def main(): pass\n" if ok else "raise SystemExit(1)\n")
+    (here / "reaper.py").write_text("def reap(): pass\n")
+    return here
+
+
+def test_a_watcher_restarts_on_settled_new_code(tmp_path, monkeypatch):
+    import reaper
+    monkeypatch.setattr(reaper.sys, "argv", ["/x/mates/cli.py", "reap", "--watch"])
+    here, execs = _code(tmp_path), []
+    seen = reaper.code_stamp(here)
+    exe = lambda path, argv: execs.append(argv)  # noqa: E731
+    assert reaper.restart_on_new_code(seen, here, seen + 99, exe) == seen and execs == []
+    os.utime(here / "cli.py", (seen + 5, seen + 5))
+    # settling
+    assert reaper.restart_on_new_code(seen, here, seen + 20, exe) == seen and execs == []
+    assert reaper.restart_on_new_code(seen, here, seen + 40, exe) == seen + 5
+    assert execs == [[reaper.sys.executable, "/x/mates/cli.py", "reap", "--watch"]]
+
+
+def test_a_watcher_keeps_running_when_the_new_code_does_not_import(tmp_path, monkeypatch, capsys):
+    import reaper
+    monkeypatch.setattr(reaper.sys, "argv", ["/x/mates/cli.py", "reap", "--watch"])
+    here, execs = _code(tmp_path, ok=False), []
+    stamp = reaper.code_stamp(here)
+    assert reaper.restart_on_new_code(stamp - 1, here, stamp + 40,
+                                      lambda *a: execs.append(a)) == stamp
+    assert execs == [] and "does not import" in capsys.readouterr().err
+
+
+def test_a_watcher_refuses_new_code_with_an_empty_file(tmp_path, monkeypatch, capsys):
+    import reaper
+    monkeypatch.setattr(reaper.sys, "argv", ["/x/mates/cli.py", "reap", "--watch"])
+    here, execs = _code(tmp_path), []
+    (here / "cli.py").write_text("")  # a crash left it 0 bytes: it still imports
+    stamp = reaper.code_stamp(here)
+    assert reaper.restart_on_new_code(stamp - 1, here, stamp + 40,
+                                      lambda *a: execs.append(a)) == stamp
+    assert execs == [] and "cli.py is empty" in capsys.readouterr().err
+
+
+def test_a_watcher_refuses_new_code_without_its_entry_points(tmp_path, monkeypatch, capsys):
+    import reaper
+    monkeypatch.setattr(reaper.sys, "argv", ["/x/mates/cli.py", "reap", "--watch"])
+    here, execs = _code(tmp_path), []
+    (here / "reaper.py").write_text("x = 1\n")
+    stamp = reaper.code_stamp(here)
+    assert reaper.restart_on_new_code(stamp - 1, here, stamp + 40,
+                                      lambda *a: execs.append(a)) == stamp
+    assert execs == [] and "does not import" in capsys.readouterr().err
+
+
+def test_a_failed_restart_keeps_the_watcher_and_retries(tmp_path, monkeypatch, capsys):
+    import reaper
+    monkeypatch.setattr(reaper.sys, "argv", ["/x/mates/cli.py", "reap", "--watch"])
+    here = _code(tmp_path)
+    stamp = reaper.code_stamp(here)
+
+    def execv(*a):
+        raise OSError("exec failed")
+    assert reaper.restart_on_new_code(stamp - 1, here, stamp + 40, execv) == stamp - 1
+    assert "cannot restart" in capsys.readouterr().err
+
+
+def test_code_stamp_skips_a_file_gone_between_glob_and_stat(tmp_path, monkeypatch):
+    import reaper
+    here = _code(tmp_path)
+    real = reaper.Path.stat
+
+    def stat(self, *a, **k):
+        if self.name == "cli.py":
+            raise FileNotFoundError(self)
+        return real(self, *a, **k)
+    monkeypatch.setattr(reaper.Path, "stat", stat)
+    assert reaper.code_stamp(here) == real(here / "reaper.py").st_mtime
+
+
+def test_a_watcher_run_in_process_never_replaces_itself(tmp_path, monkeypatch):
+    import reaper
+    monkeypatch.setattr(reaper.sys, "argv", ["pytest"])
+    here, execs = _code(tmp_path), []
+    stamp = reaper.code_stamp(here)
+    assert reaper.restart_on_new_code(stamp - 1, here, stamp + 40,
+                                      lambda *a: execs.append(a)) == stamp - 1
+    assert execs == []
+
+
+def test_a_windows_unload_row_names_the_pane_in_use(m, monkeypatch, tmp_path):
+    import reaper
+    monkeypatch.setattr(cli.loadguard, "UNLOADED", tmp_path / "u.json")
+    st = m.state()
+    st["qwens"][0]["chat_ts"] = time.time() - 60
+    session.save(str(m.root), st)
+    reaper._log_windows_unload("/elsewhere", "Windows had under 4096 MB free for 5 minutes")
+    row = m.log()[-1]
+    assert row["repo"] == str(m.root) and row["pane"] == 1 and row["cut_off"] is False
+    assert row["panes_in_use"] == [f"{m.root.name}:1"]
+    assert cli.loadguard.recent_unload() == 0
+
+
+def test_the_unload_row_skips_the_hand_entry_and_names_the_newest_pane(m, monkeypatch, tmp_path):
+    import reaper
+    other = {"root": "/r/other", "qwens": [
+        {"n": 4, "hand": True, "chat_ts": time.time() - 10},
+        {"n": 2, "task": {"paste_ts": time.time() - 30}}]}
+    (session.STATE_DIR / "other.json").write_text(json.dumps(other))
+    st = m.state()
+    st["qwens"][0]["chat_ts"] = time.time() - 600
+    session.save(str(m.root), st)
+    assert reaper._panes_in_use() == [("/r/other", 2), (str(m.root), 1)]
