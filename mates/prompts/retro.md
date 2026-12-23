@@ -28,7 +28,9 @@ most of it and the lead finished and merged it: Qwen work that paid off, not an
 escalation), `sent-back`, `escalated` (the lead gave up on Qwen's attempt), `failed`,
 `started` (a follower at launch, whose closing row names it in `for_task`; or a Qwen task
 when `mates send` sent it, whose closing rows share its `task_id`: count each pair once, and
-a `started` row with no closing row is a task still open). `updates` lists changes the lead
+a `started` row with no closing row is a task still open;
+`resumes` on a follower start names the start of the run it resumes).
+`updates` lists changes the lead
 sent mid-task on its own; `questions` are Qwen's questions and their answers. A follower row's `followers` field is the `mates followers` switch and
 the usage day when it was logged; a `max` of 99 there means no limit (full room). A follower
 close may carry `tokens_why` (why no token count) and `long_window` (hours of lead work before it).

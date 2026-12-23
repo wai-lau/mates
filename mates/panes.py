@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 
 import cli
+import followerlog
 import gitsafe
 import layout
 import logrec
@@ -361,6 +362,7 @@ def log_route(args):
     p = argparse.ArgumentParser(prog="mates log-route",
                                 usage='mates log-route <route> "<summary>" "<reason>" [--outcome accepted|started|...] '
                                       '[--model NAME] [--worker-tokens N] [--for TASK_ID] '
+                                      '[--resumes ID] '
                                       '[--checked "<the check you ran>"] '
                                       '[--why visual|no-check|look-only|load|few-line|design|claude-first]')
     p.add_argument("route", choices=sorted(logrec.ROUTES - {"qwen", "runtime", "pane"}))  # those come from their commands
@@ -373,6 +375,8 @@ def log_route(args):
     p.add_argument("--tokens-why", type=str.strip, help="why a follower close has no token count")
     p.add_argument("--for", dest="for_task",
                    help="the Qwen task id this takeover finishes, or the started row this one closes")
+    p.add_argument("--resumes", metavar="ID",
+                   help="with --outcome started: the start row of the follower run this resumes")
     p.add_argument("--checked", type=str.strip, help="the check you ran yourself on a follower's "
                    "work before this close (its own report is a claim)")
     p.add_argument("--why", choices=WHY, help="the routing reason, from a short list (claude-first: the "
@@ -383,10 +387,15 @@ def log_route(args):
     if Path(root) == Path.home().resolve():  # the retro for 11-25: a hosaka row logged as the home folder
         print("mates: this row's repo is your home folder (the dotfiles repo): the lead runs outside its project; "
               "run log-route from the project's repo (or set MATES_ROOT)", file=sys.stderr)
-    if a.route == "claude-subagent" and a.outcome == "started":
-        _refuse_follower_start(a.model)
     recs = _records() or []
     mine = [r for r in recs if r.get("repo") == root]
+    if a.resumes:
+        followerlog.check_resumes(a, mine)
+    if a.route == "claude-subagent" and a.outcome == "started":
+        _refuse_follower_start(a.model)
+    if a.route == "claude-subagent" and a.outcome != "started" and a.for_task:
+        followerlog.refuse_second_close(recs, a.for_task)
+        followerlog.warn_other_task(a.summary, followerlog.start_row(recs, a.for_task))
     if a.outcome != "started" and not a.for_task:
         # A follower logs `started` at launch and its close names that row (the retro for 11-18: 4
         # followers were logged accepted at launch and again on merge, so each counted twice).
@@ -411,6 +420,8 @@ def log_route(args):
         rec["model"] = a.model
     if a.for_task:
         rec["for_task"] = a.for_task
+    if a.resumes:
+        rec["resumes"] = a.resumes
     if a.checked:
         rec["checked"] = a.checked
     if a.worker_tokens is not None:

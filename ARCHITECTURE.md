@@ -1061,7 +1061,7 @@ Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`,
 there, `boots.py`; the retro's stretches with no rows name it),
 and `claude-self` or `claude-subagent` from
 `mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model NAME]
-[--worker-tokens N] [--for TASK_ID] [--checked "<check>"] [--why W]`.
+[--worker-tokens N] [--for TASK_ID] [--resumes ID] [--checked "<check>"] [--why W]`.
 A log-route line adds `model` (the
 follower's model), `worker_tokens` (the follower's own tokens, from its
 completion notice) and `for_task` (the Qwen task a takeover finishes, or the
@@ -1097,9 +1097,12 @@ switch (`on`, `off` or `endgame`), the usage day (1-7), whether Claude-first was
 force (`claude_first`) and how far usage was under the pace line (`under_pace`, % of
 the week) when it was logged. A follower logs `--outcome started` at launch and its
 close names that row with `--for`; while a started row is open, a same-route line
-without `--for` is refused, so no follower is counted twice. A count that comes later goes into the
-close row with `mates log-tokens ID N`, the one change made to a logged row
-(`logrec.py:amend`, under the lock every append takes). A takeover `--for` an
+without `--for` is refused, so no follower is counted twice. A start is closed once: a
+second close is refused (`followerlog.py`). A count that comes later goes into the close
+row with `mates log-tokens ID N`, the one change made to a logged row (`logrec.py:amend`,
+under the lock every append takes). A resumed run logs its own start with `--resumes ID`
+(field `resumes`), so it holds a slot. A close whose summary shares no word with its
+start's warns that it may name the wrong row. A takeover `--for` an
 escalated Qwen task prints a pointer to `discard --fixed`. Two more stderr checks,
 neither of which refuses the row: a row whose summary equals this repo's previous
 row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint

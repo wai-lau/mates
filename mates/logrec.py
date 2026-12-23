@@ -28,6 +28,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           # a chat with an idle pane (chat.py), whose message text is never logged: the message's
           # length in characters, and why it needed Qwen while Claude came first
           "message_chars", "why_qwen",
+          "resumes",  # a follower start: the start row of the run it resumes (log-route --resumes)
           "pieces",  # a chat-result row: the pieces the chat finished (also checked, qwen_share)
           "tokens_why",  # a follower close with no token count: why there is none
           "panes_in_use", "cut_off",  # a windows-unload row: the panes it affected; a reply cut off

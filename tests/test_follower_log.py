@@ -10,6 +10,8 @@ import logrec
 from cli_harness import _env, m  # noqa: F401  (fixtures)
 from test_follower_counts import _started_id, four  # noqa: F401  (four is a fixture)
 
+START = ("log-route", "claude-subagent", "task", "r", "--why", "load", "--outcome", "started")
+
 
 def _close(m, tid, summary="task, haiku", *extra):
     return m.run("log-route", "claude-subagent", summary, "r", "--for", tid, "--checked", "suite",
@@ -61,3 +63,38 @@ def test_amend_keeps_other_lines_and_loses_no_append(tmp_path):
     assert len(lines) == 122 and lines[1] == "not json"
     assert json.loads(lines[0])["worker_tokens"] == 29
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_start_closes_once(m, four):
+    tid = _started_id(m)
+    assert _close(m, tid)[0] == 0
+    before = m.log()
+    code, _, err = _close(m, tid, "task again")
+    assert code != 0 and m.log() == before
+    assert f"mates log-tokens {tid}" in err and f"--resumes {tid}" in err
+
+
+def test_a_resumed_run_gets_its_own_start(m, four):
+    tid = _started_id(m)
+    code, _, err = m.run(*START, "--resumes", tid)
+    assert code != 0 and "still open" in err
+    _close(m, tid)
+    assert m.run(*START, "--resumes", tid)[0] == 0
+    row = m.log()[-1]
+    assert row["resumes"] == tid and row["model"] == "haiku"  # the first run's model
+    assert "4 at once; 1 open" in m.run("followers")[1]  # it holds a slot
+    assert _close(m, row["task_id"])[0] == 0
+
+
+def test_resumes_needs_a_start_and_a_known_id(m, four):
+    assert "goes with a follower start" in m.run("log-route", "claude-self", "s", "r",
+                                                 "--resumes", "x")[2]
+    assert "no follower start" in m.run(*START, "--model", "opus", "--resumes", "x")[2]
+    assert m.log() == []
+
+
+def test_a_close_for_another_task_warns(m, four):
+    tid = _started_id(m)
+    assert "shares no word" in _close(m, tid, "s5 posters")[2]
+    tid = _started_id(m)
+    assert "shares no word" not in _close(m, tid, "task merged")[2]
