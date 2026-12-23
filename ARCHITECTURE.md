@@ -1236,7 +1236,8 @@ allows some but open starts take them all, and in the endgame "off (window full)
 when the week has reached 99.5 % or the 5-hour window is full; that endgame line
 drops "spend what is left at will", which read as leave to start one.
 `log-route claude-subagent --outcome started` is refused in the same cases (see
-[the audit log](#the-audit-log)).
+[the audit log](#the-audit-log)); when open starts hold every slot, the refusal names
+those over 3 hours old as probably finished and says how to close them.
 
 (Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window, 90 % since
 2026-12-08; the linear line and the dial since 2026-12-01.)

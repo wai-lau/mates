@@ -282,10 +282,13 @@ def _refuse_follower_start(model):
     if not model:
         cli.die("a follower start needs --model NAME (the follower's model, such as haiku, "
                 "sonnet or opus); nothing logged")
-    why = usage.closed_why(follower_slots(usage.read()))
+    slots = follower_slots(usage.read())
+    why = usage.closed_why(slots)
     if why is not None:
+        # only when open starts hold the slots does closing a finished one help
+        stale = followerlog.stale_starts(_records() or []) if slots.get("on") else ""
         cli.die(f"no Claude follower may start now ({why}); nothing logged. Give this work to "
-                "Qwen or do it yourself (mates followers)", 1)
+                f"Qwen or do it yourself (mates followers).{stale}", 1)
 
 
 def _close_model(rec, recs, start_id):

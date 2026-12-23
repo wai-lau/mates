@@ -1,12 +1,15 @@
 """Follower rows in the audit log, beyond one start and one close: a token count added to a close
-already logged, a resumed run's own start row and closes that do not fit their start
-(from the retro for 2026-12-22)."""
+already logged, a resumed run's own start row, closes that do not fit their start, and starts that
+have probably finished (all from the retro for 2026-12-22)."""
 import re
 import sys
+import time
+from pathlib import Path
 
 import cli
 import logrec
 
+STALE_START_S = 3 * 3600  # an open start older than this has probably finished
 # Words that say nothing about which task a row is for.
 COMMON = {"the", "and", "for", "with", "from", "opus", "sonnet", "haiku", "fable", "fix", "fixed",
           "fixes", "review", "reviewed", "done", "accepted", "tokens"}
@@ -60,6 +63,21 @@ def warn_other_task(summary, start):
         print(f"mates: this close's summary shares no word with its start {start['task_id']} "
               f"({cli.shown(start['summary'][:80])}); check that --for names the right row",
               file=sys.stderr)
+
+
+def stale_starts(recs, now=None):
+    """One sentence naming each open start over STALE_START_S old and how to close it, or ""."""
+    now = time.time() if now is None else now
+    old = []
+    for r in logrec.open_followers(recs):
+        age = now - (logrec.epoch(r.get("ts")) or now)
+        if age > STALE_START_S:
+            old.append(f"{Path(r.get('repo') or '?').name} {r.get('task_id')} ({age / 3600:.1f} h)")
+    if not old:
+        return ""
+    return (f" Probably finished, as open over {STALE_START_S // 3600} h: {', '.join(old)}. If it "
+            'has ended, close it from its own repo: mates log-route claude-subagent "<what came '
+            'back>" "<why>" --for <id>.')
 
 
 def log_tokens(args):

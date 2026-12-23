@@ -3,9 +3,12 @@ logged close, a resumed run's own start, closes that do not fit, and starts long
 # ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
 import json
 import threading
+import time
 
 import pytest
 
+import cli
+import followerlog
 import logrec
 from cli_harness import _env, m  # noqa: F401  (fixtures)
 from test_follower_counts import _started_id, four  # noqa: F401  (four is a fixture)
@@ -16,6 +19,13 @@ START = ("log-route", "claude-subagent", "task", "r", "--why", "load", "--outcom
 def _close(m, tid, summary="task, haiku", *extra):
     return m.run("log-route", "claude-subagent", summary, "r", "--for", tid, "--checked", "suite",
                  *extra)
+
+
+def _old(repo, tid, hours):
+    logrec.write(cli.LOG, {
+        "repo": repo, "task_id": tid, "summary": "s", "reason": "r", "route": "claude-subagent",
+        "outcome": "started",
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - hours * 3600))})
 
 
 @pytest.mark.parametrize("by", ["start", "close"])
@@ -98,3 +108,18 @@ def test_a_close_for_another_task_warns(m, four):
     assert "shares no word" in _close(m, tid, "s5 posters")[2]
     tid = _started_id(m)
     assert "shares no word" not in _close(m, tid, "task merged")[2]
+
+
+def test_a_full_refusal_names_starts_probably_finished(m, four):
+    _old("/src/warrz", "old1", 12.5)
+    for i in range(3):
+        _old("/src/spire", f"new{i}", 1)
+    code, _, err = m.run(*START, "--model", "haiku")
+    assert code != 0 and "warrz old1 (12.5 h)" in err and "--for <id>" in err
+    assert "new0 (" not in err.split("Probably finished")[1]
+
+
+def test_no_stale_note_without_old_starts():
+    now = time.time()
+    _old("/src/spire", "a", 2.9)
+    assert followerlog.stale_starts(logrec.records(cli.LOG), now) == ""
