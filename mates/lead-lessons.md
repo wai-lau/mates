@@ -18,6 +18,7 @@
 - Confirm the sent check is red for the asked reason (its cases failing), not because a file it names is missing, and close on that same command with its suite; one send named a contract that was not there and the task closed on the contract alone.
 - In a refactor that moves code, comments move with it (fix any naming an old file, function or line), and the check pins what the suite cannot: each moved name reachable from its old module (an import probe), no line dropped, no owner-quote or author lines beyond base.
 - Make a check run the repo's whole lint script, as its CI would, not one tool from it; a check that ran one linter passed a change the full lint then failed, and the lead finished it by hand.
+- Make a check fail when a tool it calls is missing, and see it fail on a pane that lacks the tool; a lint wrapper printed zero warnings when its linter was absent, so a prose task merged on the grep half of its check alone.
 
 ### Writing briefs
 
@@ -44,6 +45,7 @@
 - While a Qwen task is open in a repo, keep your own commits there off the files and tests its check reads, or sync the pane after them; a base that moves mid-task mixes your work into its change and its flags.
 - When a send is refused because the worktree holds unmerged work, merge or discard that work first, then send the task with its check. Moving it to chat leaves no check run, share or outcome on record; a chapter with a ready check went out as five chat messages that way.
 - When a command refuses, fix the cause its message names and confirm it is fixed before running the command again. One message to a pane that was too narrow was refused five times in under four minutes, though the refusal named the command that widens it.
+- When memory is short and the owner wants Qwen, wait in the background for lasting room rather than forcing the load at each retry; five forced loads in 48 seconds, at 3.4 to 4.0 GB free, went out while one send was retried past other refusals.
 
 ### Claude followers
 
@@ -53,3 +55,5 @@
 - When a follower's change is due for an independent review, put it live (deploy, release) only after that review's findings are handled; a patch deployed before its planned review was then found to drop another hold.
 - Have a follower commit its work on its own branch before it starts a long suite run, and after a crash rerun the checks on that commit before closing the row; when a machine crash hit mid-run, the committed fixes survived and only the test run was lost.
 - Run a repo's own structure, lint and test suites on a branch before paying for an independent review of it, so the review spends its tokens on judgement; one of four reviewed changes failed a structure test that a plain local run shows.
+- Close a follower's row once, after its completion notice gives the token count, and log each resumed run of the same follower as its own start; 17 second 'tokens' rows in one day doubled the closes, and resumed runs closed against an old start never held a slot.
+- When a follower start is refused, that follower does not run: close any start whose run has ended (one stale row held a slot 12 hours), then do the work yourself or send Qwen what a red check proves. A run launched anyway is in no lead's count.
