@@ -151,7 +151,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   (with `--outcome` if it was not accepted). Check its work first and name the check you ran
   with `--checked "<check>"`: its report is a claim.
   A follower done within one turn needs one plain row.
-  A close without `--worker-tokens` is logged "unmeasured", and so is 0 on accepted work.
+  A close without `--worker-tokens` is logged "unmeasured", and so is 0 on accepted work;
+  add a count that comes later with `mates log-tokens <id> <N>`, never a second close.
   A close without `--model` takes the start's; one naming another model warns.
 - `mates followers` and `mates log` name each open start by repo and id: close one
   whose close you dropped with `--for <id>`.

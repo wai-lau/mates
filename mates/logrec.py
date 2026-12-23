@@ -1,5 +1,7 @@
 """The mates audit log: one validated JSON line per task."""
 import calendar
+import contextlib
+import fcntl
 import json
 import os
 import time
@@ -60,15 +62,54 @@ def validate(rec: dict) -> dict:
     return rec
 
 
+@contextlib.contextmanager
+def _locked(path):
+    """Hold the log's lock: an append must not land between amend's read and its replace."""
+    with open(f"{path}.lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        yield
+
+
+def amend(path, pick, fields, drop=()):
+    """Change one row in place: `pick` gets every row and returns the one to change (or raises);
+    `fields` are set on it and the keys in `drop` removed. Other lines keep their bytes, one that
+    does not parse too. The file is replaced whole, so a crash leaves the old one or the new one."""
+    path = os.path.realpath(path)
+    with _locked(path):
+        lines = Path(path).read_bytes().splitlines(keepends=True)
+        rows = []
+        for i, line in enumerate(lines):
+            with contextlib.suppress(ValueError):
+                if isinstance(r := json.loads(line), dict):
+                    rows.append((i, r))
+        row = pick([r for _, r in rows])
+        at = next(i for i, r in rows if r is row)
+        new = {k: v for k, v in row.items() if k not in drop} | fields
+        lines[at] = (json.dumps(validate(new), sort_keys=True) + "\n").encode()
+        tmp = f"{path}.{os.getpid()}.tmp"
+        try:
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+                f.writelines(lines)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+        finally:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
+    return new
+
+
 def append(path, rec: dict) -> None:
     rec = validate(dict(rec))
     rec.setdefault("ts", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     line = (json.dumps(rec, sort_keys=True) + "\n").encode()
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-    try:
-        os.write(fd, line)
-    finally:
-        os.close(fd)
+    path = os.path.realpath(path)
+    with _locked(path):
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.write(fd, line)
+        finally:
+            os.close(fd)
 
 
 def write(path, rec: dict) -> None:

@@ -25,6 +25,7 @@ if __name__ == "__main__":  # panes.py imports cli: let it get this module, not 
 
 import delegate
 import feedback
+import followerlog
 import gitsafe
 import layout
 import loadguard
@@ -425,7 +426,8 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "answer": _reopening_panels(delegate.answer), "requests": leadrequests.requests_cmd, "check": check,
             "diff": diff, "merge": merge, "sync": sync, "discard": discard, "add": panes.add,
             "remove": panes.remove, "list": panes.list_, "log": panes.log,
-            "log-route": panes.log_route, "runtime": restarts.runtime_cmd, "restart": restarts.restart_cmd,
+            "log-route": panes.log_route, "log-tokens": followerlog.log_tokens,
+            "runtime": restarts.runtime_cmd, "restart": restarts.restart_cmd,
             "parallel": restarts.parallel_cmd, "reap": reaper.reap, "start": start,
             "followers": followers, "interrupt": panectl.interrupt,
             "new": _reopening_panels(panectl.new), "feedback": feedback.feedback_cmd}
