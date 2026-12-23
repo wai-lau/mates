@@ -35,6 +35,9 @@ class Retro:
         self.git("add", "-A")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init")
         monkeypatch.setattr(retro, "SRC", self.src)
+        import leadwake
+        self.woken = []  # the live lead is never typed into from a test
+        monkeypatch.setattr(leadwake, "wake", lambda root, text: self.woken.append(text) or True)
         monkeypatch.setenv("GIT_AUTHOR_NAME", "t")
         monkeypatch.setenv("GIT_AUTHOR_EMAIL", "t@t")
         monkeypatch.setenv("GIT_COMMITTER_NAME", "t")

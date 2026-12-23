@@ -37,6 +37,7 @@ from pathlib import Path
 
 import claudejson
 import cli
+import leadwake
 import feedback
 import fsutil
 import lessons
@@ -414,6 +415,7 @@ def main(args):
         for day in days:
             for repo in {r.get("repo") for r in recs if r.get("repo")}:
                 chats_for[(day, repo)] = _sent_lines(repo, day)
+        before = _doc_stamp()
         for day in days:
             lines = [r for r in recs if _day(r) == day]
             chats = {}
@@ -427,4 +429,17 @@ def main(args):
                 run_day(day, lines, names, chats)
             except RetroError as e:
                 cli.die(f"retro {day}: {e}", 1)
+        if _doc_stamp() != before and leadwake.wake(SRC, WAKE):
+            print("retro: woke the mates lead to update the Open Items page")
     return 0
+
+
+WAKE = ("[mates retro] The nightly retro changed OPEN-QUESTIONS.md. Update the Open Items page "
+        "now (your prompt hook names the call), then stop; nothing else is asked.")
+
+
+def _doc_stamp():
+    try:
+        return (SRC / QUESTIONS_REL).stat().st_mtime_ns
+    except OSError:
+        return None
