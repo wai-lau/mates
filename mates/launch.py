@@ -416,7 +416,9 @@ def launch(args):
         import loadguard
         # owner rule, 2026-12-13: no new Qwens without room for them
         busy = loadguard.load_refusal()
-        if loadguard.qwen_always(root):  # this repo runs Qwen whenever it needs (owner, 2026-12-13)
+        # this repo runs Qwen whenever it needs (owner, 2026-12-13), save in the hold-off after a
+        # low-memory unload (owner, 2026-12-22)
+        if loadguard.qwen_always(root) and loadguard.recent_unload() is None:
             busy = None
         plan = launch_plan(old, root, fresh, claude_args, _runtime(root, warnings))
         if busy is None and plan["qwens"]:

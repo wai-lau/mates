@@ -279,3 +279,35 @@ def test_a_listed_repo_does_not_wait_for_room(m, monkeypatch, tmp_path):
     code, _, err = m.run("send", 1, "--reason", "r", "--wait-room", "task")
     assert code == 0, err
     assert "waiting" not in err and m.task() is not None
+
+
+def test_a_listed_repo_waits_for_room_after_an_unload(m, monkeypatch, tmp_path):
+    # owner decision, 2026-12-22: a repo that runs Qwen whenever it needs also waits out the
+    # hold-off after a low-memory unload, for lasting room, then sends
+    _qwen_always(m, monkeypatch, tmp_path, listed=True)
+    monkeypatch.setattr(loadguard, "UNLOADED", tmp_path / "u.json")
+    loadguard.note_unload()
+    calls = []
+    monkeypatch.setattr(loadguard, "wait_room", lambda *a, **k: calls.append(1))
+    code, _, err = m.run("answer", 1, "--purpose", "p", "hello")
+    assert code == 0, err
+    assert calls == [1] and "unloaded Qwen" in err and "waiting for lasting room" in err
+
+
+def test_a_listed_repo_goes_ahead_when_room_never_lasts_after_an_unload(m, monkeypatch, tmp_path):
+    _qwen_always(m, monkeypatch, tmp_path, listed=True)
+    monkeypatch.setattr(loadguard, "UNLOADED", tmp_path / "u.json")
+    loadguard.note_unload()
+    monkeypatch.setattr(loadguard, "wait_room", lambda *a, **k: "Windows has only 900 MB")
+    code, _, err = m.run("send", 1, "--reason", "r", "task")
+    assert code == 0, err
+    assert "going ahead" in err and m.task() is not None
+
+
+def test_a_listed_repo_does_not_wait_long_after_an_unload(m, monkeypatch, tmp_path):
+    _qwen_always(m, monkeypatch, tmp_path, listed=True)
+    monkeypatch.setattr(loadguard, "UNLOADED", tmp_path / "u.json")
+    loadguard.note_unload(now=time.time() - loadguard.HOLD_OFF_S - 60)
+    monkeypatch.setattr(loadguard, "wait_room", lambda *a, **k: pytest.fail("waited"))
+    code, _, err = m.run("send", 1, "--reason", "r", "task")
+    assert code == 0, err

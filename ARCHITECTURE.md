@@ -485,7 +485,9 @@ figure in `/proc/pressure/cpu` at most 70%, the 1-minute load average only when
 that file cannot be read). A reading that cannot be taken never blocks. `send`, `answer` and
 `add` refuse then (`--despite-load` goes ahead and is logged; `send` and `answer` with
 `--wait-room` wait up to 30 minutes for 3 minutes of room in a row, keeping the pane's idle
-clock fresh meanwhile), and `launch`
+clock fresh meanwhile). A qwen-always repo goes past the guard, except in the 30 minutes after
+such an unload: then `send` and `answer` wait for lasting room the same way, and go ahead once
+the wait ends (2026-12-22), and `launch` skips the warm-up. Otherwise `launch`
 starts the lead alone: no `qwen warm`, and each pane it would have opened stays
 closed with `closed_load` set, so `mates add` reopens it later.
 

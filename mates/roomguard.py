@@ -19,9 +19,20 @@ def load_guard(root, despite, command, wait=False, stamp=None):
     the bar is on the resources Qwen uses; see loadguard). `--despite-load` goes ahead, says so
     and logs it; `--wait-room` waits for lasting room first (cli.loadguard.wait_room), running
     `stamp` on each look so the reaper does not close the pane meanwhile. A repo that runs Qwen
-    whenever it needs does not wait."""
+    whenever it needs waits only in the hold-off after a low-memory unload, then goes ahead."""
     limit = cli.loadguard.WAIT_ROOM_MAX_S // 60
-    if wait and not cli.loadguard.qwen_always(root):
+    always = cli.loadguard.qwen_always(root)
+    # owner decision, 2026-12-22: a repo that runs Qwen whenever it needs also waits out the
+    # hold-off after a low-memory unload, so its next message does not reload Qwen into the shortage
+    if always and (ago := cli.loadguard.recent_unload()) is not None:
+        print(f"mates: mates unloaded Qwen {ago} min ago for lack of memory; waiting for lasting "
+              f"room for Qwen (up to {limit} minutes), as every repo does now", file=sys.stderr)
+        if (left := cli.loadguard.wait_room(tick=stamp)) is not None:
+            print(f"mates: {left}; going ahead after {limit} minutes (this repo runs Qwen "
+                  "whenever it needs)", file=sys.stderr)
+            log_despite_load(root, left, command)
+        return
+    if wait and not always:
         print(f"mates: waiting for lasting room for Qwen (up to {limit} minutes)", file=sys.stderr)
         if (left := cli.loadguard.wait_room(tick=stamp)) is not None:
             cli.die(f"{left}: no lasting room for Qwen in {limit} minutes; route this task to a "
