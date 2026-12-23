@@ -209,6 +209,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
    idle pane with no task, for chat: `mates answer N --purpose "<few words>" "<text>"` (no
    sendback or update; wait ends on `idle`), then `mates answer N --close-chat "<result>"`
    (with `--pieces`, `--checked` and `--share P` when the chat made something).
+   Repeated work with a ready check (one chapter of many, each linted and reviewed the same
+   way) is not chat: send each piece as its own task with `mates send --check` (owner rule,
+   2026-12-22); chat stays for short exchanges.
 3. `mates check N` (reuses the check sent with `--check`), then `mates diff N`.
 4. `mates merge N -m "<commit message>"`, or `mates answer N --sendback "<notes>"`.
    If `merge` says the lead moved, `mates sync N` and check again.

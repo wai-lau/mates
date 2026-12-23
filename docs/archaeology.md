@@ -4,6 +4,8 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-22 | A repo that runs Qwen whenever it needs also waits in the 30 minutes after a low-memory unload: send and answer wait until Windows has had room for 3 minutes (30 at most), then go ahead; launch skips the warm-up then. | Every reload right after such an unload came from that one repo, so it kept the thrash the hold-off was meant to stop |
+| 2026-12-22 | Repeated work with a ready check (one chapter of many) goes out as one `mates send` per piece; chat with an idle pane stays for short exchanges. | 143 chat messages over two days left no check run, share or cost to judge |
 | 2026-12-22 | Claude followers have no cap at full room (a day's share or more under the pace line and the 5-hour window at 25 % or less, or the endgame); the cap of 4 scaled by room stays while room is partial. | The owner wants more subagents whenever there is room; the cap held work back on days well under pace |
 | 2026-12-15 | Claude first also covers lead-started work done by chat with an idle Qwen pane: refused then unless the lead names a specific reason it needs Qwen, which is logged (`mates answer N --why-qwen`). | Chat was a way around the rule `mates send` already keeps |
 | 2026-12-11 | Qwen panes and hand-launched qwen use `qwen4-35b-a3b-heretic:iq4xs` (Qwen4-35B-A3B, 4-bit, uncensored); a new Qwen server refuses to start under 12 GB of available RAM; the 27B turbo stays installed. WSL gets 36 GB of the 48. | Measured under normal load: 4-6 times faster writing with the same recall; the MoE keeps about 11 GB in RAM |
