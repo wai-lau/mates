@@ -55,7 +55,9 @@ Each sandbox starts with `--unshare-all` (its own empty network, process and
 user namespaces), `--clearenv` (no environment) and an empty tmpfs `/home`.
 
 ```mermaid
-flowchart LR
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false},
+  "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
+flowchart TD
     subgraph wai["Runs as Wai, no sandbox"]
         lead["Lead: Claude Code"]
         cli["mates commands"]
@@ -373,6 +375,8 @@ The first Qwen pane splits the lead's pane in half, to the right
 (`mates/layout.py:split_qwen`). The comment there quotes owner rule: split the Qwen panes horizontally, not vertically.
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false},
+  "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
 flowchart LR
     lead["Lead pane: Claude Code<br/>@mates = key:lead"]
     subgraph column["One column, top to bottom"]
@@ -518,6 +522,8 @@ owner rule: the daily retro runs at 4:30 AM if the computer is on, and if not, a
 Every task goes round the same loop, driven by the lead's `mates` commands:
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false},
+  "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
 flowchart TD
     send["mates send<br/>the brief and its check"]
     work["Qwen works in its worktree"]
@@ -1248,7 +1254,9 @@ Once a day a no-tools Claude reviews the log and the messages sent to Qwen,
 and the code turns its answer into lessons that every lead loads.
 
 ```mermaid
-flowchart LR
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false},
+  "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
+flowchart TD
     timer["systemd timer, 04:30"] --> retro["mates retro"]
     log["log.jsonl, cleaned"] --> retro
     chats["Briefs and answers sent to Qwen,<br/>from mates' own record"] --> retro

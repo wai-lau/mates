@@ -42,6 +42,8 @@ Environment overrides:
 ## What happens when you run it
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false},
+  "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
 flowchart TD
   A[qwen] --> B{private Ollama running?}
   B -- yes: found via OLLAMA_HOST in its /proc environ --> D

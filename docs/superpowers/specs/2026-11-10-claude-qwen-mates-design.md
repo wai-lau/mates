@@ -176,6 +176,8 @@ a clear message, while a mates worker is running.
 ## How it works
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false},
+  "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
 flowchart TD
   T[Task arrives at lead] --> R{Checkable result?}
   R -- no: divergent reasoning --> C[Claude does it: lead or Claude subagent]
