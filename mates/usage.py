@@ -97,14 +97,48 @@ def endgame_line(to_reset):
     return RESERVE + (ENDGAME_TARGET - RESERVE) * (1 - to_reset / ENDGAME_S)
 
 
-def read(path=None, now=None):
+def uncap_path():
+    return Path.home() / ".claude" / "cache" / "followers-uncap.json"
+
+
+def _uncapped(now, cwd=None):
+    """The date a project's uncap runs until, when the working directory is inside one that is
+    on. followers-uncap.json maps a repo path to an ISO date (owner rule, 2026-12-23: agents
+    uncapped for the Spire project until 2027): the weekly pace and the day-1 rule are lifted
+    there, the 5-hour window is not."""
+    try:
+        table = json.loads(uncap_path().read_text())
+    except (OSError, ValueError):
+        return None
+    here = os.path.realpath(cwd or os.getcwd())
+    for repo, until in table.items():
+        root = os.path.realpath(os.path.expanduser(repo))
+        inside = here == root or here.startswith(root + os.sep)
+        if inside and datetime.fromisoformat(until).timestamp() > now:
+            return until
+    return None
+
+
+def _uncap(h, until):
+    five = h["five_hour"]
+    room = min(1.0, max(0.0, (FIVE_HOUR_MAX - five) / (FIVE_HOUR_MAX - FIVE_HOUR_EASY)))
+    h["aggr"] = room
+    h["followers"] = NO_LIMIT if room >= 1.0 else math.floor(room * MAX_FOLLOWERS + 0.5)
+    h["on"] = h["followers"] > 0
+    h["uncapped_until"] = until
+    return h
+
+
+def read(path=None, now=None, cwd=None):
     """headroom() of the cache, or {"on": False, "why": ...} when it cannot be trusted."""
     path = Path(path or cache_path())
     now = time.time() if now is None else now
     try:
         if now - os.stat(path).st_mtime > STALE_S:
             return {"on": False, "why": f"the usage cache is over {STALE_S // 60} minutes old"}
-        return headroom(json.loads(path.read_text()), now)
+        h = headroom(json.loads(path.read_text()), now)
+        until = _uncapped(now, cwd)
+        return _uncap(h, until) if until and not h.get("endgame") else h
     except (OSError, ValueError, KeyError, TypeError) as e:
         return {"on": False, "why": f"no usable usage data ({type(e).__name__})"}
 
@@ -122,6 +156,9 @@ def report(h):
     if h.get("claude_first") and not h.get("endgame"):
         line += (". Claude first: more than a day of usage is under the pace line, so give every task to "
                  "Claude subagents, none to Qwen (mates send refuses)")
+    if h.get("uncapped_until"):
+        line = (f"Claude agents uncapped for this project until {h['uncapped_until']} "
+                "(the 5-hour window still applies): " + line)
     if h.get("snoozed_until"):
         # First, so the allowance figures after it never read as "wait" (owner rule, 2026-11-18, after a lead
         # scheduled a later pickup while snoozed: pace-snooze on means keep working, just do not
