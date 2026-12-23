@@ -15,6 +15,7 @@ import fsutil
 import include
 import logrec
 import panes
+import review
 import session
 import usage
 from gitsafe import GitError, git_lead, git_safe
@@ -128,8 +129,11 @@ def send(args):
             cli.die(f"git failed on Qwen worktree {a.n}: {e}")
         except fsutil.UnsafeDir as e:
             cli.die(f"refusing to check: {e}")
+        gone = review.missing_tool(err)
         if code == 0:
-            cli.die("the check passes on the base (it proves nothing); fix the check; with no red check, do it yourself")
+            cli.die("the check passes on the base (it proves nothing"
+                    + (f"; its output says something is missing: {gone!r}" if gone else "")
+                    + "); fix the check; with no red check, do it yourself")
         if code in (124, 126, 127) or "command not found" in err or "Executable doesn't exist" in err:
             cli.die(f"the check cannot run on the base ({err[-2000:]}); fix the check; with no red check, do it yourself")
         # pytest exit 4 (usage error, e.g. a file not found) and 5 (no tests collected), or their
@@ -139,6 +143,9 @@ def send(args):
             cli.die(f"the check cannot run on the base: it names a test that is not there ({err[-2000:]}); "
                     "the test file must be committed first; with no red check, do it yourself")
         print(f"check {a.check} failed on the base (exit {code}) — red on base; sending anyway")
+        if gone:
+            print(f"mates: the check's output says something is missing: {gone!r}; it may be red "
+                  "only because of that", file=sys.stderr)
         # Minutes passed: the pane may be gone, busy or typed in, and the worktree edited. Look again,
         # on the state as it is now, before anything is reset or pasted.
         state = cli._load(root)

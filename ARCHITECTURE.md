@@ -576,7 +576,9 @@ again); `mates discard` gives up on the task and keeps Qwen's work on a ref.
    than 500 (`include.py:collect`);
 9. with `--check`: the check passes on the lead's HEAD (it proves nothing), or
    cannot run there (exit 124, 126 or 127, "command not found", or Playwright's
-   "Executable doesn't exist").
+   "Executable doesn't exist"). A red check whose output says a file or command is missing
+   is sent with a warning (`review.py:missing_tool`; `mates check` warns the same way when
+   such a check exits 0);
 
 `send` stamps the entry's `idle_since` right after the first pane check (so the
 reaper does not close the pane during a long base check). After a base check it
@@ -1092,7 +1094,9 @@ switch (`on`, `off` or `endgame`), the usage day (1-7), whether Claude-first was
 force (`claude_first`) and how far usage was under the pace line (`under_pace`, % of
 the week) when it was logged. A follower logs `--outcome started` at launch and its
 close names that row with `--for`; while a started row is open, a same-route line
-without `--for` is refused, so no follower is counted twice. A takeover `--for` an
+without `--for` is refused, so no follower is counted twice. A count that comes later goes into the
+close row with `mates log-tokens ID N`, the one change made to a logged row
+(`logrec.py:amend`, under the lock every append takes). A takeover `--for` an
 escalated Qwen task prints a pointer to `discard --fixed`. Two more stderr checks,
 neither of which refuses the row: a row whose summary equals this repo's previous
 row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint

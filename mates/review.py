@@ -1,6 +1,7 @@
 """Check and diff commands: run a check on a worktree, view the diff against the task's base."""
 import contextlib
 import os
+import re
 import signal
 import shlex
 import subprocess
@@ -108,6 +109,19 @@ def run_check(root, state, n, tree, base, cmd):
     return code, out
 
 
+MISSING_TOOL = re.compile(r"command not found|: not found\s*$|No such file or directory"
+                          r"|Executable doesn't exist|No module named"
+                          r"|^npm (?:ERR!|error) could not determine executable", re.M)
+
+
+def missing_tool(output):
+    """The first line of a check's output that says a command or file is missing, or None. A check
+    can exit 0 all the same: a scene check printed 0 linter warnings because the linter was not
+    there, and its task was merged on that (the retro for 2026-12-22)."""
+    line = next((ln for ln in output.splitlines() if MISSING_TOOL.search(ln)), None)
+    return line and line.strip()[:200]
+
+
 def check(args):
     n, cmd = _check_args(args)
     root = cli._lead_root()
@@ -141,6 +155,9 @@ def check(args):
     print(f"check exit {code} on tree {tree[:12]}")
     for line in output.splitlines()[-cli.CHECK_TAIL:]:
         print(line)
+    if code == 0 and (gone := missing_tool(output)):
+        print(f"mates: the check exited 0, but its output says something is missing: {gone!r}. It "
+              "may have tested nothing; see that it really ran before you merge", file=sys.stderr)
     fields = {"checked_tree": tree, "check_cmd": cmd} if code == 0 else {"checked_tree": None}
     task.update(fields)
 
