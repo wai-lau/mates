@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-23 | A follower start is closed once; late token counts and resumed runs have their own commands. | Repeat closes doubled counts and hid used slots |
 | 2026-12-23 | After a retro run changes `OPEN-QUESTIONS.md`, the retro wakes the mates lead by typing one line into its pane, only while the lead is idle with an empty input box. | The Open Items page must match the doc; the overnight retro left it stale until the next lead turn |
 | 2026-12-22 | A repo that runs Qwen whenever it needs also waits in the 30 minutes after a low-memory unload: send and answer wait until Windows has had room for 3 minutes (30 at most), then go ahead; launch skips the warm-up then. | Every reload right after such an unload came from that one repo, so it kept the thrash the hold-off was meant to stop |
 | 2026-12-22 | Repeated work with a ready check (one chapter of many) goes out as one `mates send` per piece; chat with an idle pane stays for short exchanges. | 143 chat messages over two days left no check run, share or cost to judge |
