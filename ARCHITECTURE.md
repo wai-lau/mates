@@ -579,11 +579,13 @@ again); `mates discard` gives up on the task and keeps Qwen's work on a ref.
    "Executable doesn't exist"). A red check whose output says a file or command is missing
    is sent with a warning (`review.py:missing_tool`; `mates check` warns the same way when
    such a check exits 0);
+10. the machine lacks room for Qwen (`roomguard.py:load_guard`). It comes last, so a send
+   refused for a cheaper reason logs no `--despite-load` row.
 
 `send` stamps the entry's `idle_since` right after the first pane check (so the
 reaper does not close the pane during a long base check). After a base check it
 loads the state again and repeats the pane check and guards 2, 5, 6 and 7 before
-touching the worktree.
+touching the worktree. It does the same after a `--wait-room` wait.
 
 Then it:
 

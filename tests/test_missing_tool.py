@@ -1,9 +1,10 @@
 """A check whose output says a command or file is missing warns, though it exits 0 (the retro for
-2026-12-22)."""
+2026-12-22), and send's load test runs after its cheaper refusals."""
 # ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
 import pytest
 
 import cli
+import loadguard
 import review
 from cli_harness import _env, m  # noqa: F401  (fixtures)
 
@@ -43,3 +44,15 @@ def test_the_base_check_passing_without_its_tool_says_so(m, monkeypatch):
     _check_gives(monkeypatch, 0, "sh: 1: gdlint: not found\n")
     code, _, err = m.run("send", 1, "--reason", "r", "--check", "x", "task")
     assert code != 0 and "proves nothing" in err and "gdlint: not found" in err
+
+
+def test_a_send_refused_elsewhere_logs_no_forced_load(m, monkeypatch):
+    monkeypatch.setattr(loadguard, "load_refusal", lambda *a, **k: "no room")
+    _check_gives(monkeypatch, 0, "")
+    code, _, err = m.run("send", 1, "--reason", "r", "--check", "x", "--despite-load", "task")
+    assert code != 0 and "proves nothing" in err
+    assert [r for r in m.log() if r.get("event") == "despite-load"] == []
+    _check_gives(monkeypatch, 1, "")
+    code, _, err = m.run("send", 1, "--reason", "r", "--check", "x", "--despite-load", "task")
+    assert code == 0, err
+    assert len([r for r in m.log() if r.get("event") == "despite-load"]) == 1

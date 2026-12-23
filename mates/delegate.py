@@ -105,9 +105,6 @@ def send(args):
     if first := chat.claude_first(root, usage.read()):
         cli.die(f"{first}, so give this task to a Claude subagent instead of Qwen (and hand over "
                 "any open Qwen task: mates discard N --share P, then a subagent finishes it)")
-    cli._load_guard(root, a.despite_load, "send", a.wait_room, lambda: _stamp_idle(root, a.n))
-    if note := cli.loadguard.refit_if_squeezed():  # before the task: a reload refits
-        print(f"mates: {note}")
     state = cli._load(root)
     q = cli._qentry(state, a.n)
     if q.get("hand"):
@@ -146,8 +143,14 @@ def send(args):
         if gone:
             print(f"mates: the check's output says something is missing: {gone!r}; it may be red "
                   "only because of that", file=sys.stderr)
-        # Minutes passed: the pane may be gone, busy or typed in, and the worktree edited. Look again,
-        # on the state as it is now, before anything is reset or pasted.
+    # The load test comes after every cheaper refusal: a send retried past those logged five
+    # forced loads in 48 seconds (the retro for 2026-12-22).
+    cli._load_guard(root, a.despite_load, "send", a.wait_room, lambda: _stamp_idle(root, a.n))
+    if note := cli.loadguard.refit_if_squeezed():  # before the task: a reload refits
+        print(f"mates: {note}")
+    if a.check or a.wait_room:
+        # Minutes passed: the pane may be gone, busy or typed in, and the worktree edited. Look
+        # again, on the state as it is now, before anything is reset or pasted.
         state = cli._load(root)
         q = cli._qentry(state, a.n)
         pane = cli._live_pane(root, state, q)
