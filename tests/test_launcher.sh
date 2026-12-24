@@ -16,6 +16,11 @@ SOCK_PATH=${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$SOCK
 # kill-server leaves the socket file behind: remove it once nothing listens on it.
 cleanup() {
   tx kill-server 2>/dev/null
+  # the watchers this test started look for their lead only every 5 minutes: end them now, by
+  # process id, only those whose repo is in this test's own folder
+  for w in $(pgrep -f 'cli.py reap --watch'); do
+    tr '\0' '\n' < "/proc/$w/environ" 2>/dev/null | grep -q "^MATES_ROOT=$T/" && kill "$w"
+  done
   for _ in $(seq 50); do tx list-sessions >/dev/null 2>&1 || break; sleep 0.05; done
   tx list-sessions >/dev/null 2>&1 || rm -f "$SOCK_PATH"
   rm -rf "$T"
