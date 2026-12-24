@@ -172,6 +172,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   ask-a-question ending to every message: do not write them.
 - Read every `test-file` flag in a diff as a possible test bent to fit.
 - Read every `owner-quote` flag against the brief: Qwen has invented owner quotes and approvals.
+- Report files your tools write beside Qwen's work raise `unnamed-file` each time: list them in
+  the lead repo's `.mates/generated`, one path pattern a line (`reviews/*-lint.txt`).
 
 ## Rules
 

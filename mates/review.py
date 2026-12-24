@@ -219,7 +219,8 @@ def _snapshot_diff(root, n, task):
         hooks = str(Path(hooks).resolve().relative_to(Path(root)))  # an absolute path inside the repo
     flags = guard.guard_flags(full, task["files"], hooks_path=hooks,
                               runtime_files=runtime.runtime_files(root, base),
-                              binary_paths=[gitsafe.lossy(x) for x in _binary_paths(numstat)])
+                              binary_paths=[gitsafe.lossy(x) for x in _binary_paths(numstat)],
+                              generated=guard.generated_patterns(root))
     return tree, full, stat_, numstat, flags
 
 

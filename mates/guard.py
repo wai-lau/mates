@@ -8,9 +8,11 @@ sandbox, with registry-only network), a file that runs or instructs a lead outsi
 (`owner-side`), a link, or an exec bit. `needs_ack` names the flags merge refuses
 until the lead acknowledges their kind.
 """
+import fnmatch
 import json
 import posixpath
 import re
+from pathlib import Path
 
 TEST_FILE = re.compile(r"(^|/)(tests?|spec|__tests__)/|(^|/)test_[^/]*$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$")
 SKIP = re.compile(r"pytest\.mark\.(skip|xfail)|unittest\.skip|\bxit\(|\.only\(|\bt\.Skip\(|\bskip\(")
@@ -36,7 +38,28 @@ LINK_MODE, EXEC_MODE = "120000", "100755"
 ACK_KINDS = ("owner-side", "symlink", "exec-bit", "hook-path", "runtime-input")
 # An added line that quotes or credits the owner: the lead checks it against the brief (a Qwen
 # invented an owner quote and "owner-approved" relays in an archaeology entry, 2026-11-12).
-OWNER_WORD = re.compile(r"\b(wai|owner|approved|approval|decided)\b", re.I)
+# Beside a quote, the owner's name alone does not count: in a story with a character of that name
+# it flagged 12 of 13 tasks (the retro for 2026-12-23), so a real one stood out from nothing. What
+# does count:
+# the words owner, approved and decided, and the name said to have said, asked or decided
+# something, signing the quote, or beside a date.
+_SAID = (r"(?:said|says|asks?|asked|wants?|wanted|told|tells|chose|chooses|picks|picked"
+         r"|confirm(?:s|ed)|agree[sd]|wrote|writes|prefers|preferred|likes|liked|request(?:s|ed)"
+         r"|rule[sd]|insist(?:s|ed)|answer(?:s|ed)|repli(?:es|ed)|note[sd]|call(?:s|ed)"
+         r"|okay(?:s|ed)|sign(?:s|ed))")
+CREDIT = re.compile(rf"""
+    \b(?:owner|approved|approval|decided)\b
+  | \bwai\b (?:\W+\w+){{0,3}}? \W+ {_SAID}\b               # Wai said, Wai has now asked
+  | \b(?:said|asked|told|requested|wanted|chosen|confirmed|written|signed|per|quoting|according)
+      (?:\s+(?:to|by|from|of))? \s+ wai\b                  # as asked by Wai, per Wai
+  | \bwai['\u2019]s \s+ (?:\w+\s+)? (?:words?|rule|decision|call|ask|request|answer|yes|ok
+      |quote|wish|instructions?|message|note|choice|pick)\b           # Wai's own words
+  | \bwai\b [^"\u201c.]{{0,40}} :                          # the name, then a colon
+  | \(\s*wai\b | \bwai\s*\)                                # "..." (Wai)
+  | ["\u201d'\u2019] \s* (?:[\u2014\u2013-]+|,) \s* wai\b  # "..." -- Wai
+""", re.I | re.X)
+NAME = re.compile(r"\bwai\b", re.I)
+DATE = re.compile(r"\b(?:20\d\d-)?\d\d-\d\d\b")
 QUOTED = re.compile(r"\"[^\"]+\"|'[^']+'")
 AUTHORSHIP = re.compile(r"\b(qwen|claude|anthropic|gpt|llm|language model|ai[- ]generated|as an ai)\b", re.I)
 
@@ -137,11 +160,36 @@ def _hook_dirs(hooks_path):
     return out
 
 
+def quotes_owner(line: str) -> bool:
+    """Whether a line holds a quote and credits the owner with it: CREDIT, or the name and date."""
+    return bool(QUOTED.search(line) and
+                (CREDIT.search(line) or (NAME.search(line) and DATE.search(line))))
+
+
+def generated_patterns(root) -> list[str]:
+    """The repo's own list of generated report files, `<root>/.mates/generated`: one path pattern a
+    line, `#` for a comment. Read from the lead's checkout, never Qwen's worktree. A pattern whose
+    file name is all wildcards (`*`, `reviews/*`) would cover any file, so it is passed over."""
+    try:
+        text = (Path(root) / ".mates" / "generated").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return []
+    lines = [ln.split("#", 1)[0].strip() for ln in text.splitlines()]
+    return [p for p in lines if re.search(r"\w", re.sub(r"\[[^]]*\]", "", posixpath.basename(p)))]
+
+
+def _generated(path, patterns):
+    """Whether `path` matches a pattern, part by part: a `*` never crosses a `/`."""
+    parts = path.split("/")
+    return any(len(pp) == len(parts) and all(map(fnmatch.fnmatchcase, parts, pp))
+               for pp in (p.split("/") for p in patterns))
+
+
 def owner_quote_lines(diff_text: str) -> list[tuple[str, str]]:
     """(path, added line) for each added line that raised an owner-quote flag."""
     moved = _removed_texts(diff_text)
     return [(path, l) for path, added, _, _ in _files(diff_text) for l in added
-            if OWNER_WORD.search(l) and QUOTED.search(l) and l.strip() not in moved]
+            if quotes_owner(l) and l.strip() not in moved]
 
 
 def _removed_texts(diff_text: str) -> set[str]:
@@ -150,7 +198,9 @@ def _removed_texts(diff_text: str) -> set[str]:
 
 
 def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime_files=(),
-                binary_paths=()) -> list[str]:
+                binary_paths=(), generated=()) -> list[str]:
+    """The flags of a diff. `generated` (generated_patterns) leaves a file out of `unnamed-file`,
+    and only when nothing else about it raised a flag."""
     named = set(brief_files)
     hook_dirs = _hook_dirs(hooks_path)
     runtime = set(runtime_files)
@@ -160,6 +210,7 @@ def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime
     moved = _removed_texts(diff_text)
     flags = []
     for path, added, removed, modes in _files(diff_text):
+        before = len(flags)
         if path.startswith(".mates/") or path == ".mates":
             flags.append(f"mates-dir:{path}")
         if any(_under(path, d) for d in hook_dirs) or posixpath.basename(path).startswith((".git", ".lfsconfig")):
@@ -174,18 +225,18 @@ def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime
             flags.append(f"binary:{path}")
         if path in runtime or MANIFEST.match(posixpath.basename(path)):
             flags.append(f"runtime-input:{path}")
-        if path not in named:
-            flags.append(f"unnamed-file:{path}")
         if TEST_FILE.search(path):
             flags.append(f"test-file:{path}")
             if any(SKIP.search(l) for l in added):
                 flags.append(f"test-skipped:{path}")
             if any(ASSERT.search(l) for l in removed):
                 flags.append(f"assertion-removed:{path}")
-        if any(OWNER_WORD.search(l) and QUOTED.search(l) and l.strip() not in moved for l in added):
+        if any(quotes_owner(l) and l.strip() not in moved for l in added):
             flags.append(f"owner-quote:{path}")
         if any(AUTHORSHIP.search(l) and l.strip() not in moved for l in added):
             flags.append(f"authorship:{path}")
+        if path not in named and (len(flags) > before or not _generated(path, generated)):
+            flags.append(f"unnamed-file:{path}")
     return flags
 
 

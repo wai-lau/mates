@@ -833,7 +833,7 @@ is not the checked snapshot.
 
 | Flag | Raised for |
 |---|---|
-| `unnamed-file` | a file the brief's `--files` did not name |
+| `unnamed-file` | a file the brief's `--files` did not name, unless the repo lists it as a generated report and nothing else flags it |
 | `test-file` | a test file (`tests/`, `test_*`, `*_test.*`, `*.test.*`, `*.spec.*` and the like) |
 | `test-skipped` | an added skip, xfail or `.only(` in a test file |
 | `assertion-removed` | a removed line holding an assertion, in a test file |
@@ -844,11 +844,18 @@ is not the checked snapshot.
 | `exec-bit` | a file whose new mode is executable, new or unchanged |
 | `binary` | a file git counts as binary (`--numstat`) |
 | `runtime-input` | `.mates/runtime.sh`, a lockfile it names, or a manifest or lockfile such as `pyproject.toml` or `package.json` |
-| `owner-quote` | an added line with a quoted string and a word such as Wai, owner, approved or decided |
+| `owner-quote` | an added line with a quoted string that credits the owner: owner, approved, decided, or the name saying, asking, signing or dated |
 | `authorship` | an added line naming a model or AI (qwen, claude, gpt, llm and so on) |
 
 The last two count only new text: a line removed elsewhere in the same diff and
-re-added unchanged (a comment carried by a move) raises neither.
+re-added unchanged (a comment carried by a move) raises neither. The owner's name merely
+near a quote raises nothing.
+
+A repo lists report files its tools write in `<lead repo>/.mates/generated`, one path pattern a
+line (`reviews/*-lint.txt`; `*` stays inside one folder; a file name that is all wildcards is
+passed over). It is read from the lead's checkout, so Qwen cannot add to it, and it only leaves
+such a file out of `unnamed-file` (`guard.py:generated_patterns`). The file still shows in the
+diff.
 
 ### Merge
 
