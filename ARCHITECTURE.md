@@ -1245,6 +1245,13 @@ drops "spend what is left at will", which read as leave to start one.
 [the audit log](#the-audit-log)); when open starts hold every slot, the refusal names
 those over 3 hours old as probably finished and says how to close them.
 
+A project can be uncapped until a date (`~/.claude/cache/followers-uncap.json`, repo path to
+ISO date; `usage.py:_uncapped`): the pace line and the day-1 rule are lifted there, the
+5-hour window is not, and `mates followers` says so instead of naming day 1. Every command
+reads the switch for the lead's repo (`usage.read(cwd=root)`), so a start, a send and a chat
+of one lead always see the same one. A follower row records what lifted a rule as
+`uncapped_until` or `snoozed_until` (`followerlog.py:switch_now`).
+
 (Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window, 90 % since
 2026-12-08; the linear line and the dial since 2026-12-01.)
 

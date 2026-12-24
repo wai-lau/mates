@@ -32,7 +32,10 @@ a `started` row with no closing row is a task still open;
 `resumes` on a follower start names the start of the run it resumes).
 `updates` lists changes the lead
 sent mid-task on its own; `questions` are Qwen's questions and their answers. A follower row's `followers` field is the `mates followers` switch and
-the usage day when it was logged; a `max` of 99 there means no limit (full room). A follower
+the usage day when it was logged; a `max` of 99 there means no limit (full room). `uncapped_until`
+in it means the owner lifted the pace and day-1 rules for that project, so followers on day 1 or
+over the pace line are allowed there; `snoozed_until` means the owner had snoozed the pace cap.
+A follower
 close may carry `tokens_why` (why no token count) and `long_window` (hours of lead work before it).
 A `chat-result` row may carry `pieces`, `checked` and `qwen_share`, as a task close does.
 Rows with route `pane` are events, not attempts. A `chat` event is one message the lead sent an

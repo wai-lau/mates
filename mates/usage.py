@@ -203,7 +203,7 @@ def closed_why(h):
         return None
     if h.get("on"):
         return f"every slot taken: {_opened(h)}"
-    if h.get("day") == 1 and not h.get("endgame"):
+    if h.get("day") == 1 and not h.get("endgame") and not h.get("uncapped_until"):
         return "day 1 of the week has none"
     if "used" not in h:
         return "window full"
@@ -251,8 +251,11 @@ def _report(h):
              else f"{-h['left']:.1f}% over it")
     head = (f"Claude followers on: {_slots(h)} (aggressiveness {h['aggr'] * 100:.0f}%)"
             if on else f"Claude followers {state}")
-    day1 = ", and day 1 of the week has none" if h["day"] == 1 else ""
+    lifted = h.get("uncapped_until")  # then neither the pace line nor day 1 holds followers back
+    day1 = ", and day 1 of the week has none" if h["day"] == 1 and not lifted else ""
+    rule = "; the pace and day-1 rules are lifted here" if lifted else \
+        f"; full aggressiveness at {DAY_SHARE:.1f}% under{day1}"
     return (f"{head}. 7-day usage {h['used']:.0f}%, the linear pace line {h['allowed']:.1f}% (day {h['day']} of 7): "
-            f"{where}; full aggressiveness at {DAY_SHARE:.1f}% under{day1}. 5-hour usage {h['five_hour']:.0f}%: "
+            f"{where}{rule}. 5-hour usage {h['five_hour']:.0f}%: "
             f"full up to {FIVE_HOUR_EASY:.0f}%, less to none at {FIVE_HOUR_MAX:.0f}%"
             + ("" if on else f". {KEEP_WORKING}"))

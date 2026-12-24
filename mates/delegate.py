@@ -102,7 +102,7 @@ def send(args):
     if a.summary is not None and not 0 < len(a.summary) <= 120:
         cli.die("--summary must be one line of 1 to 120 characters")
     root = cli._lead_root()
-    if first := chat.claude_first(root, usage.read()):
+    if first := chat.claude_first(root, usage.read(cwd=root)):
         cli.die(f"{first}, so give this task to a Claude subagent instead of Qwen (and hand over "
                 "any open Qwen task: mates discard N --share P, then a subagent finishes it)")
     state = cli._load(root)

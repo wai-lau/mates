@@ -276,13 +276,13 @@ def follower_slots(h, now=None):
     return h
 
 
-def _refuse_follower_start(model):
+def _refuse_follower_start(model, root):
     """A follower start is refused, nothing logged, without --model or with no slot free across
     every repo (follower_slots: off, day 1, a full window, or every slot taken by open starts)."""
     if not model:
         cli.die("a follower start needs --model NAME (the follower's model, such as haiku, "
                 "sonnet or opus); nothing logged")
-    slots = follower_slots(usage.read())
+    slots = follower_slots(usage.read(cwd=root))
     why = usage.closed_why(slots)
     if why is not None:
         # only when open starts hold the slots does closing a finished one help
@@ -310,23 +310,6 @@ from logwarn import _close_tokens, _warn_back_to_back, _warn_unchecked  # noqa: 
 
 WHY = ("visual", "no-check", "look-only", "load", "few-line", "design", "claude-first")
 LONG_WINDOW_S = 3600  # a self row measuring more than this likely holds other, unlogged work
-
-
-def _followers_now():
-    """The `mates followers` switch as a follower row records it: on, off or endgame, and the day
-    (1-7) of the usage week (the retro for 11-18 could not tell whether two followers were allowed)."""
-    h = usage.read()
-    rec = {"state": "endgame" if h.get("endgame") else "on" if h.get("on") else "off", "day": h.get("day")}
-    if h.get("followers") is not None:
-        rec["max"] = h["followers"]  # how many could run at once
-    # the retro for 12-10 could not tell whether Claude-first was in force for a follower row
-    if h.get("claude_first") is not None:
-        rec["claude_first"] = h["claude_first"]
-    if isinstance(h.get("left"), (int, float)):
-        rec["under_pace"] = round(h["left"], 1)  # % of the week's usage under the pace line
-    if "why" in h:
-        rec["why"] = h["why"]
-    return rec
 
 
 NO_CREDIT = 'Add no author, credit or attribution lines: no Co-Authored-By, no "written by", no README credit.'
@@ -395,7 +378,7 @@ def log_route(args):
     if a.resumes:
         followerlog.check_resumes(a, mine)
     if a.route == "claude-subagent" and a.outcome == "started":
-        _refuse_follower_start(a.model)
+        _refuse_follower_start(a.model, root)
     if a.route == "claude-subagent" and a.outcome != "started" and a.for_task:
         followerlog.refuse_second_close(recs, a.for_task)
         followerlog.warn_other_task(a.summary, followerlog.start_row(recs, a.for_task))
@@ -444,7 +427,7 @@ def log_route(args):
         print("mates: this row's summary repeats the previous row's; log each task with its own summary",
               file=sys.stderr)
     if a.route == "claude-subagent":
-        rec["followers"] = _followers_now()
+        rec["followers"] = followerlog.switch_now(root)
     # the lead's work since this repo's last log line; a takeover's since the line before its Qwen
     # task closed, since the lead fixes Qwen's diff before the discard (4 rows logged 0 on 11-18)
     since = logrec.last_ts(cli.LOG, root, skip_close_of=a.for_task)

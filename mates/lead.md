@@ -112,7 +112,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   sending to, waiting on and merging your Qwen panes while you pause other work.
   While Claude followers are off, Qwen takes the work a Claude follower would have had,
   whenever a red check proves it done. Day 1 of the week has no Claude followers (owner rule: Qwen
-  followers are always allowed all the same).
+  followers are always allowed all the same), unless `mates followers` says this project is
+  uncapped.
 - When Wai has snoozed the pace cap (`pace-snooze`; `mates followers` says so), work
   through the paced limits; Claude followers still follow the switch (owner rule: when the
   snooze is on, work through paced limits; the no-Claude-followers rule still applies). Being over the

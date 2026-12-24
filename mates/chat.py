@@ -96,7 +96,7 @@ def guard(a, root, task):
                 f'--purpose "<few words>" (one line of 1 to {PURPOSE_MAX} characters)')
     if a.why_qwen is not None and not a.why_qwen.strip():
         cli.die('--why-qwen needs a reason: --why-qwen "<specific reason>"')
-    first = claude_first(root, usage.read())
+    first = claude_first(root, usage.read(cwd=root))
     if first and a.why_qwen is None:
         cli.die(f"{first}, so give this to a Claude subagent instead of a Qwen chat; if it needs "
                 'Qwen for a specific reason, add --why-qwen "<specific reason>"')

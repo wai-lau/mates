@@ -8,11 +8,37 @@ from pathlib import Path
 
 import cli
 import logrec
+import usage
 
 STALE_START_S = 3 * 3600  # an open start older than this has probably finished
 # Words that say nothing about which task a row is for.
 COMMON = {"the", "and", "for", "with", "from", "opus", "sonnet", "haiku", "fable", "fix", "fixed",
           "fixes", "review", "reviewed", "done", "accepted", "tokens"}
+
+
+def switch_now(root):
+    """The `mates followers` switch as a follower row records it: on, off or endgame, the day
+    (1-7) of the usage week (the retro for 11-18 could not tell whether two followers were
+    allowed), and what lifted a rule: a project's uncap or a pace snooze (the retro for
+    2026-12-23 read rows of an uncapped project as the switch contradicting itself)."""
+    h = usage.read(cwd=root)
+    rec = {"state": "endgame" if h.get("endgame") else "on" if h.get("on") else "off",
+           "day": h.get("day")}
+    if h.get("followers") is not None:
+        rec["max"] = h["followers"]  # how many could run at once
+    # the retro for 12-10 could not tell whether Claude-first was in force for a follower row
+    if h.get("claude_first") is not None:
+        rec["claude_first"] = h["claude_first"]
+    if isinstance(h.get("left"), (int, float)):
+        rec["under_pace"] = round(h["left"], 1)  # % of the week's usage under the pace line
+    if h.get("uncapped_until"):
+        rec["uncapped_until"] = h["uncapped_until"]
+    if h.get("snoozed_until"):
+        rec["snoozed_until"] = time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                             time.gmtime(h["snoozed_until"]))
+    if "why" in h:
+        rec["why"] = h["why"]
+    return rec
 
 
 def start_row(recs, task_id):
