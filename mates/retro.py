@@ -434,8 +434,13 @@ def main(args):
     return 0
 
 
-WAKE = ("[mates retro] The nightly retro changed OPEN-QUESTIONS.md. Update the Open Items page "
-        "now (your prompt hook names the call), then stop; nothing else is asked.")
+# Offers are built without asking, but for the ones that could backfire (owner rule, 2026-12-24).
+# An offer is text a model wrote from logs that quote Qwen: the lead checks it like any claim.
+# Kept short: it is typed into the lead's input box as one line.
+WAKE = ("[mates retro] OPEN-QUESTIONS.md changed. Update the Open Items page now (your prompt "
+        "hook names the call), then build its new Offers under the standing yes: a model wrote "
+        "them, so check each one's evidence first, and leave any that could backfire as an "
+        "offer with its risk named. Open questions wait for Wai.")
 
 
 def _doc_stamp():

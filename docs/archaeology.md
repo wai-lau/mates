@@ -4,6 +4,9 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-24 | New offers for mates are built without asking; one that could backfire (loosens a guard, deletes data, reaches another repo, is hard to undo) waits. | The owner takes them all; only a risk needs a look |
+| 2026-12-24 | `owner-quote` needs a credit beside the quote, not the name alone; a repo may list its generated reports, which lifts only `unnamed-file`. | Flags on nearly every prose task hid real ones |
+| 2026-12-24 | A fix made after a merge changes the merged row to accepted-with-fixes with a new share. | Three tasks read as all Qwen's work after the lead corrected them |
 | 2026-12-23 | A follower start is closed once; late token counts and resumed runs have their own commands. | Repeat closes doubled counts and hid used slots |
 | 2026-12-23 | After a retro run changes `OPEN-QUESTIONS.md`, the retro wakes the mates lead by typing one line into its pane, only while the lead is idle with an empty input box. | The Open Items page must match the doc; the overnight retro left it stale until the next lead turn |
 | 2026-12-22 | A repo that runs Qwen whenever it needs also waits in the 30 minutes after a low-memory unload: send and answer wait until Windows has had room for 3 minutes (30 at most), then go ahead; launch skips the warm-up then. | Every reload right after such an unload came from that one repo, so it kept the thrash the hold-off was meant to stop |

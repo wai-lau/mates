@@ -1373,7 +1373,9 @@ Every added or merged lesson, and every group name, must pass the lesson guard
   changed that doc, the retro wakes the mates lead (`leadwake.py:wake`): it types
   one line into the lead pane, only while the lead is idle and its input box is
   empty, and the lead's prompt hook then names the call that updates the Open
-  Items page (owner rule, 2026-12-23: the page stays up to date). A busy or typed
+  Items page (owner rule, 2026-12-23: the page stays up to date). The line then asks the
+  lead to check and build the new offers, leaving those that could backfire (owner rule,
+  2026-12-24); the open questions wait for the owner. A busy or typed
   box is left alone; the hook catches the doc at the lead's next turn instead.
 - `~/.claude/mates/retros/<day>.md`: the findings, and what was added, merged,
   retired, not applied or rejected, and the proposals.
