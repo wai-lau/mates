@@ -19,6 +19,7 @@ import gitsafe
 import layout
 import logrec
 import session
+import takeover
 import usage
 from gitsafe import GitError, git_lead
 
@@ -347,7 +348,8 @@ def lead_transcript(root):
 def log_route(args):
     p = argparse.ArgumentParser(prog="mates log-route",
                                 usage='mates log-route <route> "<summary>" "<reason>" [--outcome accepted|started|...] '
-                                      '[--model NAME] [--worker-tokens N] [--for TASK_ID] '
+                                      '[--model NAME] [--worker-tokens N] '
+                                      '[--for TASK_ID [--share P]] '
                                       '[--resumes ID] '
                                       '[--checked "<the check you ran>"] '
                                       '[--why visual|no-check|look-only|load|few-line|design|claude-first]')
@@ -360,7 +362,10 @@ def log_route(args):
     p.add_argument("--worker-tokens", type=int, help="the follower's own tokens (from its completion notice)")
     p.add_argument("--tokens-why", type=str.strip, help="why a follower close has no token count")
     p.add_argument("--for", dest="for_task",
-                   help="the Qwen task id this takeover finishes, or the started row this one closes")
+                   help="the Qwen task id this takeover finishes, or the started row this closes; "
+                   "none: a self row right after a merge that is not a fix to it")
+    p.add_argument("--share", type=int, metavar="P", help="with --for a merged Qwen task you then "
+                   "fixed: the share (0-100) of it Qwen completed, put into its row")
     p.add_argument("--resumes", metavar="ID",
                    help="with --outcome started: the start row of the follower run this resumes")
     p.add_argument("--checked", type=str.strip, help="the check you ran yourself on a follower's "
@@ -375,6 +380,7 @@ def log_route(args):
               "run log-route from the project's repo (or set MATES_ROOT)", file=sys.stderr)
     recs = _records() or []
     mine = [r for r in recs if r.get("repo") == root]
+    takeover.check(a, root, mine)
     if a.resumes:
         followerlog.check_resumes(a, mine)
     if a.route == "claude-subagent" and a.outcome == "started":
@@ -391,11 +397,6 @@ def log_route(args):
         if open_:
             cli.die(f"{a.route} rows started and not closed: {', '.join(open_)}. If this row closes one, "
                     f"add --for <its id>; log-route --outcome started for a new one")
-    if a.for_task:
-        rows = [r for r in mine if r.get("task_id") == a.for_task and r.get("route") == "qwen"]
-        if rows and rows[-1].get("outcome") == "escalated":
-            print(f"mates: task {a.for_task} was logged escalated. When you finish Qwen's diff yourself, close it "
-                  f"with mates discard N --fixed --share P instead (accepted-with-fixes)", file=sys.stderr)
     if a.outcome == "accepted" and "pending" in a.summary.lower():
         print("mates: an accepted close says pending; finish the review, then log it", file=sys.stderr)
     if a.route == "claude-subagent" and a.outcome != "started":
@@ -456,4 +457,5 @@ def log_route(args):
         "since the previous row" if since is not None else "since the session began"
     logrec.write(cli.LOG, rec)
     print(f"logged task {task_id}: {a.route} {a.outcome}")
+    takeover.record_fix(a, root)
     return 0

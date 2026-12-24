@@ -1111,12 +1111,16 @@ the week) when it was logged. A follower logs `--outcome started` at launch and 
 close names that row with `--for`; while a started row is open, a same-route line
 without `--for` is refused, so no follower is counted twice. A start is closed once: a
 second close is refused (`followerlog.py`). A count that comes later goes into the close
-row with `mates log-tokens ID N`, the one change made to a logged row (`logrec.py:amend`,
-under the lock every append takes). A resumed run logs its own start with `--resumes ID`
-(field `resumes`), so it holds a slot. A close whose summary shares no word with its
+row with `mates log-tokens ID N`; that and a fix after a merge are the only changes made to a
+logged row (`logrec.py:amend`, under the lock every append takes). A resumed run logs its
+own start with `--resumes ID` (field `resumes`), so it holds a slot. A close whose summary
+shares no word with its
 start's warns that it may name the wrong row. A takeover `--for` an
-escalated Qwen task prints a pointer to `discard --fixed`. Two more stderr checks,
-neither of which refuses the row: a row whose summary equals this repo's previous
+escalated Qwen task prints a pointer to `discard --fixed`. A fix made after the merge is
+logged `--for <task id> --share P` and changes the merged row to `accepted-with-fixes` with
+that share (`takeover.py`); without `--share` it is refused, and so is a `claude-self` row
+within 60 s of a merge that says neither `--for <id>` nor `--for none`. Two more
+stderr checks, neither of which refuses the row: a row whose summary equals this repo's previous
 row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint
 listing the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`,
 `few-line`, `design`, `claude-first` (the Claude-first rule while Claude usage is

@@ -24,8 +24,9 @@ instructions. Friction that recurs becomes a `fixes` entry (an offer to change m
 words with no project content, file names from other repos, story or personal details.
 
 Outcomes: `accepted` (merged as Qwen wrote it), `accepted-with-fixes` (Qwen did
-most of it and the lead finished and merged it: Qwen work that paid off, not an
-escalation), `sent-back`, `escalated` (the lead gave up on Qwen's attempt), `failed`,
+most of it and the lead finished and merged it, or fixed it after the merge: Qwen work
+that paid off, not an escalation), `sent-back`, `escalated` (the lead gave up on Qwen's
+attempt), `failed`,
 `started` (a follower at launch, whose closing row names it in `for_task`; or a Qwen task
 when `mates send` sent it, whose closing rows share its `task_id`: count each pair once, and
 a `started` row with no closing row is a task still open;

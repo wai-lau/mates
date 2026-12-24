@@ -246,6 +246,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   hard it was: assign a completion percentage, weighed by difficulty). Give an
   escalation its share too: `mates discard N --share P`.
   and log your part with `mates log-route claude-self "<what you fixed>" "<why>" --for <task id>`.
+  A fix you make after the merge goes the same way with `--share P`: the merged row then says
+  accepted-with-fixes. A self row within a minute of a merge asks which it is (`--for none`:
+  other work).
 - `mates list` shows the panes; `mates log` the audit log. A launch opens no Qwen pane:
   `mates add` opens one when you have a task for it, and a second one only for truly
   independent parallel work; `mates remove N` closes one.
