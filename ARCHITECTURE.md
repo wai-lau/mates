@@ -471,7 +471,9 @@ reply running, and its input box is empty (`IDLE_CLOSE_S`). It changes the
 state through `session.py:update`, which re-reads it under the lock and acts
 only if the entry still has no task, and kills only if that fresh entry is still
 unused for `IDLE_CLOSE_S` (`send` and `answer` stamp `idle_since` first thing),
-so a task sent meanwhile survives. Each
+so a task sent meanwhile survives. A repo with
+no open pane is never looked up; one whose folder is gone, or that the sandbox refuses to
+mount, is passed over in one line and the watcher carries on (`_sessions_db`). Each
 close is a log line with route `pane`. The worktree stays, and `mates add`
 reopens it.
 

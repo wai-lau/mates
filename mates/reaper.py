@@ -29,6 +29,19 @@ def _newest_message_time(q, db):
     return last_reply or 0
 
 
+def _sessions_db(root):
+    """OpenCode's database for `root`, or None, with one line saying why the repo is passed over:
+    its folder is gone, or the sandbox refuses to mount it (the home folder, a secret path). It
+    ends no command: a refusal here used to end the whole watcher (the retro for 2026-12-23)."""
+    try:
+        return session.opencode_db(root)
+    except (OSError, subprocess.CalledProcessError) as e:
+        why = "the folder no longer exists" if not os.path.isdir(root) else \
+            " ".join(str(getattr(e, "stderr", None) or e).split())
+    print(f"mates reap: passed over {root}: {why}", file=sys.stderr)
+    return None
+
+
 def reap(args):
     """Close Qwen panes unused for cli.IDLE_CLOSE_S seconds."""
     p = cli._parser("reap", "mates reap [--watch]")
@@ -61,7 +74,7 @@ def reap(args):
 
     root = cli._lead_root()
     state = cli._load(root)
-    db = cli._db(root)
+    db = None  # looked up at the first open pane: a repo with none needs no database
     now = time.time()
 
     def change(n, fn):
@@ -84,6 +97,9 @@ def reap(args):
         if q.get("idle_since") is None:  # the first look at this entry starts its clock
             change(n, lambda e: e.update(idle_since=e.get("idle_since") or now))
             continue
+        db = db or _sessions_db(root)
+        if db is None:
+            return 0
         newest = _newest_message_time(q, db)
         if newest is None or now - max(q["idle_since"], newest) < cli.IDLE_CLOSE_S:
             continue
