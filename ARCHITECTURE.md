@@ -857,7 +857,9 @@ refuses unless:
 
 - a check passed (`checked_tree` is set), and for a task sent with `--check`,
   the check that passed is that same command;
-- `mates diff` ran on exactly that snapshot (`diffed_tree == checked_tree`);
+- `mates diff` ran on exactly that snapshot (`diffed_tree == checked_tree`); the refusal
+  (`review.py:why_unread`) says whether files changed since the check (and which), whether
+  parts of the diff are unread, and the commands to run in order;
 - every `owner-side`, `symlink`, `exec-bit`, `hook-path` and `runtime-input` flag
   is named whole, kind and path, in `--ack` (`guard.py:needs_ack`; a `hook-path`
   flag on a `.gitignore` needs none, since it runs nothing). By path, so one ack

@@ -73,7 +73,7 @@ def merge(args):
         cli.die(f"the check that passed ({task.get('check_cmd')}) is not the send check "
                 f"({task['send_check']}); run mates check {a.n} to re-run it")
     if task.get("diffed_tree") != checked:
-        cli.die(f"run mates diff {a.n} first: the lead must read the diff of exactly what merges")
+        cli.die(cli.review.why_unread(root, a.n, task, f"mates merge {a.n}"))
     acked = {k.strip() for k in a.ack.split(",") if k.strip()}
     # By path, not kind: one ack for an expected Makefile must not cover a surprise .envrc
     # (owner rule, 2026-12-01).

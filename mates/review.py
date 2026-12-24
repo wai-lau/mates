@@ -223,6 +223,38 @@ def _snapshot_diff(root, n, task):
     return tree, full, stat_, numstat, flags
 
 
+def why_unread(root, n, task, then):
+    """Why `then` (merge) is refused when the lead has not read the diff of the checked snapshot,
+    with the commands to run, in order. The lead's last diff may be of other files than the ones
+    checked: a merge refused with only "run mates diff first" was tried three times after a diff
+    (the retro for 2026-12-23), as the files had changed since the check."""
+    checked, seen = task["checked_tree"], task.get("diff_parts") or {}
+    try:
+        now = cli.snapshot(root, n, include.base_of(task))
+        names = [] if now == checked else git_safe(
+            root, n, "diff", "--name-only", "-z", "--no-renames", checked, now).stdout.split("\0")
+    except GitError:
+        now, names = checked, []
+    if now != checked:
+        files = [cli.shown(gitsafe.lossy(x)) for x in names if x]
+        more = f" and {len(files) - 5} more" if len(files) > 5 else ""
+        steps = [f"mates check {n}", f"mates diff {n}", then]
+        if task.get("diffed_tree") == now:  # the lead read exactly what is there now
+            del steps[1]
+        return (f"Qwen worktree {n} changed since the check ({', '.join(files[:5])}{more}), so the "
+                f"checked snapshot {checked[:12]} is not what is there now. Run, in this order: "
+                + ", ".join(steps))
+    left = [k for k in range(1, (seen.get("total") or 0) + 1) if k not in seen["seen"]]
+    if seen.get("tree") == checked and left:
+        parts = ", ".join(f"mates diff {n} --part {k}" for k in left)
+        return (f"the diff has {seen['total']} parts and you have not read every one. Nothing "
+                f"changed since the check. Run: {parts}, then {then}")
+    old = seen.get("tree")
+    return (f"run mates diff {n} first, then {then}: the lead must read the diff of exactly what "
+            f"merges. Nothing changed since the check"
+            + (f", but the diff you read was of an older snapshot, {old[:12]}" if old else ""))
+
+
 def diff(args):
     p = cli._parser("diff", "mates diff N [--part K]")
     p.add_argument("n", type=int)
