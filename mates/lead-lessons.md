@@ -19,6 +19,7 @@
 - In a refactor that moves code, comments move with it (fix any naming an old file, function or line), and the check pins what the suite cannot: each moved name reachable from its old module (an import probe), no line dropped, no owner-quote or author lines beyond base.
 - Make a check run the repo's whole lint script, as its CI would, not one tool from it; a check that ran one linter passed a change the full lint then failed, and the lead finished it by hand.
 - Make a check fail when a tool it calls is missing, and see it fail on a pane that lacks the tool; a lint wrapper printed zero warnings when its linter was absent, so a prose task merged on the grep half of its check alone.
+- When reading one piece of a repeated series shows a fault its check missed, add that fault to the check for every piece still to come. Run-on sentences got past one prose check; with sentence length added, 1 of the next 12 tasks was sent back, against 3 of the 4 before.
 
 ### Writing briefs
 
@@ -37,6 +38,7 @@
 - Log each task you do yourself when it ends, not in a batch at the end of the session: a batch puts the whole window's tokens on the first row and zero on the rest, so the cost of self work cannot be compared with a hand-off.
 - Give each log row's reason as the routing reason (visual, no check, look-only, load refused Qwen, few-line edit), not who asked for the work: a request says nothing about why the task skipped Qwen, so a retro cannot tell a fair self route from a checkable core kept off Qwen.
 - Chat work with an idle pane is a task: settle what proves it done before the first message, log its route and reason, and close it with one result per finished piece (a chapter, a file): what passed, what was redone and why, before opening the next. 143 messages in two days left none.
+- Treat each finding in a Qwen read-through as a claim: ask for the exact quote and line, drop any whose quote is not in the text, and judge the rest yourself before sending fixes. Only about half of 127 findings held up, and some quoted lines that did not exist.
 
 ### Running the panes
 
@@ -46,6 +48,7 @@
 - When a send is refused because the worktree holds unmerged work, merge or discard that work first, then send the task with its check. Moving it to chat leaves no check run, share or outcome on record; a chapter with a ready check went out as five chat messages that way.
 - When a command refuses, fix the cause its message names and confirm it is fixed before running the command again. One message to a pane that was too narrow was refused five times in under four minutes, though the refusal named the command that widens it.
 - When memory is short and the owner wants Qwen, wait in the background for lasting room rather than forcing the load at each retry; five forced loads in 48 seconds, at 3.4 to 4.0 GB free, went out while one send was retried past other refusals.
+- Keep timed CPU measurements and Qwen tasks apart: Qwen runs partly on the CPU, so each can slow the other and blur the timings. One small Qwen edit took three hours while followers ran timed comparisons for part of that time.
 
 ### Claude followers
 
@@ -55,5 +58,6 @@
 - When a follower's change is due for an independent review, put it live (deploy, release) only after that review's findings are handled; a patch deployed before its planned review was then found to drop another hold.
 - Have a follower commit its work on its own branch before it starts a long suite run, and after a crash rerun the checks on that commit before closing the row; when a machine crash hit mid-run, the committed fixes survived and only the test run was lost.
 - Run a repo's own structure, lint and test suites on a branch before paying for an independent review of it, so the review spends its tokens on judgement; one of four reviewed changes failed a structure test that a plain local run shows.
-- Close a follower's row once, after its completion notice gives the token count, and log each resumed run of the same follower as its own start; 17 second 'tokens' rows in one day doubled the closes, and resumed runs closed against an old start never held a slot.
 - When a follower start is refused, that follower does not run: close any start whose run has ended (one stale row held a slot 12 hours), then do the work yourself or send Qwen what a red check proves. A run launched anyway is in no lead's count.
+- Before launching a follower to speed something up, compare that part's share of the run time with the gain you require: a part that takes 8% can never save 10%. Two runs on such parts used 267k tokens and merged nothing.
+- Settle the measuring tool and its noise level before sending followers after speed gains, and measure each gain on the final version of the tool before accepting it; a 13% gain was accepted, then shrank to 3%, within noise, once the tool was fixed.
