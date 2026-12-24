@@ -45,6 +45,22 @@ def _warn_unchecked(a):
               'with --checked "<the check you ran>"', file=sys.stderr)
 
 
+def warn_claude_first(a, root):
+    """`--why claude-first` on new work while Claude does not come first: the retro cannot tell a
+    fair route from a habit (3 follower starts on 2026-12-23). A close keeps its start's reason, and
+    with no usage data nothing is known, so neither warns."""
+    import chat  # imported here: chat imports cli, which imports this through panes
+    import usage
+    if a.why != "claude-first" or (a.for_task and a.outcome != "started"):
+        return
+    h = usage.read(cwd=root)
+    if "why" in h or chat.claude_first(root, h):
+        return
+    print("mates: --why claude-first, but Claude does not come first here now (mates followers "
+          "says when it does); give the reason that fits: the row is logged as given",
+          file=sys.stderr)
+
+
 def _warn_back_to_back(lead_tokens):
     """A row under 30 s after the previous one; with no lead tokens of its own (0, or the cost
     fields empty), say that the previous row took the whole window."""

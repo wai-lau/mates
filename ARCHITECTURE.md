@@ -1124,7 +1124,9 @@ stderr checks, neither of which refuses the row: a row whose summary equals this
 row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint
 listing the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`,
 `few-line`, `design`, `claude-first` (the Claude-first rule while Claude usage is
-plentiful) and is recorded as `why`; the free-text reason stays. `mates log` ends
+plentiful) and is recorded as `why`; the free-text reason stays. `claude-first` on new
+work while Claude does not come first in that repo warns (`logwarn.py:warn_claude_first`).
+`mates log` ends
 with one line listing the follower `started` rows of every repo that no later row
 closes, each as its repo and id ("warrz 6710e3362ea9"), with no age limit (only
 `mates followers` keeps the 24 hour window), so a lead can close a dropped one. A
