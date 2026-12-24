@@ -285,7 +285,8 @@ on a busy pane it refuses with exit 3: run it again once the pane is idle.
 
 Proof files a check reads (probes, browser tests, golden files) go in
 `.mates/proofs/` of the lead repo, never in the worktree, so Qwen cannot edit
-them. Panes and checks read them at `$MATES_PROOFS` (mounted read-only).
+them. Panes and checks read them at `$MATES_PROOFS` (mounted read-only). A pane opened
+before that folder existed lacks it: `mates restart N`.
 
 The lessons below come from a daily Claude retro that reads the logs and the
 messages sent to Qwen (never Qwen's replies). They are advisory and never override the rules above. A lesson that

@@ -54,7 +54,8 @@ With uv: write `# lockfiles: pyproject.toml uv.lock`, then
 
 Proof files a check reads (probes, browser tests, golden files) go in
 `.mates/proofs/` of the lead repo, never in the worktree, so Qwen cannot edit
-them. Panes and checks read them at `$MATES_PROOFS`, mounted read-only.
+them. Panes and checks read them at `$MATES_PROOFS`, mounted read-only. A pane opened
+before that folder existed lacks it: `mates restart N`.
 
 A Go toolchain and the repo's modules (no Go is installed on the host, so the proxy
 supplies the toolchain itself; pin the version, and checks then run offline):

@@ -6,9 +6,11 @@
 # the Qwen panes on it.
 import time
 import uuid
+from pathlib import Path
 
 import cli
 import fsutil
+import guard
 import layout
 import logrec
 import runtime
@@ -46,6 +48,23 @@ def restart_cmd(args):
         cli._patch_task(root, a.n, q["task"]["id"], restarted_at=time.time())
     print(f"restarted Qwen pane {a.n} ({hit[0]})" + (" with its chat" if sid else ", new chat"))
     return 0
+
+
+def refuse_unmounted_proofs(root, n, pane, check):
+    """A send whose check reads the proof files is refused while the pane lacks them: a pane mounts
+    `.mates/proofs` only when the folder is there as it starts, so in one opened before it Qwen
+    found no proof script while `mates check` ran them (the retro for 2026-12-23). tmux keeps the
+    command the pane was started with."""
+    if not guard.reads_proofs(check) or not (Path(root) / ".mates" / "proofs").is_dir():
+        return
+    try:
+        started = cli._tmux_out("display", "-p", "-t", pane, "#{pane_start_command}")
+    except RuntimeError:
+        return  # unknown: the check itself still runs with the proof files
+    if "QWEN_ROOT=" in started and "QWEN_PROOFS=" not in started:
+        cli.die(f"Qwen pane {n} was opened before .mates/proofs existed, so Qwen cannot open the "
+                f"proof files this check reads. Run mates restart {n} (its chat is kept), then "
+                "send again")
 
 
 def _log_runtime(root, base, reason, h, outcome, restarted):

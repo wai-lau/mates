@@ -116,6 +116,7 @@ def send(args):
     lead = cli._lead_head(root)
     inc_base = _includes(a, root, q, lead)
     if a.check:
+        cli.restarts.refuse_unmounted_proofs(root, a.n, pane, a.check)
         panes.warn_missing_check_files(root, lead, a.check)
         try:
             # the lead's files (and the included ones): the worktree may be behind

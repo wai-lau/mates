@@ -1012,7 +1012,9 @@ venv.
 `/opt/proofs` (`$MATES_PROOFS`) in every Qwen pane and every check
 (`launch.py:qwen_cmd`, `run_check`). It lives in the lead repo, not the worktree,
 so Qwen cannot edit the proof its check reads; `bin/qwen` refuses a proofs
-folder inside the repo Qwen writes.
+folder inside the repo Qwen writes. A pane mounts the folder only if it exists when the
+pane starts, so `send` refuses a check that reads the proofs in a pane opened before
+that, and names `mates restart N` (`restarts.py:refuse_unmounted_proofs`).
 
 ### The audit log
 
