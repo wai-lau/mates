@@ -436,7 +436,7 @@ def log_route(args):
     if mine and mine[-1].get("summary") == a.summary:
         print("mates: this row's summary repeats the previous row's; log each task with its own summary",
               file=sys.stderr)
-    if a.route == "claude-subagent":
+    if a.route in ("claude-self", "claude-subagent"):  # a self row may say followers were off
         rec["followers"] = followerlog.switch_now(root)
     # the lead's work since this repo's last log line; a takeover's since the line before its Qwen
     # task closed, since the lead fixes Qwen's diff before the discard (4 rows logged 0 on 11-18)

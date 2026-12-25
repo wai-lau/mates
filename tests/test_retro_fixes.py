@@ -64,7 +64,7 @@ def test_a_follower_logs_a_start_and_a_close_that_names_it(m, monkeypatch):
     assert m.run("log-route", "claude-subagent", "one-shot, haiku", "small")[0] == 0  # nothing open
 
 
-def test_follower_rows_record_the_followers_switch(m, monkeypatch):
+def test_follower_and_self_rows_record_the_followers_switch(m, monkeypatch):
     monkeypatch.setattr(usage, "read", lambda *a, **k: {"on": False, "day": 1, "endgame": False})
     assert m.run("log-route", "claude-subagent", "survey, haiku", "wide read")[0] == 0
     assert m.log()[-1]["followers"] == {"state": "off", "day": 1}
@@ -74,8 +74,9 @@ def test_follower_rows_record_the_followers_switch(m, monkeypatch):
     monkeypatch.setattr(usage, "read", lambda *a, **k: {"on": False, "why": "no usable usage data"})
     assert m.run("log-route", "claude-subagent", "survey 3, haiku", "wide read")[0] == 0
     assert m.log()[-1]["followers"] == {"state": "off", "day": None, "why": "no usable usage data"}
+    # a self row too, since 2026-12-25: its reason may be that followers were off
     assert m.run("log-route", "claude-self", "mine", "small")[0] == 0
-    assert "followers" not in m.log()[-1]
+    assert m.log()[-1]["followers"] == {"state": "off", "day": None, "why": "no usable usage data"}
 
 
 def test_a_takeover_row_counts_the_fixes_made_before_the_discard(m):

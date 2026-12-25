@@ -19,7 +19,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "qwen_share",
           "model", "for_task",  # a follower's model; the Qwen task a takeover finishes
           "lead_input", "lead_cache_write", "lead_output",  # lead_tokens = their sum
-          "followers",  # a follower row: the `mates followers` switch and the usage day when it was logged
+          "followers",  # a follower or self row: the `mates followers` switch when it was logged
           "cause",  # a short reason for a close (escalated/failed/accepted-with-fixes)
           "lead_measure",  # how lead_tokens was measured: since the previous row, since the session began, unmeasured
           "base", "lead_moved",  # a Qwen row: the commit it was sent on; whether the lead's HEAD moved since

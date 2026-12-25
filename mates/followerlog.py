@@ -17,8 +17,8 @@ COMMON = {"the", "and", "for", "with", "from", "opus", "sonnet", "haiku", "fable
 
 
 def switch_now(root):
-    """The `mates followers` switch as a follower row records it: on, off or endgame, the day
-    (1-7) of the usage week (the retro for 11-18 could not tell whether two followers were
+    """The `mates followers` switch as a follower or self row records it: on, off or endgame, the
+    day (1-7) of the usage week (the retro for 11-18 could not tell whether two followers were
     allowed), and what lifted a rule: a project's uncap or a pace snooze (the retro for
     2026-12-23 read rows of an uncapped project as the switch contradicting itself)."""
     h = usage.read(cwd=root)
