@@ -78,6 +78,18 @@ def check_resumes(a, mine):
     a.model = a.model or first.get("model")
 
 
+def warn_unlogged_rework(mine, first_id):
+    """A reviewer is resumed because something changed since it closed. With no work logged in
+    between, say so (on 2026-12-24 a lead reworked two fixes that way and no row holds the work)."""
+    closed = mine.index(_closes(mine, first_id)[-1])
+    if any(r.get("route") in ("claude-self", "claude-subagent", "qwen") for r in mine[closed + 1:]):
+        return
+    print(f"mates: nothing is logged since follower {first_id} closed. If you reworked the change "
+          'yourself, log that too: mates log-route claude-self "<what you reworked>" "<why>" '
+          "--why few-line. This start's row now holds that work's tokens; next time log the rework "
+          "before the resumed start", file=sys.stderr)
+
+
 def _words(text):
     return set(re.findall(r"[a-z0-9#]{3,}", (text or "").lower())) - COMMON
 

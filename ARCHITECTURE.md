@@ -1162,8 +1162,9 @@ second close is refused (`followerlog.py`). A count that comes later goes into t
 row with `mates log-tokens ID N`; that, a fix after a merge and a repo added to a restart row
 (one row per boot, `repos` names every repo whose mates has started since: `boots.py`) are the
 only changes made to a logged row (`logrec.py:amend`, under the lock every append takes). A
-resumed run logs its own start with `--resumes ID` (field `resumes`), so it holds a slot. A close
-whose summary
+resumed run logs its own start with `--resumes ID` (field `resumes`), so it holds a slot; with
+nothing logged since that run closed, a reminder asks for the lead's rework. A close whose
+summary
 shares no word with its
 start's warns that it may name the wrong row. A takeover `--for` an
 escalated Qwen task prints a pointer to `discard --fixed`. A fix made after the merge is

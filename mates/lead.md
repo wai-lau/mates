@@ -160,7 +160,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   A follower done within one turn needs one plain row.
   A close without `--worker-tokens` is logged "unmeasured", and so is 0 on accepted work;
   add a count that comes later with `mates log-tokens <id> <N>`, never a second close.
-  Resuming a finished follower is a new run: log its start with `--resumes <first id>`.
+  Resuming a finished follower is a new run: log its start with `--resumes <first id>`, after a
+  `claude-self` row for what you reworked in between.
   A close without `--model` takes the start's; one naming another model warns.
 - `mates followers` and `mates log` name each open start by repo and id: close one
   whose close you dropped with `--for <id>`.

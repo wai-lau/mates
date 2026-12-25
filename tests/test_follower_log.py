@@ -96,6 +96,28 @@ def test_a_resumed_run_gets_its_own_start(m, four):
     assert _close(m, row["task_id"])[0] == 0
 
 
+def test_a_resume_with_no_work_logged_since_the_close_asks_for_the_rework(m, four):
+    """On 2026-12-24 a lead reworked two fixes between a review and its re-review: no row."""
+    tid = _started_id(m)
+    _close(m, tid)
+    code, _, err = m.run(*START, "--resumes", tid)
+    assert code == 0 and f"nothing is logged since follower {tid} closed" in err
+    again = m.log()[-1]["task_id"]
+    _close(m, again)
+    assert m.run("log-route", "claude-self", "reworked it", "r", "--why", "few-line")[0] == 0
+    code, _, err = m.run(*START, "--resumes", again)
+    assert code == 0 and "nothing is logged since" not in err
+
+
+def test_a_refused_resume_does_not_speak_of_its_row(m, four):
+    tid = _started_id(m)
+    _close(m, tid)
+    for i in range(4):
+        _old("/src/spire", f"new{i}", 1)
+    code, _, err = m.run(*START, "--resumes", tid)
+    assert code != 0 and "nothing is logged since" not in err
+
+
 def test_resumes_needs_a_start_and_a_known_id(m, four):
     assert "goes with a follower start" in m.run("log-route", "claude-self", "s", "r",
                                                  "--resumes", "x")[2]

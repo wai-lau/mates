@@ -393,6 +393,8 @@ def log_route(args):
         followerlog.check_resumes(a, mine)
     if a.route == "claude-subagent" and a.outcome == "started":
         _refuse_follower_start(a.model, root)
+    if a.resumes:  # after the refusals: it speaks of the row this start writes
+        followerlog.warn_unlogged_rework(mine, a.resumes)
     if a.route == "claude-subagent" and a.outcome != "started" and a.for_task:
         followerlog.refuse_second_close(recs, a.for_task)
         followerlog.warn_other_task(a.summary, followerlog.start_row(recs, a.for_task))
