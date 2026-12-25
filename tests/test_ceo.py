@@ -1,0 +1,175 @@
+"""The CEO session in ~/src: its overview of the chats (mates chats), opening one (mates open) and
+its launch."""
+
+# ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
+import json
+import os
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+import cli  # first: the command modules import it back
+import ceo
+import chats
+import layout
+import session
+import watch
+from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
+
+
+def test_the_overview_names_each_chat_its_state_words_and_what_waits(w, capsys):
+    w.chat("alpha", "**Shipped** the fix.\n| a | b |\n|---|---|", "busy")
+    w.chat("deep/beta", "Waiting on a yes.", "waiting", waitingFor="dialog open")
+    w.doc(
+        "alpha",
+        "# A\n\n## Open\n\n**1. Which colour?** Long text.\n\n## Offers\n\nNone.\n\n"
+        "## Your checks\n\n**2. Look at it.**\n",
+    )
+    (w.home / ".claude" / "open-items-pages.json").write_text(
+        json.dumps({str(w.src / "alpha"): {"url": "https://example.test/a"}})
+    )
+    rc, out, _ = _run(capsys, "chats")
+    assert rc == 0 and "2 chats running" in out
+    assert (
+        f"alpha  pid {os.getpid()}  alpha\n  working, for 10 min\n  last said: Shipped the fix.\n"
+        in out
+    )
+    assert "waits on Wai: Open: Which colour? Long text." in out
+    assert "waits on Wai: Your checks: Look at it." in out and "page: https://example.test/a" in out
+    assert "deep/beta\n  WAITING FOR WAI in its pane (dialog open)" in out
+
+
+def test_only_live_interactive_chats_below_src_count(w, capsys):
+    w.chat("alpha")
+    w.chat("dead", procStart="1")
+    w.chat("worker", kind="bg")
+    w.chat("outside", cwd=str(w.home))
+    w.chat("self", cwd=str(w.src))
+    assert [Path(r["cwd"]).name for r in chats.live()] == ["alpha"]
+
+
+def test_a_private_folder_shows_its_state_and_nothing_it_holds(w, capsys):
+    w.chat("vault/inner", "SECRETWORD", "busy")
+    w.doc("vault/inner", "## Open\n\n**1. SECRETWORD?**\n")
+    w.config("private", "# local\n~/src/vault\n")
+    _, out, _ = _run(capsys, "chats")
+    assert "inner" in out and "working" in out and "SECRETWORD" not in out
+    snap = watch.snapshot(time.time(), {})
+    assert "SECRETWORD" not in json.dumps(snap)
+
+
+def test_a_chats_words_reach_the_terminal_as_one_plain_line(w, capsys):
+    w.chat("alpha", "one\x1b[2J\x07\ntwo " + "x" * 500)
+    w.say("alpha", "a subagent's words", isSidechain=True)
+    _, out, _ = _run(capsys, "chats")
+    line = next(x for x in out.splitlines() if "last said:" in x)
+    assert (
+        "\x1b" not in out and "one [2J two xxx" in line and line.endswith("...") and len(line) < 270
+    )
+
+
+def test_chats_that_are_not_running_are_listed_with_what_waits(w, capsys):
+    w.doc("old", "## Offers\n\n**1. Do the thing.**\n")
+    session.save(str(w.src / "old"), session.new_state(w.src / "old"))
+    session.save(str(w.src / "gone"), session.new_state(w.src / "gone"))
+    _, out, _ = _run(capsys, "chats")
+    assert (
+        "Not running" in out
+        and "\n  old, last used 0 min ago\n    waits on Wai: Offers: Do the thing." in out
+    )
+    assert "gone" not in out
+
+
+@pytest.fixture
+def tmux(w, monkeypatch):
+    calls = []
+
+    def fake(*args):
+        calls.append(args)
+        if args[0] == "new-window":
+            w.chat("alpha", name="mates alpha")
+        return subprocess.CompletedProcess(args, 0, "main\n" if args[0] == "display" else "7\n", "")
+
+    monkeypatch.setattr(layout, "_tmux", fake)
+    monkeypatch.setenv("TMUX_PANE", "%1")
+    return calls
+
+
+def test_open_starts_the_folders_chat_in_a_new_window_and_names_it(w, tmux, capsys):
+    (w.src / "alpha").mkdir()
+    rc, out, _ = _run(capsys, "open", "alpha")
+    assert rc == 0 and "opened 'mates alpha'" in out and "tmux window 7" in out
+    assert tmux[-1][-3:] == ("-c", str(w.src / "alpha"), "exec zsh -ic claude") and "-d" in tmux[-1]
+
+
+@pytest.mark.parametrize(
+    "name, why",
+    [
+        ("nope", "no folder"),
+        (".", "not a folder inside"),
+        ("..", "not a folder inside"),
+        ("alpha/.claude/worktrees/mates-qwen-1", "worker's worktree"),
+    ],
+)
+def test_open_refuses_what_is_no_project(w, tmux, capsys, name, why):
+    (w.src / "alpha/.claude/worktrees/mates-qwen-1").mkdir(parents=True)
+    rc, _, err = _run(capsys, "open", name)
+    assert rc == 2 and why in err and not tmux
+
+
+def test_open_refuses_a_second_chat_in_a_folder(w, tmux, capsys):
+    w.chat("beta")
+    rc, _, err = _run(capsys, "open", "beta")
+    assert rc == 2 and "already has a chat, 'beta'" in err and not tmux
+
+
+def test_open_finds_a_project_by_its_last_name(w):
+    (w.src / "deep/beta").mkdir(parents=True)
+    session.save(str(w.src / "deep/beta"), session.new_state(w.src / "deep/beta"))
+    assert chats._resolve("Beta") == w.src / "deep/beta"
+
+
+def test_the_ceo_runs_no_repo_command(w, monkeypatch, capsys):
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("MATES_ROOT", str(w.src))
+    for cmd in ("add", "send", "merge", "start", "log-route"):
+        rc, _, err = _run(capsys, cmd)
+        assert rc == 2 and "message that repo's chat" in err
+    monkeypatch.delenv("MATES_ROOT")
+    monkeypatch.chdir(w.src)
+    assert "message that repo's chat" in _run(capsys, "add")[2]
+
+
+def test_src_that_is_a_repo_gets_a_lead_as_before(w):
+    assert ceo.is_root(w.src) and not ceo.is_root(w.home)
+    (w.src / ".git").mkdir()
+    assert not ceo.is_root(w.src)
+
+
+def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, capfdbinary):
+    monkeypatch.setenv("TMUX_PANE", "%1")
+    monkeypatch.setattr(layout, "_tmux", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(session, "tag_pane", lambda *a: None)
+    monkeypatch.chdir(w.src)
+
+    def launch(*args):
+        assert cli.main(["launch", *args]) == 0
+        return [a.decode() for a in capfdbinary.readouterr().out.split(b"\0")]
+
+    argv = launch()
+    assert "MATES_CEO=1" in argv and "MATES_LEAD=1" not in argv and f"MATES_ROOT={w.src}" in argv
+    assert argv[argv.index("-n") + 1] == "CEO" and argv[-3:] == ["--", ceo.FIRST, ""]
+    prompt = argv[argv.index("--append-system-prompt") + 1]
+    assert prompt.startswith("# You are the CEO") and "mates lead\n" not in prompt[:40]
+    sid = argv[argv.index("--session-id") + 1]
+    p = session.PROJECTS_DIR / session.repo_key(w.src) / f"{sid}.jsonl"
+    p.parent.mkdir(parents=True)
+    p.write_text('{"type":"custom-title","customTitle":"CEO"}\n')
+    again = launch("--lead-only")
+    assert again[again.index("--resume") + 1] == sid and ceo.FIRST in again
+    assert ceo.FIRST not in launch("--", "hello")
+    monkeypatch.setenv("MATES_RELAUNCH", "1")  # bin/mates adds its own note
+    assert "--" not in launch("--lead-only")
+    assert "--session-id" in launch("--fresh")

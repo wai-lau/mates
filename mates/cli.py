@@ -23,6 +23,8 @@ from pathlib import Path
 if __name__ == "__main__":  # panes.py imports cli: let it get this module, not a second copy
     sys.modules.setdefault("cli", sys.modules[__name__])
 
+import ceo
+import chats
 import delegate
 import feedback
 import followerlog
@@ -33,6 +35,7 @@ import landing
 import launch
 import panectl
 import panes
+import priority
 import leadrequests
 import reaper
 import restarts
@@ -41,6 +44,7 @@ import review
 import screen
 import session
 import tasklog
+import watch
 from gitsafe import GitError, git_safe
 
 IDLE_CLOSE_S = 600  # owner rule, 2026-11-27: close them more aggressively to save resources (was 30 min)
@@ -53,7 +57,9 @@ ASK_SUFFIX = ("(If any name, file or expected result above is not stated exactly
 HERE = Path(__file__).resolve().parent
 LEAD_PROMPT = (HERE / "lead.md", HERE / "lead-lessons.md")
 QWEN_LIVE = "@mates-qwen-live"  # set on a Qwen pane while its qwen runs (qwen_cmd)
-OPEN_COMMANDS = {"launch", "list", "log", "retro", "followers"}  # the rest run only from a lead (see _is_lead)
+# the rest run only from a lead (see _is_lead)
+OPEN_COMMANDS = {"launch", "list", "log", "retro", "followers", "chats", "open",
+                 "watch", "priority"}
 
 
 def die(msg, code=2):
@@ -430,7 +436,9 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "runtime": restarts.runtime_cmd, "restart": restarts.restart_cmd,
             "parallel": restarts.parallel_cmd, "reap": reaper.reap, "start": start,
             "followers": followers, "interrupt": panectl.interrupt,
-            "new": _reopening_panels(panectl.new), "feedback": feedback.feedback_cmd}
+            "new": _reopening_panels(panectl.new), "feedback": feedback.feedback_cmd,
+            "chats": chats.chats, "open": chats.open_,
+            "watch": watch.watch, "priority": priority.priority}
 
 
 def main(argv=None):
@@ -442,6 +450,7 @@ def main(argv=None):
         die(f"`mates {cmd}` runs only from a Claude session (CLAUDECODE=1) or the mates lead (MATES_LEAD=1)")
     if cmd not in COMMANDS:
         die(f"unknown command {cmd!r}")
+    ceo.refuse(cmd)
     try:
         rc = COMMANDS[cmd](args)
         leadrequests.remind(cmd not in OPEN_COMMANDS and cmd != "requests")

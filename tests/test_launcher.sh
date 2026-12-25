@@ -109,6 +109,26 @@ check "fresh launch: state saved with the lead's session id and no Qwen entry" \
 sys.exit(not (s[\"claude_session\"] and s[\"qwens\"] == []))" \
    "$HOME/.claude/mates/sessions/$K0.json"'
 
+# --- ~/src itself: the CEO, though git would name the repo around it ----------------------
+git init -q "$HOME"; mkdir -p "$HOME/src"; KC=$(printf %s "$HOME/src" | sed 's/[^A-Za-z0-9]/-/g')
+tx new-session -d -s ceo -x 200 -y 50 -c "$HOME/src" "$MATES"
+waitfor '[ "$(count src claude)" = 1 ] && [ -s "$HOME/.claude/mates/sessions/$KC.json" ]'
+check "ceo: claude runs in ~/src, not as a lead, on a new conversation" \
+  'grep -q "^src lead= root=$HOME/src key=unset sid=[0-9a-f-]\{36\} resume=$" "$T/claude.log"'
+check "ceo: titled CEO, one pane, nothing started for the repo around it" \
+  'grep -rqs "\"customTitle\":\"CEO\"" "$HOME/.claude/projects/$KC" &&
+   [ -n "$(tagged "$KC:lead")" ] &&
+   [ "$(tx list-panes -t ceo | wc -l)" = 1 ] && [ "$(count home claude)" = 0 ]'
+tx new-session -d -s ceo2 -x 200 -y 50 -c "$HOME/src" "$MATES"; sleep 1
+check "ceo: a second mates in ~/src goes to the running one" '[ "$(count src claude)" = 1 ]'
+CSID=$(sed -n 's/^src .* sid=\([^ ]*\) .*/\1/p' "$T/claude.log")
+echo 0 > "$T/ctl/src.quit"; waitfor '[ -z "$(tagged "$KC:lead")" ]'
+tx new-session -d -s ceo3 -x 200 -y 50 -c "$HOME/src" "$MATES"
+waitfor '[ "$(count src claude)" = 2 ]'
+check "ceo: started again, it resumes its conversation" \
+  'grep -q "^src .* resume=$CSID$" "$T/claude.log"'
+rm -rf "$HOME/.git"
+
 # --- test_one_pane_window_reused (a restore: the pane holding an open task comes back) ------
 mkrepo r1; K1=$(key r1); seedq r1
 tx new-session -d -s t1 -x 200 -y 50 -c "$T/r1" "$MATES"

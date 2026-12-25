@@ -4,6 +4,8 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-24 | `claude` or `mates` in the folder of repos itself starts one CEO session that manages the chats of the folders in it: it watches what they produce, shares out resources, tokens included, by the owner's order of projects, routes work to them and brings her what waits on her. | One place to see and steer every project |
+| 2026-12-24 | The order acts by itself on new Claude followers only. A chat's own turns, CPU and long runs are settled by the CEO's messages; it never approves in the owner's name, and never blocks, stops or types into a chat. | The owner may be the one talking in that chat; a wrong call then costs a question and not lost work |
 | 2026-12-24 | New offers for mates are built without asking; one that could backfire (loosens a guard, deletes data, reaches another repo, is hard to undo) waits. | The owner takes them all; only a risk needs a look |
 | 2026-12-24 | `owner-quote` needs a credit beside the quote, not the name alone; a repo may list its generated reports, which lifts only `unnamed-file`. | Flags on nearly every prose task hid real ones |
 | 2026-12-24 | A fix made after a merge changes the merged row to accepted-with-fixes with a new share. | Three tasks read as all Qwen's work after the lead corrected them |

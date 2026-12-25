@@ -19,6 +19,7 @@ import gitsafe
 import layout
 import logrec
 import logwarn
+import priority
 import session
 import takeover
 import usage
@@ -260,12 +261,14 @@ def _open_followers(rows):
 FOLLOWER_START_MAX_AGE_S = 24 * 3600
 
 
-def follower_slots(h, now=None):
+def follower_slots(h, now=None, root=None):
     """`h` (usage.read) less the followers still open in EVERY repo. `open` is {repo name: [row
     id, ...]} of follower rows started in the last day and not closed; `max` is the switch's
     own number and
     `followers` what is left of it, never below 0 (the retro for 12-07: 8 followers were open
-    across three repos against a max of 4, as each lead counted only its own)."""
+    across three repos against a max of 4, as each lead counted only its own). For repo `root`,
+    `kept` names the projects above it in the owner's order that a slot is kept for, and
+    `over_share` says why it gets none when it is over its share of the usage (priority.py)."""
     now = time.time() if now is None else now
     rows = logrec.open_followers(_records() or [], since=now - FOLLOWER_START_MAX_AGE_S)
     ids = {}
@@ -274,7 +277,11 @@ def follower_slots(h, now=None):
     h = dict(h, open=dict(sorted(ids.items(), key=lambda kv: (-len(kv[1]), kv[0]))))
     if h.get("followers") is not None:
         h["max"] = h["followers"]
-        h["followers"] = max(0, h["max"] - len(rows))
+        h["kept"] = priority.kept_for(root, {r.get("repo") or "/" for r in rows})
+        h["followers"] = max(0, h["max"] - len(rows) - len(h["kept"]))
+        h["over_share"] = priority.follower_block(root) if h["followers"] else None
+        if h["over_share"]:
+            h["followers"] = 0
     return h
 
 
@@ -284,7 +291,7 @@ def _refuse_follower_start(model, root):
     if not model:
         cli.die("a follower start needs --model NAME (the follower's model, such as haiku, "
                 "sonnet or opus); nothing logged")
-    slots = follower_slots(usage.read(cwd=root))
+    slots = follower_slots(usage.read(cwd=root), root=root)
     why = usage.closed_why(slots)
     if why is not None:
         # only when open starts hold the slots does closing a finished one help

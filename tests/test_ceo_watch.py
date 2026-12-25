@@ -1,0 +1,142 @@
+"""The CEO's one wait for news from the chats (mates watch)."""
+
+# ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
+import os
+import time
+
+import pytest
+
+import cli
+import watch
+from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
+from test_ceo_priority import _used
+
+
+def _seen(w):
+    return watch._merged({}, watch.snapshot(time.time(), {}))
+
+
+def _news(w, seen, over=()):
+    now = time.time()
+    return watch.news(seen, watch.snapshot(now, {}), now, over)
+
+
+def test_a_finished_turn_and_a_new_item_are_news_once(w):
+    w.chat("alpha", "First.")
+    seen = _seen(w)
+    assert _news(w, seen) == []
+    w.say("alpha", "Second.")
+    w.doc("alpha", "## Open\n\n**1. Pick one?**\n")
+    lines = [x for _, x in _news(w, seen)]
+    assert (
+        len(lines) == 2
+        and lines[0].endswith("finished a turn: Second.")
+        and "Open: Pick one?" in lines[1]
+    )
+    assert _news(w, _seen(w)) == []
+
+
+def test_a_chat_in_mid_turn_is_no_news_and_keeps_its_last_words(w):
+    w.chat("alpha", "First.")
+    seen = _seen(w)
+    w.chat("alpha", "Half way", "busy")
+    snap = watch.snapshot(time.time(), {})
+    assert watch.news(seen, snap, time.time()) == []
+    sid = next(iter(seen))
+    assert watch._merged(seen, snap)[sid]["said"] == seen[sid]["said"] is not None
+
+
+def test_a_question_on_screen_is_urgent_after_a_minute(w):
+    w.chat("alpha")
+    seen = _seen(w)
+    w.chat("alpha", None, "waiting", since=5)
+    assert _news(w, seen) == []
+    w.chat("alpha", None, "waiting", since=90)
+    assert [(u, "WAITING FOR WAI" in x) for u, x in _news(w, seen)] == [(True, True)]
+    assert _news(w, _seen(w)) == []
+
+
+def test_a_long_silent_turn_is_perhaps_stuck(w):
+    w.chat("alpha", "Go.", "busy")
+    seen = _seen(w)
+    p = w.say("alpha")
+    os.utime(p, (time.time() - 3600,) * 2)
+    assert "perhaps stuck" in _news(w, seen)[0][1]
+
+
+def test_a_restart_is_not_an_end(w):
+    w.chat("alpha")
+    w.chat("beta")
+    seen, gone = _seen(w), {}
+    w.end("alpha")
+    snap = watch.snapshot(time.time(), {})
+    assert watch.ended(seen, snap, 1000, gone) == [] and len(gone) == 1
+    over = watch.ended(seen, snap, 1000 + watch.GONE_S, gone)
+    assert len(over) == 1 and "alpha" in _news(w, seen, over)[0][1] and _news(w, seen, over)[0][0]
+    w.chat("alpha")
+    assert watch.ended(seen, watch.snapshot(time.time(), {}), 2000, gone) == [] and gone == {}
+
+
+@pytest.fixture
+def waiting(w, monkeypatch):
+    """A watch whose sleeps run `steps` in turn, on a clock that moves a minute a sleep."""
+    steps, clock = [], [time.time()]
+    monkeypatch.setenv("MATES_CEO", "1")
+    monkeypatch.setattr(cli, "_claude_pid", lambda: 42)
+
+    def sleep(_):
+        clock[0] += 60
+        assert steps, "the watch did not end"
+        steps.pop(0)()
+
+    monkeypatch.setattr(watch.time, "sleep", sleep)
+    monkeypatch.setattr(watch.time, "time", lambda: clock[0])
+    return steps
+
+
+def test_the_watch_gathers_news_then_ends_and_does_not_repeat_it(w, waiting, capsys):
+    w.chat("alpha", "First.")
+    waiting += [
+        lambda: w.say("alpha", "Second."),
+        *[lambda: None] * 9,
+        lambda: w.say("alpha", "Third."),
+        lambda: None,
+    ]
+    rc, out, _ = _run(capsys, "watch", "--every", "10")
+    assert rc == 0 and "finished a turn: Third." in out and len(waiting) <= 1
+    waiting[:] = [lambda: None, lambda: w.end("alpha"), lambda: None, lambda: None, lambda: None]
+    rc, out, _ = _run(capsys, "watch")
+    assert rc == 0 and "has ended" in out and "Third" not in out
+
+
+def test_a_project_over_its_share_is_news_once_in_a_while(w, waiting, monkeypatch, capsys):
+    w.chat("top", status="busy")
+    w.config("priorities", f"{w.src}/top\t60\n{w.src}/low\t20\n")
+    _used(monkeypatch, w, top=30, low=70)
+    waiting += [lambda: None] * 11
+    rc, out, _ = _run(capsys, "watch")
+    assert (
+        rc == 0 and "low is over its share: 70% of the last day's Claude usage against 20%" in out
+    )
+    now = watch.time.time()
+    assert watch._over_shares(now) == {} and len(watch._over_shares(now + watch.OVER_AGAIN_S)) == 1
+
+
+def test_the_overview_counts_as_read_for_the_ceo_only(w, monkeypatch, capsys):
+    w.chat("alpha")
+    _run(capsys, "chats")
+    assert watch._load_seen() == {}
+    monkeypatch.setenv("MATES_CEO", "1")
+    _run(capsys, "chats")
+    assert len(watch._load_seen()) == 1
+
+
+def test_no_watch_outlives_its_claude_or_a_newer_watch(w, waiting, monkeypatch, capsys):
+    w.chat("alpha")
+    waiting.append(lambda: watch._file("ceo-watch.pid").write_text("1"))
+    rc, out, _ = _run(capsys, "watch")
+    assert rc == 1 and "newer" in out
+    waiting.append(lambda: monkeypatch.setattr(cli, "_claude_pid", lambda: None))
+    assert _run(capsys, "watch")[0] == 1
+    monkeypatch.delenv("MATES_CEO")
+    assert _run(capsys, "watch")[0] == 2

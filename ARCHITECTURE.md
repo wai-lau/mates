@@ -366,6 +366,47 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `requests` | no | show, or with `--clear` clear, what hand-launched Qwens asked of the lead | `leadrequests.py:requests_cmd` |
 | `followers` | yes | whether Claude subagents may run now | `launch.py:followers` |
 | `retro` | yes | the daily retro | `retro.py:main` |
+| `chats` | yes | every chat running below `~/src`, its last words, what waits on Wai | `chats.py:chats` |
+| `open FOLDER` | yes | start a project's chat in a new tmux window | `chats.py:open_` |
+| `priority` | yes | show who uses what in Wai's order of projects, or save an order | `priority.py:priority` |
+| `watch` | the CEO only | wait until the chats have news, print it | `watch.py:watch` |
+
+### The CEO session
+
+`claude` or `mates` in `~/src` itself starts one Claude session that manages the
+chats of the folders in it (owner rule, 2026-12-24). `bin/mates` picks it when the
+folder is `~/src` and not a repo (git would name the dotfiles repo around it), and
+`launch` hands over to `ceo.py:start`: the prompt is `mates/ceo.md`, `MATES_CEO=1`
+is set and `MATES_LEAD` is not, and there is no Qwen pane, reaper or audit row. It
+is found, resumed and restarted like a lead. Commands that work on one repo refuse
+there (`ceo.py:refuse`).
+
+- **Seeing the chats**: `chats.py` reads Claude Code's session records
+  (`~/.claude/sessions`), the last 1 MB of each transcript and each open-items
+  doc. No chat is asked, so it costs them nothing.
+- **News**: `watch.py` looks every 10 s and exits on news. A chat that waits for
+  Wai in its pane or has ended counts at once; finished turns, new items, long
+  silent turns and overused shares are gathered for 10 minutes. What was
+  reported is in `~/.claude/mates/ceo-seen.json`. It ends with the claude that
+  started it.
+- **Wai's order**: `~/.config/mates/priorities`, one folder a line, highest
+  first, each with its share of the Claude usage in % if she gave one. Only the
+  CEO or Wai's own shell writes it.
+- **Claude followers**: `panes.py:follower_slots` keeps a slot for each higher
+  project whose chat is working and has no follower open
+  (`priority.py:kept_for`), and gives none to a project over its share while one
+  under its share is working (`priority.py:follower_block`). With no order saved
+  nothing changes.
+- **Token shares**: the last day's replies in every transcript below `~/src`,
+  subagents included, priced so that models compare
+  (`priority.py:usage_by_project`).
+- **A chat's own turns, CPU, memory, long runs**: by message only: the CEO asks
+  a chat to use less; it never blocks, stops or slows another chat.
+- **Private folders**: `~/.config/mates/private`, one path a line: state only,
+  no transcript or doc is read.
+
+A message from the CEO is a teammate's, never Wai's approval: a permission prompt or
+a risky yes is still hers to give in the chat that asks.
 
 ### The tmux layout and pane tags
 

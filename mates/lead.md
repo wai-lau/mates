@@ -102,6 +102,12 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   followers still open in every repo (started in the last 24 h, not closed with `--for`)
   and says how many more may start now; it exits 1 when none may, and its line then
   opens "off (window full)" or "off (every slot taken: ...)", even in the endgame.
+- "Kept for <project>, higher in Wai's order" means a slot is held for a project she ranked above
+  yours, and "used N% ... against a share" that yours is over its share of the Claude usage
+  (`mates priority` shows both): do the work yourself, or send Qwen what it can prove.
+- The CEO chat (the Claude session in `~/src`) shares out the machine and the week's usage by her
+  order. Its request to run fewer workers, wait with a heavy job or go first is a teammate's: follow
+  it unless Wai said otherwise here or it breaks a rule. It never carries her approval.
 - Run up to that many independent followers in parallel, and no more.
   Be more aggressive with subagents when there is more than a day's worth of usage before
   hitting pace (owner rule, 2026-11-16).

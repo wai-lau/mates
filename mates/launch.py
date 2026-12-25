@@ -217,7 +217,7 @@ def _pane_theme():
     return theme
 
 
-def _claude_argv(root, session_args, claude_args):
+def _claude_argv(root, session_args, claude_args, role="MATES_LEAD=1", prompt=None):
     # Prompt bar = title colour: bin/mates names a theme of its own (MATES_PANE_THEME, like the
     # claude() wrapper in ~/.zshrc does), which ~/.claude/statusline-command.sh recolours.
     theme = _pane_theme()
@@ -226,9 +226,9 @@ def _claude_argv(root, session_args, claude_args):
     # holes" step after hours (Spire, 2026-11-18, exit 139: mi_page_holes_madvisable from the
     # mimalloc scavenger); Bun's mimalloc 3.6.0 reads this switch, and it turns off only that step
     # (Wai said yes to trying it). bin/mates still resumes a lead that crashes.
-    return ["env", "-u", "ANTHROPIC_API_KEY", "MATES_LEAD=1", f"MATES_ROOT={root}", "MIMALLOC_PURGE_HOLES=0",
+    return ["env", "-u", "ANTHROPIC_API_KEY", role, f"MATES_ROOT={root}", "MIMALLOC_PURGE_HOLES=0",
             cli._claude(), *settings,
-            *session_args, "--append-system-prompt", _lead_prompt(), *claude_args]
+            *session_args, "--append-system-prompt", prompt or _lead_prompt(), *claude_args]
 
 
 def _root():
@@ -349,7 +349,8 @@ def followers(args):
     import panes
     import usage
     cli._parser("followers", "mates followers").parse_args(args)
-    h = panes.follower_slots(usage.read(cwd=os.environ.get("MATES_ROOT")))
+    root = os.environ.get("MATES_ROOT")
+    h = panes.follower_slots(usage.read(cwd=root), root=root)
     print(usage.report(h))
     return 0 if h["on"] and h.get("followers", 0) > 0 else 1
 
@@ -404,6 +405,9 @@ def _drop_open_tasks(root, old, warnings):
 
 
 def launch(args):
+    import ceo
+    if ceo.is_root(os.getcwd()):
+        return ceo.start(args)
     fresh, lead_only, claude_args = _parse_launch(args)
     lead = os.environ.get("TMUX_PANE") or cli.die("launch runs in the lead's tmux pane (start it with bin/mates)")
     root = _root()

@@ -10,6 +10,10 @@
 #       it opens a tmux session; in a window with other panes, a new window.
 #   mates <command> ...   the lead's tools (mates/cli.py); most run only from a Claude session
 #   mates start           make this Claude session (started as plain claude, in tmux) the lead
+#   In ~/src itself (the folder of repos, not a repo): the CEO, one Claude that manages the chats
+#   of the folders in it (mates/ceo.md), with no Qwen pane.
+#   mates chats           every chat running in ~/src, what each last said, what waits on Wai
+#   mates open <folder>   start the chat of a folder in ~/src in a new tmux window
 #
 # env: MATES_CLAUDE (default claude), MATES_QWEN (default the qwen next to this script)
 set -uo pipefail
@@ -23,7 +27,7 @@ for f in "$CLI" "$MATES_DIR/session.py"; do
 done
 die() { echo "mates: $*" >&2; exit 1; }
 
-case "${1:-}" in -h|--help) sed -n '2,14p' "$SELF"; exit 0 ;; esac
+case "${1:-}" in -h|--help) sed -n '2,19p' "$SELF"; exit 0 ;; esac
 
 # Never from a Qwen worktree: its files (CLAUDE.md, .claude/settings.json hooks) are Qwen's,
 # and mates or claude started there would run them as Wai. Checked on the path before git runs.
@@ -34,8 +38,13 @@ not_qwen "$(pwd -P)" || die "$QWEN_REFUSAL"
 # (through `qwen opencode-dir`), never the folder it ran from:
 # it runs anywhere (the systemd timer starts it in the home folder, git repo or not).
 [ "${1:-}" = retro ] && exec python3 "$CLI" "$@"
-ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repo"
-GITDIR=$(git rev-parse --absolute-git-dir 2>/dev/null) || die "not in a git repo"
+SRC=$(readlink -f "${MATES_SRC:-$HOME/src}")
+if [ "$(pwd -P)" = "$SRC" ] && [ ! -e .git ]; then
+  ROOT=$SRC GITDIR=$SRC  # the CEO's folder: git would name the repo around it (the dotfiles at ~)
+else
+  ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repo"
+  GITDIR=$(git rev-parse --absolute-git-dir 2>/dev/null) || die "not in a git repo"
+fi
 not_qwen "$ROOT" || die "$QWEN_REFUSAL"
 case "$GITDIR/" in */worktrees/mates-qwen-*/*) die "$QWEN_REFUSAL" ;; esac
 
@@ -145,7 +154,9 @@ run_lead() { # this pane becomes the lead: cli.py starts the Qwen panes, then cl
     fi
     reset_term
     out=$(mktemp) || break
-    python3 "$CLI" launch --lead-only > "$out" || { rm -f "$out"; echo "mates: relaunch failed; a shell instead" >&2; break; }
+    MATES_RELAUNCH=1 python3 "$CLI" launch --lead-only > "$out" || {
+      rm -f "$out"; echo "mates: relaunch failed; a shell instead" >&2; break
+    }
     mapfile -d '' -t argv < "$out"; rm -f "$out"
     [ -z "$sid" ] || for i in "${!argv[@]}"; do  # resume exactly the conversation /restart named
       case "${argv[$i]}" in --resume|--session-id) argv[i]=--resume; argv[i+1]=$sid ;; esac

@@ -190,7 +190,12 @@ def _slots(h):
         return f"up to {h['followers']} at once"
     if h["max"] >= NO_LIMIT:
         return f"any number may start now (no limit at full room; {_opened(h)})"
-    return f"{h['followers']} more may start now (up to {h['max']} at once; {_opened(h)})"
+    return f"{h['followers']} more may start now (up to {h['max']} at once; {_opened(h)}{_kept(h)})"
+
+
+def _kept(h):
+    """Which projects a slot is kept for, higher in the owner's order (priority.kept_for)."""
+    return f"; kept for {', '.join(h['kept'])}, higher in Wai's order" if h.get("kept") else ""
 
 
 def closed_why(h):
@@ -201,8 +206,10 @@ def closed_why(h):
         return h["why"]
     if h.get("followers"):
         return None
+    if h.get("over_share"):
+        return h["over_share"]
     if h.get("on"):
-        return f"every slot taken: {_opened(h)}"
+        return f"every slot taken: {_opened(h)}{_kept(h)}"
     if h.get("day") == 1 and not h.get("endgame") and not h.get("uncapped_until"):
         return "day 1 of the week has none"
     if "used" not in h:
