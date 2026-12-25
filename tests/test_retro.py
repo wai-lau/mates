@@ -318,11 +318,18 @@ def test_groups_must_be_a_list(rt):
     assert code == 1 and "not a list" in err
 
 
-def _transcript(tmp_path, monkeypatch, repo, stamps):
+def _reply(ts, tokens=3000):
+    """A lead's reply as Claude Code writes it: on two lines, the usage on both."""
+    line = json.dumps({"type": "assistant", "timestamp": ts,
+                       "message": {"id": ts, "usage": {"output_tokens": tokens}}}) + "\n"
+    return line * 2
+
+
+def _transcript(tmp_path, monkeypatch, repo, stamps, tokens=3000):
     monkeypatch.setattr(session, "PROJECTS_DIR", tmp_path / "projects")
     d = tmp_path / "projects" / session.repo_key(repo)
     d.mkdir(parents=True)
-    (d / "sid.jsonl").write_text("".join(json.dumps({"type": "assistant", "timestamp": t}) + "\n" for t in stamps))
+    (d / "sid.jsonl").write_text("".join(_reply(t, tokens) for t in stamps))
 
 
 def test_retro_flags_a_log_gap_while_the_lead_was_active(rt, tmp_path, monkeypatch):
@@ -333,7 +340,8 @@ def test_retro_flags_a_log_gap_while_the_lead_was_active(rt, tmp_path, monkeypat
     _transcript(tmp_path, monkeypatch, repo, ["2026-11-19T05:00:00.000Z", "2026-11-19T13:50:00.000Z"])
     assert rt.run("--date", "2026-11-19")[0] == 0
     stdin = rt.calls()[0]["stdin"]
-    assert "widget: no log rows 02:00-14:00 (12.0 h) while the lead was active" in stdin
+    assert ("widget: no log rows 02:00-14:00 (12.0 h), in which the lead was active for 2 min "
+            "and wrote 6k tokens") in stdin
     assert stdin.count("no log rows") == 1
 
 
@@ -342,11 +350,21 @@ def test_a_gap_with_a_restart_in_it_says_so(rt, tmp_path, monkeypatch):
     repo = "/home/x/src/widget"
     rt.line("2026-11-19", repo=repo, ts="2026-11-19T02:00:00Z")
     rt.line("2026-11-19", repo=repo, ts="2026-11-19T14:00:00Z")
-    rt.line("2026-11-19", repo=repo, ts="2026-11-19T05:30:00Z", route="pane", event="restart")
-    _transcript(tmp_path, monkeypatch, repo, ["2026-11-19T05:00:00.000Z"])
+    for other in ("/home/x/src/other", "/home/x/src/third"):  # the machine's, whoever logged it
+        rt.line("2026-11-19", repo=other, ts="2026-11-19T05:30:00Z", route="pane", event="restart")
+    _transcript(tmp_path, monkeypatch, repo, ["2026-11-19T05:00:00.000Z"], 8000)
     assert rt.run("--date", "2026-11-19")[0] == 0
-    assert ("widget: no log rows 02:00-14:00 (12.0 h) while the lead was active; the machine "
-            "restarted at 05:30") in rt.calls()[0]["stdin"]
+    assert ("widget: no log rows 02:00-14:00 (12.0 h), in which the lead was active for 1 min and "
+            "wrote 8k tokens; the machine restarted at 05:30") in rt.calls()[0]["stdin"]
+
+
+def test_an_open_session_that_did_next_to_nothing_is_no_gap(rt, tmp_path, monkeypatch):
+    """The retro for 12-24: 24 h "while the lead was active" for sessions with one short reply."""
+    repo = "/home/x/src/widget"
+    rt.line("2026-11-19", repo=repo, ts="2026-11-19T02:00:00Z")
+    _transcript(tmp_path, monkeypatch, repo, ["2026-11-19T05:00:00.000Z"], 4600)
+    assert rt.run("--date", "2026-11-19")[0] == 0
+    assert "no log rows" not in rt.calls()[0]["stdin"]
 
 
 def test_retro_does_not_flag_a_gap_the_lead_was_idle(rt, tmp_path, monkeypatch):
@@ -365,10 +383,10 @@ def test_the_day_before_the_first_row_counts_and_mates_own_rows_do_not(rt, tmp_p
     repo = "/home/x/src/widget"
     rt.line("2026-11-19", repo=repo, ts="2026-11-19T22:23:00Z")
     rt.line("2026-11-19", repo=repo, ts="2026-11-19T12:00:00Z", route="pane", event="idle-close")
-    _transcript(tmp_path, monkeypatch, repo, ["2026-11-19T12:30:00.000Z"])
+    _transcript(tmp_path, monkeypatch, repo, ["2026-11-19T12:30:00.000Z"], 9000)
     assert rt.run("--date", "2026-11-19")[0] == 0
     stdin = rt.calls()[0]["stdin"]
-    assert "widget: no log rows 00:00-22:23 (22.4 h) while the lead was active" in stdin
+    assert "widget: no log rows 00:00-22:23 (22.4 h), in which the lead was active" in stdin
 
 
 def test_a_lead_with_no_row_all_day_is_listed(rt, tmp_path, monkeypatch):
@@ -386,9 +404,8 @@ def test_a_lead_with_no_row_all_day_is_listed(rt, tmp_path, monkeypatch):
     for root, sid in ((str(quiet), "sid"), (str(plain), "other"), (gone, "sid")):
         d = tmp_path / "projects" / session.repo_key(root)
         d.mkdir(parents=True)
-        stamp = json.dumps({"timestamp": "2026-11-19T09:00:00.000Z"})
-        (d / f"{sid}.jsonl").write_text(stamp + "\n")
+        (d / f"{sid}.jsonl").write_text(_reply("2026-11-19T09:00:00.000Z", 9000))
     assert rt.run("--date", "2026-11-19")[0] == 0
     stdin = rt.calls()[0]["stdin"]
-    assert "quiet: no log rows 00:00-24:00 (24.0 h) while the lead was active" in stdin
+    assert "quiet: no log rows 00:00-24:00 (24.0 h), in which the lead was active" in stdin
     assert "plain:" not in stdin and "gone:" not in stdin

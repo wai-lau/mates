@@ -8,6 +8,9 @@ from pathlib import Path
 import session
 
 GAP_HOURS = 4
+# A stretch with less output than this is an open session, not unlogged work: on 2026-12-23 and 24
+# the idle ones had 443 to 4,608 tokens and the rest 16,936 and up.
+IDLE_TOKENS = 5000
 
 
 def _stamp(ts):
@@ -17,28 +20,32 @@ def _stamp(ts):
         return None
 
 
-def _lead_times(repo, only=None, since=0):
-    """Epoch times of every message in the repo's lead transcripts (~/.claude/projects/<key>/);
-    with `only`, that one session's. Files last written before `since` are skipped unread."""
-    times = []
+def _lead_work(repo, only=None, since=0):
+    """[(epoch, output tokens)] of every reply in the repo's lead transcripts
+    (~/.claude/projects/<key>/); with `only`, that one session's. A reply is written on several
+    lines with the same id: counted once, at its largest count. Files last written before `since`
+    are skipped unread."""
+    replies = {}
     for f in (session.PROJECTS_DIR / session.repo_key(repo)).glob(f"{only or '*'}.jsonl"):
         try:
             if f.stat().st_mtime < since:
                 continue
             with open(f, encoding="utf-8", errors="replace") as fh:
                 for line in fh:
-                    if '"timestamp"' not in line:
+                    if '"usage"' not in line:
                         continue
                     try:
                         d = json.loads(line)
-                    except ValueError:
+                        msg = d["message"]
+                        t, mid, n = _stamp(d["timestamp"]), msg["id"], msg["usage"]["output_tokens"]
+                    except (ValueError, KeyError, TypeError):
                         continue
-                    t = _stamp(d.get("timestamp")) if isinstance(d, dict) else None
-                    if t is not None:
-                        times.append(t)
+                    if t is not None and isinstance(n, int):
+                        at, most = replies.get(mid, (t, 0))
+                        replies[mid] = (at, max(most, n))
         except OSError:
             continue
-    return times
+    return list(replies.values())
 
 
 AUTO_EVENTS = {"restart", "idle-close", "windows-unload"}  # mates' own rows, not the lead's work
@@ -62,15 +69,17 @@ def _lead_repos():
 
 def gap_lines(lines, day=None):
     """One line per stretch over GAP_HOURS between two log rows of a repo (same day) in which the
-    repo's lead conversation still has messages: the lead worked and logged nothing. With `day`
+    repo's lead wrote at least IDLE_TOKENS: the lead worked and logged nothing. Each line says how
+    much: the minutes with a reply in them, and the tokens written. With `day`
     (UTC), the stretches from the day's start to the first row and from the last row to its end
     count too, and so does every repo with mates state but no row that day. Rows mates writes by
-    itself (a restart, an idle close, an unload) are not the lead's work."""
-    by_repo, boots = {}, {}
+    itself (a restart, an idle close, an unload) are not the lead's work; a restart is the whole
+    machine's, whichever repo's row it is."""
+    by_repo, boots = {}, set()
     for r in lines:
         t = _stamp(r.get("ts"))
         if t is not None and r.get("event") == "restart":  # downtime, not a sign of logged work
-            boots.setdefault(r.get("repo"), []).append(t)
+            boots.add(t)
         elif t is not None and r.get("repo") and r.get("event") not in AUTO_EVENTS:
             by_repo.setdefault(r["repo"], []).append(t)
     edges, only, start = [], {}, 0
@@ -83,20 +92,23 @@ def gap_lines(lines, day=None):
     out = []
     for repo, rows in sorted(by_repo.items()):
         ts = sorted(rows + edges)
-        active = None
+        work = None
         for a, b in itertools.pairwise(ts):
             if b - a <= GAP_HOURS * 3600:
                 continue
-            if active is None:
-                active = _lead_times(repo, only.get(repo), start)
-            if any(a < t < b for t in active):
+            if work is None:
+                work = _lead_work(repo, only.get(repo), start)
+            done = [(t, n) for t, n in work if a < t < b]
+            tokens = sum(n for _, n in done)
+            if tokens >= IDLE_TOKENS:
+                minutes = len({t // 60 for t, _ in done})
                 def hm(x):
                     if edges and x == edges[1]:
                         return "24:00"
                     return time.strftime("%H:%M", time.gmtime(x))
                 out.append(f"{Path(repo).name}: no log rows {hm(a)}-{hm(b)} "
-                           f"({(b - a) / 3600:.1f} h) "
-                           "while the lead was active"
+                           f"({(b - a) / 3600:.1f} h), in which the lead was active for "
+                           f"{minutes} min and wrote {tokens / 1000:.0f}k tokens"
                            + "".join(f"; the machine restarted at {hm(t)}"
-                                     for t in sorted(boots.get(repo, [])) if a < t < b))
+                                     for t in sorted(boots) if a < t < b))
     return out
