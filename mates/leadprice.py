@@ -11,8 +11,9 @@ import os
 import tempfile
 from pathlib import Path
 
-# $ per million tokens: (input, output, cache read). Anthropic's list prices, as of 2026-11-03.
+# $ per million tokens: (input, output, cache read). Anthropic's list prices, as of 2026-12-10.
 PRICES = {
+    "claude-opus-5-6": (4.0, 20.0, 0.20), "claude-sonnet-5-6": (2.0, 10.0, 0.10),
     "claude-fable-5-2": (8.0, 40.0, 0.20), "claude-mythos-5-2": (8.0, 40.0, 0.20),
     "claude-fable-5-1": (10.0, 50.0, 1.00), "claude-fable-5": (10.0, 50.0, 1.00),
     "claude-opus-5-5": (4.0, 20.0, 0.20), "claude-opus-5": (5.0, 25.0, 0.50),
