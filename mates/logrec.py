@@ -33,6 +33,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "tokens_why",  # a follower close with no token count: why there is none
           "panes_in_use", "cut_off",  # a windows-unload row: the panes it affected; a reply cut off
           "reply_s",  # an interrupt row: seconds since the lead's last message to the pane
+          "repos",  # a restart row: every repo whose mates has started since that boot
           "back_to_back",  # true: 0 lead tokens, as the row under 30 s before took the window
           "chat_messages",  # a chat-result row: the messages sent since the pane's last one
           "why")  # the routing reason from a short list (panes.py:WHY)
@@ -71,10 +72,12 @@ def _locked(path):
         yield
 
 
-def amend(path, pick, fields, drop=()):
+def amend(path, pick, fields, drop=(), new=None):
     """Change one row in place: `pick` gets every row and returns the one to change (or raises);
-    `fields` are set on it and the keys in `drop` removed. Other lines keep their bytes, one that
-    does not parse too. The file is replaced whole, so a crash leaves the old one or the new one."""
+    `fields` (or what it returns for that row) are set on it and the keys in `drop` removed. When
+    `pick` returns None, the row `new` is added, under the same lock, so commands that run at once
+    add it only once. Other lines keep their bytes, one that does not parse too. The file is
+    replaced whole, so a crash leaves the old one or the new one."""
     path = os.path.realpath(path)
     with _locked(path):
         lines = Path(path).read_bytes().splitlines(keepends=True)
@@ -84,8 +87,17 @@ def amend(path, pick, fields, drop=()):
                 if isinstance(r := json.loads(line), dict):
                     rows.append((i, r))
         row = pick([r for _, r in rows])
-        at = next(i for i, r in rows if r is row)
-        new = {k: v for k, v in row.items() if k not in drop} | fields
+        if row is None and new is None:
+            raise LookupError("no such row, and none to add")
+        if row is None:
+            at = len(lines)
+            lines.append(b"")
+            if at and not lines[at - 1].endswith(b"\n"):
+                lines[at - 1] += b"\n"
+        else:
+            at = next(i for i, r in rows if r is row)
+            new = {k: v for k, v in row.items() if k not in drop}
+            new |= fields(row) if callable(fields) else fields
         lines[at] = (json.dumps(validate(new), sort_keys=True) + "\n").encode()
         tmp = f"{path}.{os.getpid()}.tmp"
         try:

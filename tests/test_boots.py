@@ -1,5 +1,6 @@
-"""One log row per machine restart and repo, written when mates next starts there (offer of
-2026-12-16: a blue screen looked like 9.5 h of unlogged work)."""
+"""One log row per machine restart, written when mates next starts anywhere (offer of 2026-12-16:
+a blue screen looked like 9.5 h of unlogged work); the repos that start later join it."""
+import threading
 import time
 
 import pytest
@@ -40,12 +41,36 @@ def test_a_restart_since_the_last_row_is_logged_once(m):
     assert logrec.epoch(r["ts"]) == BOOT  # dated at the boot, not at mates' start
 
 
-def test_each_repo_gets_its_own_row(m):
+def test_one_boot_is_one_row_however_many_repos_start_at_once(m):
+    """8 leads started within a second of each other on 2026-12-24 and left 8 rows."""
+    repos = sorted(f"/r{i}" for i in range(8))
+    for r in repos:
+        _row(m, BOOT - 3600, repo=r)
+    ready = threading.Barrier(len(repos))
+
+    def start(repo):
+        ready.wait()
+        boots.log_restart(repo)
+    threads = [threading.Thread(target=start, args=(r,)) for r in repos]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    (row,) = _restarts(m)
+    assert row["repos"] == repos and len(m.log()) == 9
+    before = cli.LOG.read_bytes()
+    boots.log_restart("/r3")
+    assert cli.LOG.read_bytes() == before
+
+
+def test_a_later_boot_is_a_new_row_and_old_rows_still_count(m):
     _row(m, BOOT - 3600)
-    _row(m, BOOT - 3600, repo="/other")
+    _row(m, BOOT, event="restart", route="pane")  # written before rows had `repos`
     boots.log_restart(str(m.root))
-    boots.log_restart("/other")
-    assert sorted(r["repo"] for r in _restarts(m)) == sorted([str(m.root), "/other"])
+    assert len(_restarts(m)) == 1
+    (loadguard.PROC / "stat").write_text(f"btime {BOOT + 7200}\n")
+    boots.log_restart(str(m.root))
+    assert [r.get("repos") for r in _restarts(m)] == [None, [str(m.root)]]
 
 
 def test_no_row_for_a_repo_with_no_history_or_an_unreadable_boot_time(m):
@@ -60,9 +85,9 @@ def test_no_row_for_a_repo_with_no_history_or_an_unreadable_boot_time(m):
 def test_a_log_that_cannot_be_written_never_stops_a_start(m, monkeypatch):
     _row(m, BOOT - 3600)
 
-    def full(*a):
+    def full(*a, **k):
         raise OSError("disk full")
-    monkeypatch.setattr(logrec, "write", full)
+    monkeypatch.setattr(logrec, "amend", full)
     boots.log_restart(str(m.root))
 
 
