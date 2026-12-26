@@ -24,6 +24,8 @@ table below is that first round (64K context then); the live setup is 4-bit at
   RAM, so a new server refuses to start under 12 GB of available RAM (`QWEN_MIN_RAM_MB`).
 - Chosen over the 27B turbo for speed: 4-6 times faster writing at the same recall, measured
   under normal load (section "Qwen4-35B-A3B against the 27B turbo" below).
+- Runs on 3 CPU threads: the Modelfile sets none, and the server picks 3 on this 6-CPU WSL
+  (`n_threads` in `serve.log`). The 27B turbo's Modelfile sets 4.
 - Uncensored, so it may answer anything; every request goes to local Ollama.
 
 ### Before: the 27B turbo (2026-11-10 to 2026-12-11)
