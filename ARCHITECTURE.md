@@ -529,7 +529,7 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   loads Charlie. `qwen stop` restarts hosaka with Charlie when homo was asked.
 - `qwen serve` / `qwen attach` (`bin/qwen-serve.sh`): OpenCode's server in the same
   sandbox, relayed to host 127.0.0.1:4096 (`qwen-relay expose` inside, `in` outside,
-  connecting without following links), and the TUI as its client, for the /oc web page.
+  connecting without following links), and the TUI as its client.
 - OpenCode runs with every tool allowed, since the sandbox is the limit. Web
   fetch and search are off (web fetch is on in a hand launch), and every rule that would stop to ask is `deny`, so
   no prompt waits on Wai (the `cfg` block; its comment quotes owner rule: Qwen asks Claude, not her).

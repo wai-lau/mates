@@ -11,8 +11,8 @@
 #   qwen opencode-dir      print this repo's OpenCode state folder (shared by its worktrees)
 #   qwen sandbox-test      print what the sandbox can and cannot reach (no agent)
 #   qwen shell [bash args] a bash inside the sandbox (no agent), to look around
-#   qwen serve [--port N]  OpenCode's server, sandboxed, on host 127.0.0.1:N (default 4096), for /oc
-#   qwen attach [args]     the TUI attached to that server: TUI and web share a live session
+#   qwen serve [--port N]  OpenCode's server, sandboxed, on host 127.0.0.1:N (default 4096)
+#   qwen attach [args]     the TUI attached to that server
 #
 # The sandbox (owner rule: always run Qwen in a bwrap, whatever the setup):
 #   - sees the current git repo read-write (plus its git dir if that lives

@@ -27,7 +27,7 @@ qwen opencode-dir    # print this repo's OpenCode state folder
 qwen sandbox-test    # show what the sandbox can and cannot reach
 qwen shell           # a bash inside the sandbox (no agent), to look around
 qwen serve           # OpenCode's server, sandboxed, on 127.0.0.1:4096 (--port N for another)
-qwen attach          # the TUI attached to that server, so the web page and the TUI share a session
+qwen attach          # the TUI attached to that server
 ```
 
 `qwen serve` asks for a password when `~/.config/qwen/serve.env` (mode 600) holds

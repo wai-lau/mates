@@ -4,9 +4,8 @@
 #
 #   qwen serve [--port N]   OpenCode's headless server, sandboxed like the TUI (same config,
 #                           same session folder, same hand worktree), on host 127.0.0.1:N
-#                           (default 4096). The web page /oc reaches it through oc-tunnel.
-#   qwen attach [args]      the TUI, sandboxed, attached to that server (default --continue):
-#                           the TUI and the web page then share one live session.
+#                           (default 4096).
+#   qwen attach [args]      the TUI, sandboxed, attached to that server (default --continue).
 #
 # The server listens on its own loopback inside the sandbox (no network there). A relay inside
 # (qwen-relay expose) puts it on $RUN/oc.sock; one outside (qwen-relay in) puts that socket on

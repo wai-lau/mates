@@ -450,7 +450,7 @@ async def main():
         srv = await asyncio.start_unix_server(handle, sock=ready_socket(a.sock), limit=MODEL_HEAD_MAX + 1)
     elif a.mode == "expose":
         # Plain bytes to OpenCode's own port inside the sandbox (no model-route filter: the
-        # whole OpenCode API is what the TUI and the web page drive).
+        # whole OpenCode API is what the TUI drives).
         host, port = a.to.rsplit(":", 1)
 
         async def handle(r, w):
