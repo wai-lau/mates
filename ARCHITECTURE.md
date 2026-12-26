@@ -7,7 +7,7 @@ local Qwen workers in panes stacked on its right. Each Qwen pane runs OpenCode
 check can prove, checks and reads what comes back, and merges it. Wai can type
 into any pane herself.
 
-This file describes the code as of main at `7b9cae1`. Each mechanism names the
+This file describes the code as of main at `7a1c3fb` (2026-12-26). Each mechanism names the
 `file:function` (or constant) that implements it, so you can check it. Where
 this file and the code disagree, the code is right.
 
@@ -32,7 +32,8 @@ Wai's goals for mates, in order:
 2. Output fidelity. Work merges only when a check the lead wrote passes on
    exactly the tree the lead read.
 3. Cost saving. Qwen's tokens use none of Wai's Claude usage, so the lead
-   sends work to Qwen whenever handing it off costs less than doing it.
+   sends work to Qwen whenever handing it off costs less than doing it,
+   except while Claude usage is plentiful ([section 5](#5-routing)).
 
 | Goal | Mainly enforced by |
 |---|---|
@@ -109,7 +110,9 @@ Into the Qwen sandbox:
   `bin/qwen-digest-prompt.md` keeps only code rules and drops people and
   workflow.
 - The runtime and the proof files come in read-only (`QWEN_RUNTIME`,
-  `QWEN_PROOFS`; see [section 4](#4-state-and-files)).
+  `QWEN_PROOFS`; see [section 4](#4-state-and-files)). So does a pane's brief folder, at
+  `/opt/mates-brief` (`QWEN_BRIEF`): the lead's brief, its model and that model's prices, for
+  OpenCode's side panel.
 - The lead's messages arrive as tmux pastes (`mates/screen.py:paste`).
 
 Out of the Qwen sandbox:
@@ -137,8 +140,7 @@ Out of the Qwen sandbox:
   real `session`, `message` and `part` tables (a view or a corrupt file is
   refused). A failed read is a `sqlite3.Error`: state reads as no database
   (the clock decides), mid-reply and `auto_continued` say no, `opencode_session`
-  says none, the reaper leaves the pane alone, costs print a note, and the retro
-  skips that repo's chats.
+  says none, the reaper leaves the pane alone, and costs print a note.
 
 Out of the check sandbox: its exit status and output, nothing else. mates
 prints the output with control characters shown as `?` (`mates/cli.py:shown`).
@@ -156,63 +158,57 @@ the build log. Adding a registry means changing the code.
 
 ### What never crosses
 
-- Wai's home. `/home` is an empty tmpfs in every sandbox, holding only a
-  fresh `/home/qwen` (or `/home/build`). `bin/qwen-repo.sh:forbidden_dir` refuses to
-  mount `/`, `$HOME` or any folder above it.
+- Wai's home. `/home` is an empty tmpfs in every sandbox, holding a fresh `/home/qwen` (or
+  `/home/build`) and only what is mounted on purpose, such as the worktree.
+  `bin/qwen-repo.sh:forbidden_dir` refuses to mount `/`, `$HOME` or any folder above it.
 - Secrets. `~/.ssh`, `~/.gnupg`, `~/.secrets`, `~/.claude`, `~/.config/gh`,
   `.env*`, `*.pem`, `*.key` and `.credentials*` are refused as copy-in files and
   as runtime or proof folders (`bin/qwen-repo.sh:refuse_secret`).
 - The machine's account list. The Qwen sandbox's `/etc/passwd` and `/etc/group`
   name only `qwen` (`run_sandboxed`), not the host's accounts.
-- Unbounded resources. Each sandbox runs in a systemd user scope capped at 16 GB
+- Unbounded resources. A Qwen or check sandbox runs in a systemd user scope capped at 16 GB
   of memory and 8,192 processes (`QWEN_MEM_MAX`, `QWEN_TASKS_MAX`), so a runaway
-  process or a fork bomb cannot take the machine.
+  process or a fork bomb cannot take the machine. It runs without the cap where systemd
+  cannot make a scope. A runtime build has only its 1800 s time limit.
 - The outer terminal. A Qwen pane turns tmux `allow-passthrough` off before qwen
   starts (`launch.py:qwen_cmd`), so nothing in the pane draws past it.
 - The environment and its tokens. Every sandbox starts from `--clearenv`. The
   lead, the digest call and the retro run with `ANTHROPIC_API_KEY` removed:
   they use Wai's Claude subscription login, which stays outside.
-- Any network traffic beyond the relays above, in every sandbox mates starts.
-  The one exception is `qwen` that Wai runs herself (no `QWEN_ROOT`): its
-  agent, `qwen shell` and `qwen sandbox-test` also get the web (owner rule, 2026-11-18: a Qwen she starts
-  on her own gets network access,
-  and make it as safe as possible). The sandbox keeps its own empty
-  network; HTTPS goes through one more socket to `qwen-relay egress --web`,
-  which tunnels to port 443 of any public address, so loopback services, the
-  LAN, the WSL host and Ollama's raw API stay out. Every tunnel is logged to
-  `~/.local/state/qwen/web.log`. Secret-looking files in the mount (`.env*`,
-  keys, `.netrc`, `.npmrc`, `.pypirc`) and every git-ignored path read as empty
-  (`bin/qwen-ignored`; ignored folders become empty and read-only), except tool
-  folders: virtualenvs (any folder with `pyvenv.cfg`), `node_modules` and build
-  output. Names alone miss too much: secrets and personal files often sit under
-  plain names. Owner-run folders
-  (`.claude`, `.mates`) are read-only, git remote credentials are blanked
-  (`bin/qwen-mask.sh`), and web fetch is on. Ignored folders are read-only, and
-  those listed in `~/.config/qwen/keep` stay visible (read-only in the copy below). Qwen asks
-  the repo's lead for one (never Wai) by appending to `/run/qwen/requests.md`
-  (one file per repo in `~/.local/state/qwen/requests/`); lead commands
-  remind the lead, and `mates requests` shows and clears them
-  (`mates/leadrequests.py`). `qwen exec`
-  stays offline.
-  With the web, the agent and `qwen shell` never touch the checkout (owner rule,
-  2026-12-01: a web page that steered Qwen could plant a file that runs as Wai):
-  `mates/hand.py` makes or reuses a throwaway worktree, `.claude/worktrees/mates-qwen-0`
-  on `mates/qwen-0` in the main checkout, fresh at the launching checkout's HEAD
-  unless it still holds unmerged work, and `bin/qwen:hand_worktree` mounts it in
-  place of the checkout, which is not mounted at all. A repo's lead merges that
-  work as entry 0 (`mates check 0`, `mates diff 0`, `mates merge 0 -m`; `send`
-  refuses it, `add` never reuses it). Uncommitted changes and git-ignored folders
-  are not in the copy, so the hiding, keep list and requests above apply to what
-  it holds. So that Qwen need not reinstall them over the web, the checkout's
-  usable folders are bound into the copy at the same paths, read-only
-  (`bin/qwen-mask.sh:bind_usable`): exactly the set `bin/qwen-ignored --usable`
-  prints, its tool folders and the keep-list folders without secret-looking
-  files. Links, hide-list paths and secret-looking files inside those folders
-  stay out, and data folders are never bound. Read-only because that code runs
-  as Wai later: Qwen cannot change her virtualenv or `node_modules`.
-  Run by hand, `qwen` mounts only a git repo under `~/src` (owner rule, 2026-11-18: only git repos);
-  anywhere else it refuses.
-- Paths listed in `~/.config/qwen/hide`, in any sandbox: each is covered by an
+- Any network traffic beyond the relays above, in every sandbox mates starts. The one exception
+  is `qwen` that Wai runs herself (no `QWEN_ROOT`): its agent, `qwen shell` and `qwen
+  sandbox-test` also get the web (owner rule, 2026-11-18: a Qwen she starts on her own gets
+  network access, and make it as safe as possible). The sandbox keeps its own empty network;
+  HTTPS goes through one more socket to `qwen-relay egress --web`, which tunnels to port 443 of
+  any public address, so loopback services, the LAN, the WSL host and Ollama's raw API stay out.
+  Every tunnel is logged to `~/.local/state/qwen/web.log`. Secret-looking files in the mount
+  (`.env*`, keys, `.netrc`, `.npmrc`, `.pypirc`) and every git-ignored path read as empty
+  (`bin/qwen-ignored`; ignored folders become empty and read-only), except tool folders:
+  virtualenvs (any folder with `pyvenv.cfg`), `node_modules` and build output. `node_modules` is
+  not searched for secret-looking files. Names alone miss too much: secrets and personal files
+  often sit under plain names. Owner-run folders (`.claude`, `.mates`) are read-only, git remote
+  credentials are blanked (`bin/qwen-mask.sh`), and web fetch is on. Ignored folders are
+  read-only, and those listed in `~/.config/qwen/keep` stay visible (read-only in the copy
+  below). Qwen asks the repo's lead for one (never Wai) by appending to `/run/qwen/requests.md`
+  (one file per repo in `~/.local/state/qwen/requests/`); lead commands remind the lead, and
+  `mates requests` shows and clears them (`mates/leadrequests.py`). `qwen exec` stays offline.
+  With the web, the agent and `qwen shell` never touch the checkout (owner rule, 2026-12-01: a
+  web page that steered Qwen could plant a file that runs as Wai): `mates/hand.py` makes or
+  reuses a throwaway worktree, `.claude/worktrees/mates-qwen-0` on `mates/qwen-0` in the main
+  checkout, fresh at the launching checkout's HEAD unless it still holds unmerged work, and
+  `bin/qwen:hand_worktree` mounts it in place of the checkout, which is not mounted at all. A
+  repo's lead merges that work as entry 0 (`mates check 0`, `mates diff 0`, `mates merge 0 -m`;
+  `send` refuses it, `add` never reuses it). Uncommitted changes and git-ignored folders are not
+  in the copy, so the hiding, keep list and requests above apply to what it holds. So that Qwen
+  need not reinstall them over the web, the checkout's usable folders are bound into the copy at
+  the same paths, read-only (`bin/qwen-mask.sh:bind_usable`): exactly the set `bin/qwen-ignored
+  --usable` prints, its tool folders and the keep-list folders without secret-looking files.
+  Links, hide-list paths and secret-looking files inside those folders stay out (but for
+  `node_modules`, as above), and data folders are never bound. Read-only because that code runs
+  as Wai later: Qwen cannot change her virtualenv or `node_modules`. Run by hand, `qwen` mounts
+  only a git repo under `~/src` (owner rule, 2026-11-18: only git repos); anywhere else it
+  refuses.
+- Paths listed in `~/.config/qwen/hide`, in any Qwen sandbox: each is covered by an
   empty folder or file. It starts with `~/src/emet/data`, emet's raw logs,
   which Wai can read and so a `qwen` she runs in that checkout could too.
 - The checkout, during a build. Only the script and the lockfiles it names,
@@ -262,16 +258,23 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Piece | File | Job |
 |---|---|---|
 | Launcher | `bin/mates` | picks or makes the tmux window, runs the lead as its child, passes subcommands to `cli.py` |
-| Lead tools | `mates/cli.py` (entry point and shared helpers) and the modules it dispatches to: `delegate.py` (send, wait, answer), `review.py` (check, diff), `landing.py` (merge, sync, discard), `launch.py` (launch, start, the pane wrapper and launch plan), `restarts.py` (restart, runtime, parallel), `reaper.py` (idle pane closing), `screen.py` (reading and typing to panes), `tasklog.py` (task files and the log), `panes.py` (add, remove, list, log-route) | send, wait, answer, check, diff, merge and the rest. Every moved name stays reachable as `cli.<name>`, so tests patch them there |
+| Lead tools | `mates/cli.py` and the modules it dispatches to (listed below) | the entry point and shared helpers; send, wait, check, merge and the rest |
 | Chat | `mates/chat.py` | `answer`'s arguments, its chat with an idle pane, `--close-chat`, `--wait` |
 | State and lookups | `mates/session.py` | the per-repo state file; finds panes by tag, OpenCode sessions, the lead's transcript |
+| OpenCode's database | `mates/opencode.py` | every read of it; its names are reached as `session.<name>` |
+| Room for Qwen | `mates/loadguard.py`, `mates/roomguard.py` | whether a load fits now, `--despite-load`, `--wait-room`, unloading the model |
+| Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
+| Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
+| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `priority.py`; `ceo.md` | the chats below `~/src`, their news, Wai's order, the usage shares |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
 | Diff flags | `mates/guard.py` | flags on a Qwen diff |
 | Runtimes | `mates/runtime.py` | builds `.mates/runtime.sh` (or, for a public repo that keeps `.mates/` out of git, `~/.config/mates/runtime/<key>.sh`, `runtime.py:local_script`) in its own sandbox |
-| Retro | `mates/retro.py`, `mates/prompts/retro.md` | the daily review that writes lessons |
+| Retro | `mates/retro.py`, `retrogaps.py`, `lessons.py`, `lessonsweek.py`; `prompts/retro.md` | the daily review that writes lessons |
+| Retro's questions | `mates/openitems.py`, `leadwake.py` | its questions and offers in `OPEN-QUESTIONS.md`; the line that wakes the mates lead |
 | Followers switch | `mates/usage.py` | whether Claude subagents may run now |
-| Audit log | `mates/logrec.py` | validated JSON lines |
+| Audit log | `mates/logrec.py`, `followerlog.py`, `logwarn.py` | validated JSON lines; follower starts and closes; warnings |
+| Special log rows | `mates/takeover.py`, `boots.py`, `feedback.py` | fixes to Qwen's work, restarts of the machine, where mates got in a lead's way |
 | Private folders | `mates/fsutil.py` | folders only Wai can write |
 | Qwen launcher | `bin/qwen` | the sandbox and the private Ollama server |
 | Relays | `bin/qwen-relay`, `bin/qwen-clip` | model, clipboard and egress traffic |
@@ -280,13 +283,30 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Line limit | `scripts/line-limit`, `scripts/line-limit.baseline` | no code file over 500 lines; files over it when the rule came in may only shrink (run by `scripts/lint`) |
 | Claude follower panes | `bin/claud` | Wai's own command: a Claude session in a pane to the right, in its own worktree (also in a git submodule) |
 
+The modules behind `cli.py`. Every name that moved out of it stays reachable as `cli.<name>`,
+so tests patch them there.
+
+| Module | Commands and job |
+|---|---|
+| `delegate.py` | send, wait, answer |
+| `review.py` | check, diff |
+| `landing.py` | merge, sync, discard |
+| `launch.py` | launch, start, followers; the pane wrapper and launch plan |
+| `restarts.py` | restart, runtime, parallel |
+| `panectl.py` | interrupt, new |
+| `panes.py` | add, remove, list, log, log-route |
+| `reaper.py` | closing idle panes |
+| `screen.py` | reading and typing to panes |
+| `tasklog.py` | task files and the log rows of a Qwen task |
+
 ### The launcher, `bin/mates`
 
 1. It refuses to run inside a Qwen worktree, by path and by git dir
    (`not_qwen`).
 2. `mates retro` goes straight to `cli.py` before any git check, so the
    systemd timer can start it in the home folder.
-3. Any other subcommand needs a git repo, then goes to `cli.py`.
+3. Any other subcommand needs a git repo, or `~/src` itself (the CEO's folder), then goes
+   to `cli.py`.
 4. With no subcommand, it looks for the window tagged
    `@mates-window=<repo key>` (`tagged_window`). If that window's lead is live,
    it switches to it (`lead_live`, `go_to`). If the lead exited, it restarts only
@@ -297,8 +317,11 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
    pane alone, that pane.
 6. `run_lead`: `cli.py launch` starts the Qwen panes that hold an open task
    (none on a first or fresh launch) and prints the lead's argv, NUL-separated.
-   `bin/mates` sets `@mates-lead-live` and runs `claude` as its child. If claude
-   exits with an error, a shell is left in the pane.
+   `bin/mates` sets `@mates-lead-live` and runs `claude` as its child. It starts claude
+   again on the same conversation, with today's lead prompt, in two cases: after `/restart`
+   (which leaves `~/.claude/.restart.<pid>`), and after a crash on a signal once claude had
+   run for 60 s, at most 3 times in 10 minutes. After any other error exit a shell is left
+   in the pane.
 
 `mates --fresh` starts a new Claude conversation and no Qwen pane; the
 worktrees and their work are kept. Each open task is closed first: its work goes
@@ -313,9 +336,10 @@ cleared, so `mates add` never reopens a pane with an old task.
   `~/.claude/projects/<repo key>/` whose last title is `mates <repo name>`
   (`session.py:claude_session`), else the saved session id. A new conversation
   gets `--session-id <uuid> -n "mates <repo name>"` (`_claude_plan`).
-- The lead's command is `env -u ANTHROPIC_API_KEY MATES_LEAD=1
-  MATES_ROOT=<root> claude <session args> --append-system-prompt <prompt>`
-  (`_claude_argv`). The prompt is `mates/lead.md`, then
+- The lead's command is `env -u ANTHROPIC_API_KEY MATES_LEAD=1 MATES_ROOT=<root>
+  MIMALLOC_PURGE_HOLES=0 claude --settings <pane theme> <session args>
+  --append-system-prompt <prompt>` (`_claude_argv`; the mimalloc switch turns off a step
+  that crashed Claude Code after hours). The prompt is `mates/lead.md`, then
   `mates/lead-lessons.md`, then `~/.claude/private.md` if readable
   (`_lead_prompt`).
 - A launch opens no Qwen pane by default: the lead opens one with `mates add`
@@ -331,7 +355,8 @@ cleared, so `mates add` never reopens a pane with an old task.
   (`session.py:ensure_worktree`), and panes start 5 s apart, since one repo's
   panes share OpenCode's database and race for it (`_split_qwens`,
   `PANE_STAGGER_S`). Then the Qwen panes' heights are evened, the lead's saved
-  width is restored, the state is saved and the reaper starts.
+  width is restored, the state is saved and the reaper starts. The first launch or start
+  since the machine booted logs a `restart` row (`boots.py:log_restart`).
 
 ### Commands
 
@@ -365,6 +390,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `restart N` | no | put an idle pane on the current `qwen` code, its chat kept (exit 3 when busy) | `restarts.py:restart_cmd` |
 | `requests` | no | show, or with `--clear` clear, what hand-launched Qwens asked of the lead | `leadrequests.py:requests_cmd` |
 | `followers` | yes | whether Claude subagents may run now | `launch.py:followers` |
+| `feedback` | no | say where mates got in the way; the retro reads it, with every refusal of a lead command | `feedback.py:feedback_cmd` |
 | `retro` | yes | the daily retro | `retro.py:main` |
 | `chats` | yes | every chat running below `~/src`, its last words, what waits on Wai | `chats.py:chats` |
 | `open FOLDER` | yes | start a project's chat in a new tmux window | `chats.py:open_` |
@@ -384,11 +410,10 @@ there (`ceo.py:refuse`).
 - **Seeing the chats**: `chats.py` reads Claude Code's session records
   (`~/.claude/sessions`), the last 1 MB of each transcript and each open-items
   doc. No chat is asked, so it costs them nothing.
-- **News**: `watch.py` looks every 10 s and exits on news. A chat that waits for
-  Wai in its pane or has ended counts at once; finished turns, new items, long
-  silent turns and overused shares are gathered for 10 minutes. What was
-  reported is in `~/.claude/mates/ceo-seen.json`. It ends with the claude that
-  started it.
+- **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
+  pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, long
+  silent turns and overused shares are gathered for 10 minutes. What was reported is in
+  `~/.claude/mates/ceo-seen.json`. It ends with the claude that started it.
 - **Wai's order**: `~/.config/mates/priorities`, one folder a line, highest
   first, each with its share of the Claude usage in % if she gave one. Only the
   CEO or Wai's own shell writes it.
@@ -402,8 +427,9 @@ there (`ceo.py:refuse`).
   (`priority.py:usage_by_project`).
 - **A chat's own turns, CPU, memory, long runs**: by message only: the CEO asks
   a chat to use less; it never blocks, stops or slows another chat.
-- **Private folders**: `~/.config/mates/private`, one path a line: state only,
-  no transcript or doc is read.
+- **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
+  show their state only and read none of their transcripts or docs. The token shares
+  still count the usage figures in those transcripts.
 
 A message from the CEO is a teammate's, never Wai's approval: a permission prompt or
 a risky yes is still hers to give in the chat that asks.
@@ -459,10 +485,10 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
 
 1. Wait up to 30 s for `tmux wait-for mates-go-<pane>`, which `release_pane`
    signals once the pane is tagged, so a failing qwen never leaves an untagged
-   pane.
+   pane. With no signal or no tag, qwen is not started and the pane is marked failed.
 2. cd into the worktree and set `@mates-qwen-live`.
-3. Run `qwen` with `QWEN_ROOT=<worktree>`, `QWEN_GIT_RO=1`, and `QWEN_RUNTIME`
-   and `QWEN_PROOFS` when they exist; `-s <session>` resumes a chat.
+3. Run `qwen` with `QWEN_ROOT=<worktree>`, `QWEN_GIT_RO=1`, and `QWEN_RUNTIME`,
+   `QWEN_PROOFS` and `QWEN_BRIEF` when they exist; `-s <session>` resumes a chat.
 4. Exit 0 closes the pane. Any other exit sets `@mates-failed` and leaves a
    shell. That shell runs as Wai outside the sandbox, so it starts in the lead
    repo, never among Qwen's files.
@@ -474,12 +500,16 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   (`find_server`, `start_server`), on its last port when that is free so open
   panes' relays keep working (`free_port`, `$STATE/server.port`). The server has
   one request slot, a 4-bit KV cache (`q4_0`), a 128K context (the model's
-  `num_ctx` 131072), 4 CPU threads (`num_thread`), both GPUs with 1.5 GB left free
+  `num_ctx` 131072), both GPUs with 1.5 GB left free
   on the 5070 Ti for the screens and 4 GB on the 1660 for other GPU jobs
   (`LLAMA_ARG_FIT_TARGET=1536,4096`), and a 60-minute keep-alive. The fit is fixed at load, so
-  when the display card later drops under 400 MB free and no Qwen task is open, mates unloads
-  the model and the next load refits (`loadguard.refit_if_squeezed`, from the idle-pane watcher
-  and `mates send`).
+  when the display card later drops under 400 MB free and no request is being answered, even
+  in the middle of a task, mates unloads the model and the next load refits
+  (`loadguard.refit_if_squeezed`, from the idle-pane watcher and `mates send`). When Qwen's
+  work ends and no pane in any repo has a task, mates unloads it too
+  (`cli.py:unload_if_idle`). A new server refuses to start with under 12 GB of RAM available
+  (`QWEN_MIN_RAM_MB`), and `qwen stop` refuses while a qwen session is live
+  (`QWEN_STOP_ANYWAY=1` overrides).
   It asks the card only while a model is loaded and idle, from one watcher on the machine
   (`reaper.refit_lock`), with the Windows `nvidia-smi.exe` (`loadguard.nvidia_smi`): each run
   of the Linux one leaves about 21 objects in the Windows driver until a restart, and 1.4 million
@@ -504,7 +534,10 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
 
 `mates/reaper.py:start_reaper` starts `cli.py reap --watch` in the background,
 from both `launch` and `start`. One watcher per repo holds a lock
-(`reaper_lock`) and runs `reap` every 300 s while the repo's lead pane exists.
+(`reaper_lock`) and runs `reap` every 300 s while the repo's lead pane exists. In between
+it looks every 10 s for a display card or a Windows short of memory (below). When mates'
+own Python files have changed and settled, and the new code imports, the watcher replaces
+itself with a process on them (`restart_on_new_code`).
 
 `reap` closes a Qwen pane that has no open task when 10 minutes have passed
 since both its `idle_since` and its newest OpenCode reply, its screen shows no
@@ -519,36 +552,43 @@ close is a log line with route `pane`. The worktree stays, and `mates add`
 reopens it.
 
 No Qwen starts without room for it (`mates/loadguard.py:load_refusal`, on the
-resources Qwen4 uses, 2026-12-13): before a load, at least 12 GB of free RAM in WSL,
-4 GB free in Windows itself (`windows_free_mb`; WSL's figure cannot see Windows run short);
-a model already loaded is unloaded
-between replies once Windows has stayed under 4 GB free for 5 minutes, then left alone for 30
-(`unload_if_windows_short`, a `windows-unload` row; the hold-off is read from the `UNLOADED`
-file, so a restarted watcher keeps it) and
-4 GB free on the display card; the display card at most 80% busy with other work
-while no Qwen request is in flight (one in flight with no model listed is Qwen's own load, so
-memory is not judged then; a memory refusal names the programs holding the card,
-`card_holders`); and the CPU not saturated (the `some avg60`
-figure in `/proc/pressure/cpu` at most 70%, the 1-minute load average only when
-that file cannot be read). A reading that cannot be taken never blocks. `send`, `answer` and
-`add` refuse then (`--despite-load` goes ahead and is logged; `send` and `answer` with
-`--wait-room` wait up to 30 minutes for 3 minutes of room in a row, keeping the pane's idle
-clock fresh meanwhile). A qwen-always repo goes past the guard, except in the 30 minutes after
-such an unload: then `send` and `answer` wait for lasting room the same way, and go ahead once
-the wait ends (2026-12-22), and `launch` skips the warm-up. Otherwise `launch`
-starts the lead alone: no `qwen warm`, and each pane it would have opened stays
-closed with `closed_load` set, so `mates add` reopens it later.
+resources Qwen4 uses, 2026-12-13):
+
+- before a load, at least 12 GB of free RAM in WSL, 4 GB free in Windows itself
+  (`windows_free_mb`; WSL's figure cannot see Windows run short) and 4 GB free on the display
+  card. A memory refusal names the programs holding the card (`card_holders`);
+- the display card at most 80% busy with other work while no Qwen request is in flight. One in
+  flight with no model listed is Qwen's own load, so memory is not judged then;
+- the CPU not saturated: the `some avg60` figure in `/proc/pressure/cpu` at most 70%, or the
+  1-minute load average when that file cannot be read.
+
+A reading that cannot be taken never blocks. `send`, `answer` and `add` refuse then.
+`--despite-load` goes ahead and is logged; `send` and `answer` with `--wait-room` wait up to 30
+minutes for 3 minutes of room in a row, keeping the pane's idle clock fresh meanwhile. `launch`
+starts the lead alone: no `qwen warm`, and each pane it would have opened stays closed with
+`closed_load` set, so `mates add` reopens it later.
+
+A model already loaded is unloaded between replies once Windows has stayed under 4 GB free for 5
+minutes, then left alone for 30 (`unload_if_windows_short`, a `windows-unload` row). The hold-off
+is read from the `UNLOADED` file, so a restarted watcher keeps it.
+
+A repo listed in `~/.config/mates/qwen-always` goes past the guard, except in those 30 minutes:
+then `send`, `answer` and `add` wait for lasting room the same way and go ahead once the wait
+ends (2026-12-22), and `launch` treats it like any other repo.
 
 ### The relays
 
-`bin/qwen-relay` has four modes. The unix sockets it creates are mode 600.
+`bin/qwen-relay` has five modes. The unix sockets it creates are mode 600.
 
 | Mode | Runs | Listens on | Passes |
 |---|---|---|---|
-| `in` | inside a sandbox | TCP `127.0.0.1:11434` (Qwen) or `127.0.0.1:3128` (a build) | bytes to the unix socket |
+| `in` | inside a sandbox | TCP `127.0.0.1:11434` (Qwen) or `127.0.0.1:3128` (a build, or a hand launch's web) | bytes to the unix socket |
+| `in` | outside, for `qwen serve` | the host port | bytes to `oc.sock` |
 | `out` | outside, one per Qwen run | `ollama.sock` | the four model routes, one request per connection |
 | `clip` | outside, one per Qwen run, if `pbcopy` exists | `clip.sock` | cleaned text to `pbcopy`; nothing comes back |
 | `egress` | outside, one per runtime build | `egress.sock` | HTTPS `CONNECT` to the registry list, public addresses only |
+| `egress --web` | outside, one per hand launch | `web.sock` | HTTPS `CONNECT` to any public address |
+| `expose` | inside `qwen serve` | `oc.sock` | bytes to OpenCode's port |
 
 `qwen exec`, which runs checks, starts no relay at all.
 
@@ -605,8 +645,12 @@ again); `mates discard` gives up on the task and keeps Qwen's work on a ref.
 
 ### Send
 
-`mates send N --reason "<why Qwen>" [--files a,b] [--include a.md,dir/] [--continue]`
-`[--check "<cmd>"] "<text>"` (`mates/delegate.py:send`) refuses, in this order, when:
+`mates send N --reason "<why Qwen>" [--summary "<line>"] [--files a,b]`
+`[--include a.md,dir/] [--continue] [--check "<cmd>"] [--clear-box]`
+`[--despite-load | --wait-room] "<text>"` (`mates/delegate.py:send`) refuses at once while
+Claude comes first or turbo mode is on, except in a qwen-always repo (`chat.py:claude_first`,
+[section 5](#5-routing)), and for entry 0, the hand-launched Qwen's worktree. Then it refuses,
+in this order, when:
 
 1. the pane is closed, gone, failed, or not running qwen (`_live_pane`);
 2. OpenCode is replying (`busy`);
@@ -624,17 +668,17 @@ again); `mates discard` gives up on the task and keeps Qwen's work on a ref.
    symlink, lies in `.git`, `.mates` or `.claude/worktrees`, has a secret-looking name
    (`secretnames.py`, the same pattern as `bin/qwen-ignored`), or the files number more
    than 500 (`include.py:collect`);
-9. with `--check`: the check passes on the lead's HEAD (it proves nothing), or
-   cannot run there (exit 124, 126 or 127, "command not found", or Playwright's
-   "Executable doesn't exist"). A red check whose output says a file or command is missing
-   is sent with a warning (`review.py:missing_tool`; `mates check` warns the same way when
-   such a check exits 0);
+9. with `--check`: the check passes on the lead's HEAD (it proves nothing), or cannot run there
+   (exit 124, 126 or 127, pytest's 4 or 5, "command not found", "no tests ran", or Playwright's
+   "Executable doesn't exist"). A red check whose output says a file or command is missing is
+   sent with a warning (`review.py:missing_tool`; `mates check` warns the same way when such a
+   check exits 0);
 10. the machine lacks room for Qwen (`roomguard.py:load_guard`). It comes last, so a send
    refused for a cheaper reason logs no `--despite-load` row.
 
 `send` stamps the entry's `idle_since` right after the first pane check (so the
 reaper does not close the pane during a long base check). After a base check it
-loads the state again and repeats the pane check and guards 2, 5, 6 and 7 before
+loads the state again and repeats the pane check and guards 2, 4, 5, 6 and 7 before
 touching the worktree. It does the same after a `--wait-room` wait.
 
 Then it:
@@ -658,14 +702,14 @@ Then it:
   (`_message`): `[from Claude] <text>`, a `Check: <cmd>` line when given, and
   the ask line (`ASK_SUFFIX`). The ask line tells Qwen to write
   `<worktree>/.mates/question.md` and stop if any name, file or expected result
-  is not stated exactly, and not to edit tests unless told;
+  is not stated exactly, not to edit tests unless told, and to add no author or credit lines;
 - pastes with `tmux load-buffer`, a bracketed `paste-buffer -p` and Enter
   (`paste`), then watches up to 30 s for the new OpenCode session id.
 
 From the second attempt on, `send` and `answer --sendback` print a reminder:
 if this one fails, discard the task and do it yourself (`_remind`). A
 `--sendback` once the task has had 2 attempts is refused and names that rule
-(`MAX_ATTEMPTS`): there is no third attempt.
+(`MAX_ATTEMPTS`). Sending the open task again with `send` is not refused, only reminded.
 
 ### The protocol
 
@@ -694,7 +738,11 @@ one line:
 | `done: <text>` or `question: <text>`, then a `mates:` line | the file exists, the pane is still replying, and every user message since the file was written is OpenCode's own (after an automatic compaction it sends itself an empty message and "Continue if you have next steps, ..."): wait stops the pane first (`stop_pane`) and says whether it stopped | 0 |
 | `idle` | no protocol file, and no reply running since the paste, two polls in a row | 0 |
 | `stalled` | the pane reads busy, but OpenCode wrote no message or part in any session of the worktree for `STALL_S` (30 min), counted from the paste at the earliest (`delegate.py:_quiet_s`, `session.py:last_activity`); a `mates:` line on stderr says how long | 0 |
+| `already-waiting: ...` | another `mates wait` holds this pane's wait lock (`wait_lock_path`): use its result | 0 |
 | `timeout` | past `--timeout` (default 1800 s) | 1 |
+
+`done`, `question`, `stalled`, `dead` and `failed` also go to Wai's phone when the `notify`
+command is installed (`delegate.py:_notify`).
 
 On `stalled`, the stderr line and the notification also give the 60-second CPU
 pressure (`loadguard.py:stall_report`; the load average when it cannot be read,
@@ -703,16 +751,16 @@ From 55% pressure (`STALL_PRESSURE`), or a load average over 0.9 per core, the
 line advises waiting again once the load drops. Below that, or with no reading,
 it advises discarding the task, or `mates interrupt N` when no task is open.
 
-The lead runs it under its Monitor tool. Because `timeout` exits 1, an
-until-loop keeps waiting.
+The lead runs it in the background, one per pane, in an until-loop: only `timeout`
+exits 1, so the loop ends on a real event. Its Monitor tool works too.
 
 One busy rule, `mates/screen.py:busy`, is shared by send, answer, check, wait,
 discard, runtime and the reaper:
 
-1. OpenCode's spinner in the footer under the input box means busy: "esc
-   interrupt", or "esc again to interrupt" once one Escape has armed the
-   interrupt (`_box_border`, `_spinner`; the footer lines are joined, since a
-   narrow pane wraps the spinner).
+1. OpenCode's spinner in the footer under the input box means busy: its progress glyphs (a run
+   of `⬝` and `■`), "esc interrupt", or "esc again to interrupt" once one Escape has armed the
+   interrupt (`_box_border`, `_spinner`; the footer lines are joined, since a narrow pane wraps
+   the spinner).
 2. With the input box on screen and mates' last paste over 30 s old
    (`PASTE_GRACE_S`), no spinner means not busy unless the database shows the
    chat mid-reply (`session.py:opencode_mid_reply`: the newest assistant message
@@ -736,7 +784,8 @@ typing.
 
 ### Answer
 
-`mates answer N [--sendback] [--wait] "<text>"` (`mates/delegate.py:answer`) passes the
+`mates answer N [--sendback | --update] [--wait] [--clear-box]`
+`[--despite-load | --wait-room] "<text>"` (`mates/delegate.py:answer`) passes the
 same busy, size and empty-box guards as `send`. It reads
 and clears the question file, records the question with its answer in the
 task, and pastes `[from Claude] <text>` with the ask line into the same chat.
@@ -744,6 +793,9 @@ task, and pastes `[from Claude] <text>` with the ask line into the same chat.
 With `--sendback` it also logs the attempt as `sent-back`, starts a new attempt
 and clears the review (the checked and diffed snapshots and the flags): this is
 for notes after a failed check or a bad diff.
+
+With `--update` it sends a change of the lead's own to an open task. The text goes in the
+task's `updates`, not under Qwen's questions, and counts no attempt.
 
 After `mates restart N` the task is marked restarted (`restarts.py:restart_cmd`): an
 answer without `--sendback` still goes, and reminds the lead that the chat may have
@@ -762,7 +814,8 @@ With no open task (owner decision, 2026-12-13) `answer` is a chat message (`mate
 the same load, busy and input-box guards, then `[from Claude] <text>` alone (the ask line
 names `question.md` and tests, which a chat lacks). No question file is read, no attempt
 counted, and `--sendback` and `--update` are refused. `wait N` on such a pane counts from
-that paste (`chat_ts`) and ends on `idle`, `stalled`, `dead`, `failed` or `timeout`.
+that paste (`chat_ts`) and ends like any wait, normally on `idle`. A `done.md` or
+`question.md` left from an earlier task is still reported.
 
 - A chat is refused while Claude comes first or turbo mode is on, by the condition `send`
   uses (`chat.py:claude_first`, with the same exemption for the qwen-always repos), unless
@@ -851,18 +904,17 @@ Exit 0 records the snapshot as the task's `checked_tree` and the command as its
 
 ### Diff
 
-`mates diff N [--part K]` (`mates/review.py:diff`) takes a fresh snapshot and prints,
-in this order, the stat, the guard flags (`mates/guard.py:guard_flags`) and the
-full diff against the task base (`--text`, so a binary-looking file still
-shows). The worktree sits on the task base (send resets it there, and sync moves
-both to the lead HEAD), so the diff and its flags hold only Qwen's changes. The
-stat and flags come first because Claude Code may show the lead only the head of
-a long output. Git text is decoded with `surrogateescape`
-(`gitsafe.py:_run`), so a binary diff or a file name that is not UTF-8 neither
-crashes mates nor changes the bytes `_read_nofollow` opens; the printed diff
-shows such bytes as U+FFFD, and a binary file gets a `binary` flag.
-For a task sent with `--include`, the diff runs from its include base, so an
-included file shows only Qwen's edits to it.
+`mates diff N [--part K]` (`mates/review.py:diff`) takes a fresh snapshot and prints, in this
+order, the stat, the guard flags (`mates/guard.py:guard_flags`), each line that raised
+`owner-quote` (these three with part 1 only) and the full diff against the task base (`--text`,
+so a binary-looking file still shows). The worktree sits on the task base (send resets it there,
+and sync moves both to the lead HEAD), so the diff and its flags hold only Qwen's changes. The
+stat and flags come first because Claude Code may show the lead only the head of a long output.
+Git text is decoded with `surrogateescape` (`gitsafe.py:_run`), so a binary diff or a file name
+that is not UTF-8 neither crashes mates nor changes the bytes `_read_nofollow` opens; the
+printed diff shows such bytes as U+FFFD, and a binary file gets a `binary` flag. For a task sent
+with `--include`, the diff runs from its include base, so an included file shows only Qwen's
+edits to it.
 
 A diff longer than `DIFF_PART_CHARS` (25,000 characters, under the roughly
 30,000 at which Claude Code cuts a tool output, leaving room for the stat and
@@ -958,13 +1010,13 @@ sync completes, and stays if writing fails halfway.
 `mates discard N (--share P | --fixed --share P | --failed | --withdrawn --cause "<why>")` (`mates/landing.py:discard`)
 needs the share of the task Qwen completed whenever a task is open, so no
 escalation is logged without one; the refusal points to `--fixed` for Qwen work
-the lead finishes. It first stops a busy Qwen
+the lead finishes. `--fixed` is refused until `mates diff` has shown every part of the
+worktree as it is now. It first stops a busy Qwen
 (`stop_pane`, shared with `wait`): one Escape, then a second once the footer
 says "esc again to interrupt" (OpenCode's first press only arms the interrupt,
 and a second press sent too soon is lost) or after 3 s, then up to 20 s for two
 not-busy readings in a row. If Qwen keeps replying, discard refuses and changes
-nothing. (A Qwen once kept editing a reset worktree for hours; see
-[`docs/bugs.md`](docs/bugs.md).) Then it keeps the work on
+nothing. (A Qwen once kept editing a reset worktree for hours.) Then it keeps the work on
 `refs/mates/discarded/<n>-<time>` (`keep_work`), resets the worktree to the
 lead's HEAD, and logs the task as `escalated`, `accepted-with-fixes` with
 `--fixed`, `failed` (share 0) with `--failed`, or `withdrawn` with `--withdrawn
@@ -982,15 +1034,23 @@ keeping a snapshot on a ref (`panes.py:remove`).
 | `~/.claude/mates/sessions/<key>.json` | the per-repo state, with a `.lock` beside it | `session.py:save`, `update`, `drop` |
 | `~/.claude/mates/log.jsonl` | the audit log, mode 600 | `logrec.py:append` |
 | `~/.claude/mates/retros/<day>.md` | one retro per day | `retro.py:run_day` |
+| `~/.claude/mates/sent/<key>/<day>.jsonl` | the briefs and answers sent to Qwen, by UTC day | `delegate.py:_log_sent` |
+| `~/.claude/mates/feedback.jsonl` | where mates got in a lead's way: `mates feedback`, and every refusal of a lead command | `feedback.py` |
 | `<repo>/.claude/worktrees/mates-qwen-<n>/` | Qwen pane n's worktree | `session.py:ensure_worktree` |
 | branch `mates/qwen-<n>` | its branch | the same |
 | `refs/mates/discarded/<n>-<YYYYmmdd-HHMMSS>` | kept work | `tasklog.py:_keep` |
+| `refs/mates/include/<n>` | the commit holding a task's `--include` files | `include.py` |
 | `<worktree>/.mates/done.md`, `question.md` | the protocol files | Qwen |
 | `<repo>/.mates/runtime.sh` | the runtime recipe, committed with `git add -f` | the lead |
+| `~/.config/mates/runtime/<key>.sh` | the recipe of a public repo that keeps `.mates/` out of git | the lead |
+| `<repo>/.mates/generated` | patterns of report files that raise no `unnamed-file` flag | the lead |
 | `<repo>/.mates/proofs/` | proof files that checks read | the lead |
 | `~/.local/state/mates/runtimes/<repo folder>/<hash>/` | built runtimes, with `<hash>.ok`, `.log` and `.lock` | `runtime.py:ensure_runtime` |
 | `~/.local/state/mates/checks/` | unpacked check snapshots, removed after each check | `review.py:_unpacked` |
 | `~/.local/state/mates/reap-<key>.lock` | one reaper per repo | `reaper.py:reap` |
+| `~/.local/state/mates/task-cap.lock`, `wait-<key>-<n>.lock` | the machine-wide task count; one `mates wait` per pane | `delegate.py` |
+| `~/.local/state/mates/brief/<key>/<n>/` | the brief and the lead's prices for pane n's side panel | `launch.py:brief_dir` |
+| `~/.config/mates/qwen-always` | repos whose lead may use Qwen at any time, one path a line | Wai |
 | `~/.local/state/qwen/opencode/<key>/` | the repo's OpenCode state, shared by its worktrees | OpenCode, inside the sandbox |
 | `~/.config/qwen/copy-in`, `digests/` | the copy-in list and the CLAUDE.md digests | Wai, `bin/qwen` |
 | `mates/lead-lessons.md` in the mates checkout | the lessons | `retro.py:run_day` |
@@ -1003,21 +1063,23 @@ an exclusive `flock`. It never drops an entry: one on disk that the caller's
 copy lacks is kept, and a pane that is gone is marked closed rather than
 removed. Only `mates remove` deletes an entry (`session.py:drop`).
 
-`save` writes the caller's whole copy, so only a command that does not run long
-may use it (`launch`, `add`, `remove`). Every command that works for minutes
-(`check`, `runtime`, `send --check`, `merge`, `sync`, `discard`, `wait`, the
-reaper) changes the state through `session.py:update`, which re-reads the file
-under the lock: `cli.py:_change` rewrites one entry, and only the fields that
-command owns (a task's check fields, its base and review, its close, the
-entry's `idle_since`, `runtime`; `parallel` and the top-level `runtime` for
-their own commands). Writing the stale copy once lost a task sent to another
-pane meanwhile and reverted `parallel on`.
+`save` writes the caller's whole copy, so only a command that does not run long may use it
+(`launch`, `start`, `add`, `remove`, the CEO's launch). Every command that works for minutes
+(`check`, `runtime`, `send --check`, `merge`, `sync`, `discard`, `wait`, the reaper) changes the
+state through `session.py:update`, which re-reads the file under the lock: `cli.py:_change`
+rewrites one entry, and only the fields that command owns (a task's check fields, its base and
+review, its close, the entry's `idle_since`, `runtime`; `parallel` and the top-level `runtime`
+for their own commands). Writing the stale copy once lost a task sent to another pane meanwhile
+and reverted `parallel on`.
 
 | Level | Fields |
 |---|---|
 | Top | `root`, `claude_session`, `claude_title` (`mates <repo name>`), `parallel` (default off), `widths` (pane order top to bottom with widths; only the lead's width is restored), `runtime`, `qwens` |
-| Qwen entry | `n`, `worktree`, `branch`, `opencode_session`, `closed`, `closed_idle`, `idle_since`, `runtime`, `lead_since`, `left_session`, `task` |
-| Task (`tasklog.py:_task`) | `id`, `summary`, `reason`, `files`, `base`, `direct`, `sent_ts`, `attempt_ts`, `paste_ts`, `attempts`, `opencode_session`, `questions`, `checked_tree`, `check_cmd`, `send_check`, `red_on_base`, `diffed_tree`, `flags` |
+| Qwen entry | `n`, `worktree`, `branch`, `opencode_session`, `closed`, `idle_since`, `runtime`, `lead_since`, `task`, `hand` (entry 0) |
+| Qwen entry, when it applies | `closed_idle`, `closed_load`, `left_session`, `send_refused`, `chat_ts`, `chat_count`, `chat_unclosed` |
+| Task (`tasklog.py:_task`) | `id`, `summary`, `reason`, `files`, `base`, `direct`, `attempts`, `opencode_session`, `questions`, `updates` |
+| Task, times | `sent_ts`, `attempt_ts`, `paste_ts`, `restarted_at` |
+| Task, check and review | `check_cmd`, `send_check`, `red_on_base`, `checked_tree`, `diffed_tree`, `diff_parts`, `flags` |
 | Task, sent with `--include` | `includes` (the paths given), `include_base` (the commit holding them) |
 
 ### Worktrees and branches
@@ -1033,7 +1095,9 @@ the branch moves only when mates moves it: `send`, `merge`, `sync` and
 
 Qwen's sandbox has `/usr` (python3, node, npm, git) and nothing installed for
 the repo. The lead commits a recipe, `.mates/runtime.sh`, whose
-`# lockfiles:` line names the files the build may see.
+`# lockfiles:` line names the files the build may see. A public repo, which keeps
+`.mates/` out of git, has it at `~/.config/mates/runtime/<key>.sh` instead
+(`runtime.py:local_script`).
 
 - The runtime hash is the first 16 hex digits of a sha256 over the script and
   each named lockfile, read from a commit (`runtime.py:runtime_hash`).
@@ -1075,10 +1139,10 @@ or an unknown route or outcome. `ts` is UTC.
 - Routes: `qwen`, `claude-self`, `claude-subagent`, `runtime`, `pane`,
   `parallel`.
 - Outcomes: `accepted`, `accepted-with-fixes`, `sent-back`, `escalated`,
-  `failed`, `closed`, `started` (a follower at launch), `unsent` (a task
+  `failed`, `closed`, `started` (a follower at launch, or a Qwen task at `send`), `unsent` (a task
   discarded before Qwen got it), `withdrawn` (`discard --withdrawn --cause`: pulled
   for a cause outside Qwen, such as CPU load or a restart; not a Qwen failure).
-- Every Qwen row also records `base` (the commit the task was sent on) and
+- Every row of a finished Qwen attempt also records `base` (the commit the task was sent on) and
   `lead_moved` (whether the lead's HEAD moved since the send).
 - A row's `flags` cover only Qwen's own changes. They are the flags of the last
   `mates diff`, or, when none ran, flags taken from the worktree
@@ -1101,11 +1165,13 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `red_on_base` | the check failed on the base at send |
 | `tree` | the checked snapshot |
 | `full_diff_read` | the lead diffed exactly the checked snapshot |
+| `qwen_share` | when the task ends: the share of it Qwen completed, 0 to 100, weighed by difficulty; a merge logs 100 |
+| `cause` | why a task was withdrawn (`discard --withdrawn --cause`) |
 | `flags` | the guard flags on Qwen's own changes (never the lead's commits since the send) |
 | `why`, `long_window` | a log-route row: the routing reason from the short list; `true` when the long-window warning fired |
 | `back_to_back` | a log-route row under 30 s after the previous one, with 0 lead tokens: that row took the window |
 | `checked` | a log-route row: the check the lead ran before the close (`--checked`) |
-| `questions` | Qwen's questions with the answers |
+| `questions`, `updates` | Qwen's questions with the answers; changes the lead sent mid-task |
 | `worker_wall_s` | seconds from the attempt's start to Qwen's last reply |
 | `worker_stalled_s` | of those, seconds in silences of over 10 minutes with no OpenCode write (a hung stream, a timeout): infrastructure, not Qwen's work |
 | `worker_tokens`, `compactions` | summed over every OpenCode session in the worktree since the attempt began (`session.py:opencode_usage`) |
@@ -1114,76 +1180,69 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `answered_by` | the model the server had loaded at log time (`tasklog.py:answered_by`) |
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
 
-Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`,
-`pane` (an `event`: `idle-close`, `windows-unload`, `despite-load`, `interrupt`, `chat`,
-`chat-result`,
-`restart`: the machine booted at `ts`, logged once per boot and repo when mates next starts
-there, `boots.py`; the retro's stretches with no rows name it),
-and `claude-self` or `claude-subagent` from
-`mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model NAME]
-[--worker-tokens N] [--for TASK_ID] [--resumes ID] [--checked "<check>"] [--why W]`.
-A log-route line adds `model` (the
-follower's model), `worker_tokens` (the follower's own tokens, from its
-completion notice) and `for_task` (the Qwen task a takeover finishes, or the
-`started` row this one closes) when given. A follower's close (a `claude-subagent`
-row whose `--for` names a `started` row) always carries `worker_tokens`: without
-`--worker-tokens` it is logged as `"unmeasured"` with a stderr line asking for the
-number from the follower's completion notice, and so is `--worker-tokens 0` on accepted
-work (a follower that failed or was withdrawn may never have run: its 0 stands). A
-follower's start must give
-`--model`, recorded as `model`; its close without `--model` copies the start's, and
-one whose `--model` differs from the start's warns on stderr, naming both. An
-accepted `claude-subagent` close without `--checked` (the check the lead ran
-itself, recorded as `checked`), or any close of that route without it whose summary
-says "claims" or "claimed", warns on stderr and is still logged. A
-follower's start is refused, with nothing logged, when no slot is free
-(`panes.py:_refuse_follower_start`: `usage.py:closed_why` of `follower_slots`, so
-followers off, day 1, a full window, or every slot taken by open starts in any repo);
-the message names why and says to give the work to Qwen or do it itself. Every
-log-route line adds the lead's cost fields counted
-over every assistant message since this repo's last log line that measured the
-lead's tokens (`logrec.py:last_ts`: `lead_tokens` is a number, 0 included), or
-since the session began when there is none. Lines that measure none (a chat, its
-result, an interrupt, a Qwen start, an `unmeasured` line) are passed over, so the
-tokens before them reach the next line that measures. The
-transcript is this lead's own session, named by `CLAUDE_CODE_SESSION_ID`
-(`panes.py:lead_transcript`), else the title lookup. `lead_measure` says which
-window was used: `since the previous row`, `since the session began`, or
-`unmeasured` (no transcript found; the cost fields are then null). A `claude-self` row whose window spans over an hour (`LONG_WINDOW_S`) gets a warning to log the work in between first, so one small task does not carry hours of unlogged work; the row records that the warning fired as `long_window: true` (absent otherwise). A takeover's window starts before its Qwen task's
-closing line, since the lead fixes Qwen's diff before it discards. That
-window can include tokens a Qwen row already counted, so compare rows, do not
-sum them. A `claude-subagent` or `claude-self` line also records `followers`: the
-`mates followers` switch (`on`, `off` or `endgame`), the usage day (1-7), whether
-Claude-first was in force (`claude_first`) and how far usage was under the pace line (`under_pace`,
-% of the week) when it was logged. A follower logs `--outcome started` at launch and its
-close names that row with `--for`; while a started row is open, a same-route line
-without `--for` is refused, so no follower is counted twice. A start is closed once: a
-second close is refused (`followerlog.py`). A count that comes later goes into the close
-row with `mates log-tokens ID N`; that, a fix after a merge and a repo added to a restart row
-(one row per boot, `repos` names every repo whose mates has started since: `boots.py`) are the
-only changes made to a logged row (`logrec.py:amend`, under the lock every append takes). A
-resumed run logs its own start with `--resumes ID` (field `resumes`), so it holds a slot; with
-nothing logged since that run closed, a reminder asks for the lead's rework. A close whose
-summary
-shares no word with its
-start's warns that it may name the wrong row. A takeover `--for` an
-escalated Qwen task prints a pointer to `discard --fixed`. A fix made after the merge is
-logged `--for <task id> --share P` and changes the merged row to `accepted-with-fixes` with
-that share (`takeover.py`); without `--share` it is refused, and so is a `claude-self` row
-within 60 s of a merge that says neither `--for <id>` nor `--for none`. Two more
-stderr checks, neither of which refuses the row: a row whose summary equals this repo's previous
-row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint
-listing the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`,
-`few-line`, `design`, `claude-first` (the Claude-first rule while Claude usage is
-plentiful) and is recorded as `why`; the free-text reason stays. `claude-first` on new
-work while Claude does not come first in that repo warns (`logwarn.py:warn_claude_first`).
-`mates log` ends
-with one line listing the follower `started` rows of every repo that no later row
-closes, each as its repo and id ("warrz 6710e3362ea9"), with no age limit (only
-`mates followers` keeps the 24 hour window), so a lead can close a dropped one. A
-row logged under 30 s after the previous one warns to log each task when it ends;
-when its lead tokens come out 0 or unmeasured, the warning says the previous row
-took the whole window. `mates log` skips lines that are not JSON objects.
+Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`, `pane` (an
+`event`: `idle-close`, `windows-unload`, `despite-load`, `interrupt`, `chat`, `chat-result`,
+`restart`: the machine booted at `ts`, one row per boot, whose `repos` names every repo where
+mates has started since, `boots.py`; the retro's stretches with no rows name it), and
+`claude-self` or `claude-subagent` from `mates log-route <route> "<summary>" "<reason>"
+[--outcome O] [--model NAME] [--worker-tokens N | --tokens-why "<reason>"] [--for TASK_ID]
+[--share P] [--resumes ID] [--checked "<check>"] [--why W]`. A log-route line adds `model` (the
+follower's model), `worker_tokens` (the follower's own tokens, from its completion notice) and
+`for_task` (the Qwen task a takeover finishes, or the `started` row this one closes) when given.
+A follower's close (a `claude-subagent` row whose `--for` names a `started` row) always carries
+`worker_tokens`: without `--worker-tokens` it is logged as `"unmeasured"` with a stderr line
+asking for the number from the follower's completion notice, and so is `--worker-tokens 0` on
+accepted work (a follower that failed or was withdrawn may never have run: its 0 stands).
+`--tokens-why` says why there is no count, kept as `tokens_why`, in place of the warning. A
+follower's start must give `--model`, recorded as `model`; its close without `--model` copies
+the start's, and one whose `--model` differs from the start's warns on stderr, naming both. An
+accepted `claude-subagent` close without `--checked` (the check the lead ran itself, recorded as
+`checked`), or any close of that route without it whose summary says "claims" or "claimed",
+warns on stderr and is still logged. A follower's start is refused, with nothing logged, when no
+slot is free (`panes.py:_refuse_follower_start`: `usage.py:closed_why` of `follower_slots`, so
+followers off, day 1, a full window, every slot taken by open starts in any repo or kept for a
+project higher in Wai's order, or this project over its share of the usage: [the CEO
+session](#the-ceo-session)); the message names why and says to give the work to Qwen or do it
+itself. Every log-route line adds the lead's cost fields counted over every assistant message
+since this repo's last log line that measured the lead's tokens (`logrec.py:last_ts`:
+`lead_tokens` is a number, 0 included), or since the session began when there is none. Lines
+that measure none (a chat, its result, an interrupt, a Qwen start, an `unmeasured` line) are
+passed over, so the tokens before them reach the next line that measures. The transcript is this
+lead's own session, named by `CLAUDE_CODE_SESSION_ID` (`panes.py:lead_transcript`), else the
+title lookup. `lead_measure` says which window was used: `since the previous row`, `since the
+session began`, or `unmeasured` (no transcript found; the cost fields are then null). A
+`claude-self` or `claude-subagent` row whose window spans over an hour (`LONG_WINDOW_S`) gets a
+warning to log the work in between first, so one small task does not carry hours of unlogged
+work (not a follower's close measured from its own start); the row records that the warning
+fired as `long_window: true` (absent otherwise). A takeover's window starts before its Qwen
+task's closing line, since the lead fixes Qwen's diff before it discards. That window can
+include tokens a Qwen row already counted, so compare rows, do not sum them. A `claude-subagent`
+or `claude-self` line also records `followers`: the `mates followers` switch (`on`, `off` or
+`endgame`), the usage day (1-7), whether Claude-first was in force (`claude_first`) and how far
+usage was under the pace line (`under_pace`, % of the week) when it was logged. A follower logs
+`--outcome started` at launch and its close names that row with `--for`; while a started row is
+open, a same-route line without `--for` is refused, so no follower is counted twice. A start is
+closed once: a second close is refused (`followerlog.py`). A count that comes later goes into
+the close row with `mates log-tokens ID N`; that, a fix after a merge and a repo added to a
+restart row are the only changes made to a logged row (`logrec.py:amend`, under the lock every
+append takes). A resumed run logs its own start with `--resumes ID` (field `resumes`), so it
+holds a slot; with nothing logged since that run closed, a reminder asks for the lead's rework.
+A close whose summary shares no word with its start's warns that it may name the wrong row. A
+takeover `--for` an escalated Qwen task prints a pointer to `discard --fixed`. A fix made after
+the merge is logged `--for <task id> --share P` and changes the merged row to
+`accepted-with-fixes` with that share (`takeover.py`); without `--share` it is refused, and so
+is a `claude-self` row within 60 s of a merge that says neither `--for <id>` nor `--for none`.
+Two more stderr checks, neither of which refuses the row: a row whose summary equals this repo's
+previous row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint
+listing the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`, `few-line`,
+`design`, `claude-first` (the Claude-first rule while Claude usage is plentiful) and is recorded
+as `why`; the free-text reason stays. `claude-first` on new work while Claude does not come
+first in that repo warns (`logwarn.py:warn_claude_first`). `mates log` ends with one line
+listing the follower `started` rows of every repo that no later row closes, each as its repo and
+id ("warrz 6710e3362ea9"), with no age limit (only `mates followers` keeps the 24 hour window),
+so a lead can close a dropped one. A row logged under 30 s after the previous one warns to log
+each task when it ends; when its lead tokens come out 0 or unmeasured, the warning says the
+previous row took the whole window. `mates log` skips lines that are not JSON objects.
 
 ### Retros and lessons
 
@@ -1206,10 +1265,15 @@ system prompt; the code enforces the parts it can. The owner's rule, as `mates/l
 states it: hand everything with a clear auditable outcome to Qwen; complex reasoning
 with divergent outcomes goes to Claude.
 
-- The cost rule: route to Qwen only when the hand-off (brief, check, review
-  and merge) costs the lead less than doing the task. An idle pane is no reason
-  to send work. Small tasks, judgement calls with no check that defines done, and
-  measurement runs with no code to write stay with the lead.
+- Claude first: while `mates followers` says so (more than a day of usage under the pace line,
+  or the endgame with followers on), every task goes to Claude subagents. `send` refuses, and
+  so does a chat without `--why-qwen` (`chat.py:claude_first`). A repo in
+  `~/.config/mates/qwen-always` is exempt. The rules below hold the rest of the time.
+- The order: Qwen when a red check proves the task and the hand-off (brief, check, review
+  and merge) costs less than doing it; else a Claude follower on the cheapest model that can
+  do it; else the lead. An idle pane is no reason to send work. A few-line edit with a cheap
+  check goes to Qwen when the lead has other work meanwhile. Judgement calls with no check
+  that defines done, and measurement runs with no code to write, stay with the lead.
 - No check, no Qwen. A clear auditable outcome means a check the lead wrote
   that fails on the base; tests Qwen writes don't count, since Qwen would grade
   itself. The code backs this: `send --check` refuses a check that passes or
@@ -1250,8 +1314,8 @@ returns itself, and to log it as `claude-subagent`. While `mates followers`
 says on, the lead should run independent work in parallel followers. When it
 says off, the lead keeps working: only new subagents stop. Qwen is never paced
 (owner rule, 2026-11-20: Qwen is always allowed as a follower and needs no pace), so
-the line opens with "Qwen followers: always on, no pace" and each state names
-Claude followers; while they are off, Qwen takes what a Claude follower would have
+the line opens with "Qwen followers: always on, no pace, except while Claude comes first" and
+each state names Claude followers; while they are off, Qwen takes what a Claude follower would have
 had, whenever a red check proves it done. A bare "followers off" read as Qwen off
 too: both leads sent Qwen nothing from 11-19 13:20 to 11-20 01:30.
 
@@ -1260,7 +1324,8 @@ says "endgame". There is no pace line then: what is left of the week is spent at
 will on low-risk, productive work the lead may propose itself (refactors the
 tests hold, documentation, file splits, tests), with model cost counted low,
 until the week reaches 99.5 % (`TOP`; the last half percent is kept for the
-auto-fixer) or the 5-hour window fills. The lead runs that work in parallel
+auto-fixer) or the 5-hour window fills. Every task goes to Claude subagents then
+(`send` refuses: "turbo mode"). The lead runs that work in parallel
 followers and picks the model by quality and speed rather than price.
 
 `mates/usage.py:headroom` decides on or off from the statusline's usage cache
@@ -1297,7 +1362,9 @@ are open, where, and by start row id, so a lead can close one whose close it dro
 (754caf048160))"); it never goes below 0. `usage.py:headroom` stays a pure function
 of the usage data. `mates followers` exits 0 when at least one more may start,
 1 otherwise. On 12-07, 8 followers were open across three repos against a max of
-4, because each lead counted only its own.
+4, because each lead counted only its own. With an order of projects saved, a slot is also
+kept for each higher project that is working with no follower open, and a project over its
+share of the usage gets none ([the CEO session](#the-ceo-session)).
 
 When none may start, the line opens with "off" and why, never "on" or "endgame"
 (`usage.py:closed_why`): "off (every slot taken: <open list>)" when the switch
@@ -1312,7 +1379,9 @@ A project can be uncapped until a date (`~/.claude/cache/followers-uncap.json`, 
 ISO date; `usage.py:_uncapped`): the pace line and the day-1 rule are lifted there, the
 5-hour window is not, and `mates followers` says so instead of naming day 1. Every command
 reads the switch for the lead's repo (`usage.read(cwd=root)`), so a start, a send and a chat
-of one lead always see the same one. A follower row records what lifted a rule as
+of one lead always see the same one. When Wai has snoozed the pace cap (`pace-snooze`), the line
+opens by saying so: the lead works on through the paced limits, and Claude followers still
+follow the switch. A follower row records what lifted a rule as
 `uncapped_until` or `snoozed_until` (`followerlog.py:switch_now`).
 
 (Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window, 90 % since
@@ -1328,9 +1397,8 @@ and the code turns its answer into lessons that every lead loads.
   "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
 flowchart TD
     timer["systemd timer, 04:30"] --> retro["mates retro"]
-    log["log.jsonl, cleaned"] --> retro
-    chats["Briefs and answers sent to Qwen,<br/>from mates' own record"] --> retro
-    past["Current lessons and<br/>the last 7 retros"] --> retro
+    day["The day: log, messages to Qwen,<br/>gaps, friction"] --> retro
+    known["Already known: rules, lessons,<br/>decisions, last 7 retros"] --> retro
     retro --> claude["claude -p, no tools"]
     claude --> answer["One JSON answer"]
     answer --> apply["Code applies it: caps,<br/>lesson guard, groups"]
@@ -1352,19 +1420,27 @@ not over). One retro runs at a time (`retro.lock`).
 For each day, `retro.py:_prompt` builds the prompt from:
 
 - the instructions in `mates/prompts/retro.md`;
+- `mates/lead.md`, Wai's answered decisions and the open questions, so it proposes nothing
+  already settled or asked (`_context`);
 - the current lessons, numbered, under their groups;
 - the last 7 retros;
 - the day's log lines, cleaned (`clean`): `detail` is dropped (it held check
   output, which Qwen's code wrote), questions are cut to the answers, and flags
   to their kind, since the paths are Qwen's choice;
+- the stretches of over 4 hours in which a lead logged nothing though it worked, each with its
+  active minutes and the tokens it wrote (`retrogaps.py:gap_lines`; under 5,000 tokens is left
+  out);
+- where mates got in the leads' way that day: `mates feedback` lines and every refusal of a lead
+  command (`feedback.py:day_rows`);
 - the briefs and answers the leads sent to Qwen that day in each logged repo,
   from mates' own record (`cli.sent_path`: `send` and `answer` append each one,
   owner-only, to `~/.claude/mates/sent/<repo>/<UTC day>.jsonl`; `retro.py:_sent_lines`).
   Never from Qwen's OpenCode database, which Qwen can write: a forged "[from
   Claude]" row there would read as a lead's brief (owner decision, 2026-11-18: read the sent record, not
   the database). Wai's
-  own typed messages to Qwen are not in the record. Each line is cut at 2000
-  characters and a day at 300,000, oldest lines dropped first (`_chat_prompt`).
+  own typed messages to Qwen are not in the record, nor are a lead's chats with an idle pane.
+  Briefs and answers stay whole; a day is cut at 300,000 characters, oldest lines dropped first
+  (`_chat_prompt`).
 
 It never reads Qwen's replies or tool calls, so Qwen's words cannot become
 lessons. Owner rule: the retro does not use Qwen at all.
@@ -1376,7 +1452,7 @@ lessons. Owner rule: the retro does not use Qwen at all.
 under the user runtime folder (`fsutil.py:private_cwd`), so nothing planted
 there can load. `ANTHROPIC_API_KEY` is removed and the timeout is 600 s. The
 answer must be one JSON object with `findings_md`, `add`, `merge`, `retire`,
-`groups` and `proposals`.
+`groups`, `proposals` and `fixes`.
 
 ### Applying the answer
 
@@ -1412,8 +1488,10 @@ Every added or merged lesson, and every group name, must pass the lesson guard
   when that checkout is on `main` and the lessons file is its only change
   (`commit_lessons`); otherwise the retro file says why not.
 - Proposals (changes to the routing rule, the number of parallel Qwen tasks or
-  the model) become numbered questions in the checkout's gitignored
-  `OPEN-QUESTIONS.md`. They are never applied (`append_proposals`). When a run
+  the model) become numbered questions under `## Open` in the checkout's gitignored
+  `OPEN-QUESTIONS.md`, and `fixes` (changes to mates itself) numbered items under `## Offers`.
+  The retro applies none of them (`append_proposals`). Once a week it also lists there the
+  lessons added and removed since the last list (`lessonsweek.py`). When a run
   changed that doc, the retro wakes the mates lead (`leadwake.py:wake`): it types
   one line into the lead pane, only while the lead is idle and its input box is
   empty, and the lead's prompt hook then names the call that updates the Open
@@ -1472,8 +1550,9 @@ owner rule: Claude can start mates, whether Claude itself was started by mates o
   the original design. Parts of it have changed since; the code wins.
 - [`tests/e2e/`](tests/e2e/): end-to-end tests that drive the real `mates`
   commands on a private tmux server against `fake_opencode.py`, which draws
-  OpenCode's screen and writes its database rows. The cases cover send to
-  merge, a question and its answer, the input-box guard and a killed pane.
-- `tests/test_qwen_bin.sh` and `tests/test_launcher.sh`: the sandbox and
-  launcher tests.
+  OpenCode's screen and writes its database rows. The cases include send to
+  merge, a question and its answer, the input-box guard, sync, discard on a busy
+  pane, closing and reopening an idle pane, and a killed pane.
+- `tests/test_qwen_bin.sh`, `tests/test_qwen_hand.sh` and `tests/test_launcher.sh`: the
+  sandbox, hand-launch and launcher tests.
 - [`README.md`](README.md): setup, and the files mates keeps outside the repo.
