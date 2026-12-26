@@ -54,8 +54,6 @@ Kept here in case aider comes back:
 | Ollama model `qwen3.8:27b` (library Q4, too slow: `docs/models.md`) | 16 GB | `ollama pull qwen3.8:27b` |
 | Ollama models `hf.co/unsloth/Qwen3.8-27B-GGUF:UD-IQ4_XS`, `qwen3.8-iq4-text` | ~1 GB on disk (their weights are shared with `qwen3.8-mates`, which stays) | `ollama create` from `qwen3.8-mates`'s blob |
 
-## Still on disk, waiting
+## Left on disk
 
-| What | Size | Why it stays for now |
-|---|---|---|
-| `~/aider-venv/`, `~/.local/state/qwen/aider/` | 666 MB | `bin/qwen` on main still mounts the venv, so `qwen` won't start without it; delete after branch `mates-phase1` merges |
+`~/.local/state/qwen/aider/` (24 KB of old aider state). Nothing reads it.

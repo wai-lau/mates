@@ -23,21 +23,21 @@ table below is that first round (64K context then); the live setup is 4-bit at
 - A mixture of experts with about 3B active weights: 12.6 GB sits on the cards and about 11 GB in
   RAM, so a new server refuses to start under 12 GB of available RAM (`QWEN_MIN_RAM_MB`).
 - Chosen over the 27B turbo for speed: 4-6 times faster writing at the same recall, measured
-  under normal load (section "Qwen4-35B-A3B against the current pick" below).
-- Uncensored, so it may answer anything; every request goes to local Ollama, and its sandbox
-  has no network.
+  under normal load (section "Qwen4-35B-A3B against the 27B turbo" below).
+- Uncensored, so it may answer anything; every request goes to local Ollama.
 
 ### Before: the 27B turbo (2026-11-10 to 2026-12-11)
 
 **`qwen3.8-27b-turbo-heretic:mtp-iq4xs`**, 128K context with a 4-bit context cache (64K, 8-bit until 2026-11-30, then 96K until 2026-12-01; tests below).
 
 - Source: DavidAU's merge "Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX", quant `MTP-IQ4_XS` (17.03 GB).
-- Uncensored (abliterated with Heretic) and partly trained on Claude Opus outputs, so it may claim to be Claude. It isn't: every request goes to local Ollama, and its sandbox has no network.
+- Uncensored (abliterated with Heretic) and partly trained on Claude Opus outputs, so it may
+  claim to be Claude. It isn't: every request goes to local Ollama.
 - Chosen by Wai for its much shorter thinking. Measured: 40% fewer output tokens than stock Qwen3.8 on the probe.
 
 ## Measurements
 
-Of these rows only the turbo model is still installed (2026-11-10); the others are history.
+The first round, 2026-11-10. Of these rows only the turbo model is still installed.
 
 | Model (Ollama name) | File | Context | On CPU | Output tok/s | Prompt tok/s | Probe |
 |---|---|---|---|---|---|---|
@@ -68,15 +68,17 @@ Notes:
 
 ## Rebuilding a model
 
-The turbo Modelfile is in `ollama/`. The retired ones (`qwen3.8-mates`, `qwen3.6:35b-a3b` text-only) are in the local `.archaeology/ollama/`.
+The Modelfiles of the two installed models are in `ollama/`. The retired ones (`qwen3.8-mates`,
+`qwen3.6:35b-a3b` text-only) are in the local `.archaeology/ollama/`.
 
 - **Library models:** `ollama pull <name>`.
 - **A GGUF from Hugging Face:**
   1. Ollama rejects long repo names, so download the file directly:
      `curl -fL -o file.gguf https://huggingface.co/<repo>/resolve/main/<file>.gguf`
   2. Point the `FROM` line of the Modelfile at that file. Keep Ollama's own
-     renderer lines: `TEMPLATE {{ .Prompt }}`, `RENDERER qwen3.8` (or `qwen3.5`
-     for Qwen3.6), `PARSER qwen3.5`. The GGUF's own Jinja template breaks
+     renderer lines, as in the Modelfile for that family in `ollama/`: `RENDERER qwen4` and
+     `PARSER qwen4` for Qwen4; `TEMPLATE {{ .Prompt }}`, `RENDERER qwen3.8` (`qwen3.5` for
+     Qwen3.6) and `PARSER qwen3.5` for the older ones. The GGUF's own Jinja template breaks
      Claude Code.
   3. Drop the vision projector (the second `FROM`) to save about 1 GB of GPU
      memory.
@@ -110,9 +112,9 @@ asked back; same seed each run. Runs back to back on a quiet CPU unless marked.
 
 For comparison, 8-bit at 64K on the same busy CPU generated 6.7 tokens/s. Recall held
 everywhere. 128K pushes 2 more layers onto the CPU and generates 15-33% slower; 96K keeps one
-more layer on the GPU than before and is no slower, so 96K it is. The model's own `num_ctx` was
-updated through the system Ollama (`/api/create` from the same model with `num_ctx` 98304),
-since OpenCode's OpenAI-style requests use the model's value.
+more layer on the GPU than before and is no slower, so 96K was chosen (128K since 2026-12-01,
+below). The model's own `num_ctx` was updated through the system Ollama (`/api/create` from the
+same model with `num_ctx` 98304), since OpenCode's OpenAI-style requests use the model's value.
 
 ## Leaving the desktop room (2026-12-01)
 
@@ -166,7 +168,7 @@ it costs Qwen about 11 layers: 41 of 66 on the GPUs instead of 52, measured at l
 time; Qwen is slower, but no longer squeezed.
 
 
-## Qwen4-35B-A3B against the current pick (2026-12-11)
+## Qwen4-35B-A3B against the 27B turbo (2026-12-11)
 
 Result: switched to the 4-bit build (owner decision, 2026-12-11).
 
@@ -182,7 +184,7 @@ test. Recall: 12 four-digit codes spread through filler, all asked back. Kit:
 
 | Model | File | Probe | Recall 20K / 60K | Writes (tok/s) | Reads (tok/s) | Placement |
 |---|---|---|---|---|---|---|
-| Qwen3.8-27B turbo heretic (current) | 17 GB | pass, 194 s | 12/12, 12/12 | 3.5-5.0 | 254-326 | 42/66 layers on the cards |
+| Qwen3.8-27B turbo heretic (the pick until then) | 17 GB | pass, 194 s | 12/12, 12/12 | 3.5-5.0 | 254-326 | 42/66 layers on the cards |
 | Qwen4 heretic IQ4_XS (4-bit) | 29 GB | pass, 212 s | 12/12, 12/12 | 21-22 | 457-838 | 12.6 GB cards, 11 GB RAM |
 | Qwen4 heretic IQ2_M (2-bit) | 22 GB | pass, 197 s | 12/12, **1/12** | 18-78 | 165-3961 | all on the cards |
 
@@ -190,4 +192,4 @@ test. Recall: 12 four-digit codes spread through filler, all asked back. Kit:
   lowest free RAM during its run was 24.5 GB.
 - The 2-bit build lost 11 of 12 facts at 60K: 2-bit is out.
 - Probe times are mostly model load; the probe is a toy, so no real mates task was run yet.
-- At 28 GB (before the cap went to 36) the current model wrote 2.2 tok/s and recalled 12/12.
+- At 28 GB (before the cap went to 36) the 27B turbo wrote 2.2 tok/s and recalled 12/12.
