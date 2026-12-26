@@ -4,6 +4,8 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-26 | The owner can answer every project in the CEO's chat. A chat checks that she typed the passed-on words there and that they answer its item, then acts on them. | She had to visit each chat, since any session could claim to speak for her. |
+| 2026-12-26 | The CEO calls the owner The Board, and keeps one doc with every project's open items, Open Items for The Board. | One place to read and answer. |
 | 2026-12-26 | Every open item gets a permanent number with its project's three-letter key, such as MTS-4, handed out by one small script; numbers only go up. It replaces the single count that was redone top to bottom. | A number that moves cannot be used to answer or to look back. |
 | 2026-12-25 | The test of restoring Qwen's context after a reload may run once, only on a quiet machine. | It loads a second copy of the model; guards end it at once when anything else needs the memory |
 | 2026-12-24 | `claude` or `mates` in the folder of repos itself starts one CEO session that manages the chats of the folders in it: it watches what they produce, shares out resources, tokens included, by the owner's order of projects, routes work to them and brings her what waits on her. | One place to see and steer every project |

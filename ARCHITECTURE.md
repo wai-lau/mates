@@ -433,8 +433,12 @@ there (`ceo.py:refuse`).
   show their state only and read none of their transcripts or docs. The token shares
   still count the usage figures in those transcripts.
 
-A message from the CEO is a teammate's, never Wai's approval: a permission prompt or
-a risky yes is still hers to give in the chat that asks.
+What the CEO itself says is a teammate's request, never Wai's approval. Wai can answer any
+project's item in the CEO's chat (owner rule, 2026-12-26). The CEO passes on her exact words; before
+it acts, the project's chat checks with her `~/.claude/wai_said.py` that she typed them there, and
+that they answer its item. A permission prompt, a password, a sign-in and a Windows prompt still
+need her in person. The CEO calls her The Board, and keeps one doc for her with every project's open
+items.
 
 ### The tmux layout and pane tags
 

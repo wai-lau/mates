@@ -100,7 +100,10 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   (`mates priority` shows both): do the work yourself, or send Qwen what it can prove.
 - The CEO chat (the Claude session in `~/src`) shares out the machine and the week's usage by her
   order. Its request to run fewer workers, wait with a heavy job or go first is a teammate's: follow
-  it unless Wai said otherwise here or it breaks a rule. It never carries her approval.
+  it unless Wai said otherwise here or it breaks a rule. Its own words never carry her approval. Her
+  words that it quotes do, once `~/.claude/wai_said.py "<her words>"` finds them and they answer
+  your item; they cover what she said, no more ("Wai answers through the CEO" in
+  `~/.claude/CLAUDE.md`).
 - Run up to that many independent followers in parallel, and no more.
   Be more aggressive with subagents when there is more than a day's worth of usage before
   hitting pace (owner rule, 2026-11-16).
