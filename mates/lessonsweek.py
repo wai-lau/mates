@@ -60,7 +60,7 @@ def weekly(day):
     text = doc.read_text() if doc.exists() else DOC_SKELETON
     item = _item(since, day, added, gone)
     text = retro._add_to(text, "Status that bears on the questions", item, before="Paused")
-    text = retro.renumber(text)
+    text = retro.order_sections(text)
     text = re.sub(r"^Updated .*$", time.strftime("Updated %Y-%m-%d %H:%M"), text, count=1, flags=re.M)
     retro._write(doc, text)
     return item

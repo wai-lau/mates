@@ -106,8 +106,9 @@ def news(seen, snap, now, over=()):
             continue
         if c["said"] and c["said"] != old.get("said"):
             out.append((False, f"{who} finished a turn: {c['text']}"))
+        known = {chats.unnumbered(i) for i in old.get("items", [])}
         out += [(False, f"{who} has a new item for Wai: {i}")
-                for i in c["items"] if i not in old.get("items", [])]
+                for i in c["items"] if chats.unnumbered(i) not in known]
         if c["quiet"] and c["quiet"] != old.get("quiet"):
             out.append((False, f"{who} has worked {chats._ago(now - c['quiet'])} without writing "
                                "anything: perhaps stuck"))

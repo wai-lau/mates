@@ -1,6 +1,7 @@
 """`mates retro` sees lead.md, Wai's answered decisions and the open questions (review 2026-11-17: it
 re-proposed answered things three days running), and writes the day's fixes under Offers."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -61,8 +62,9 @@ def test_retro_fixes_go_under_offers(rt):
     assert rt.run("--date", "2026-11-09")[0] == 0
     q = (rt.src / "OPEN-QUESTIONS.md").read_text()
     offers = q.split("## Offers", 1)[1].split("## Status", 1)[0]
-    assert "**2.** Log the model on follower rows (found by the daily retro for 2026-11-09" in offers  # after item 1
-    assert "**3.** Show stalls (found" in offers and "None." not in offers
+    found = "(found by the daily retro for 2026-11-09"
+    assert f"**NEW.** Log the model on follower rows {found}" in offers
+    assert "**NEW.** Show stalls (found" in offers and "None." not in offers
     assert q.split("## Open", 1)[1].split("## Offers", 1)[0].strip() == "**1. Old?**"
     assert "## Status that bears on the questions\n\nS" in q
     assert "Log the model on follower rows" in rt.retro_file("2026-11-09").read_text()
@@ -73,13 +75,51 @@ def test_retro_fixes_make_the_file_and_the_offers_section(rt):
     rt.reply(fixes=["Show stalls"])
     assert rt.run("--date", "2026-11-09")[0] == 0
     q = (rt.src / "OPEN-QUESTIONS.md").read_text()
-    assert "## Offers\n\n**1.** Show stalls" in q
+    assert "## Offers\n\n**NEW.** Show stalls" in q
     (rt.src / "OPEN-QUESTIONS.md").write_text("# Q\n\nUpdated x\n\n## Open\n\nNone.\n")
     rt.line("2026-11-10")
     rt.reply(fixes=["Another"])
     assert rt.run("--date", "2026-11-10")[0] == 0
     q = (rt.src / "OPEN-QUESTIONS.md").read_text()
-    assert q.rstrip().endswith("## Offers\n\n**1.** Another (found by the daily retro for 2026-11-10; nothing was applied)")
+    assert q.rstrip().endswith("## Offers\n\n**NEW.** Another (found by the daily retro for "
+                               "2026-11-10; nothing was applied)")
+
+
+ISSUER = """import re, sys
+assert sys.argv[1] == "fill"
+p, n = sys.argv[2], iter(range(7, 99))
+s = re.sub(r"^\\*\\*NEW\\.", lambda m: f"**TST-{next(n)}.", open(p).read(), flags=re.M)
+open(p, "w").write(s)
+"""
+
+
+def _issuer(rt, text):
+    f = Path.home() / ".claude" / "issue.py"
+    assert f.is_relative_to(rt.t)  # the test's home, never the real one
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text)
+
+
+def test_retro_items_get_their_numbers_from_the_issuer(rt):
+    _issuer(rt, ISSUER)
+    rt.line("2026-11-09")
+    doc = rt.src / "OPEN-QUESTIONS.md"
+    doc.write_text("# Q\n\nUpdated x\n\n## Open\n\n**TST-3. Old?**\n\n"
+                   "## Offers\n\n**TST-1.** Older.\n")
+    rt.reply(proposals=["Allow two"], fixes=["Show stalls"])
+    assert rt.run("--date", "2026-11-09")[0] == 0
+    q = doc.read_text()
+    assert "**TST-3. Old?**" in q and "**TST-1.** Older." in q  # kept, though no longer in order
+    assert "**TST-7. Should mates" in q and "**TST-8.** Show stalls" in q and "NEW" not in q
+
+
+def test_retro_says_so_when_the_issuer_fails_and_keeps_the_items(rt):
+    _issuer(rt, "import sys; sys.exit('no key for this folder')")
+    rt.line("2026-11-09")
+    rt.reply(fixes=["Show stalls"])
+    code, _, err = rt.run("--date", "2026-11-09")
+    assert code == 0 and "no key for this folder" in err
+    assert "**NEW.** Show stalls" in (rt.src / "OPEN-QUESTIONS.md").read_text()
 
 
 def test_retro_fixes_must_be_a_list(rt):
@@ -96,7 +136,8 @@ def test_retro_proposals_replace_the_none_placeholder(rt):
     assert rt.run("--date", "2026-11-09")[0] == 0
     q = (rt.src / "OPEN-QUESTIONS.md").read_text()
     open_part = q.split("## Open", 1)[1].split("## Offers", 1)[0]
-    assert "None." not in open_part and "**1. Should mates take this retro proposal: Allow two" in open_part
+    assert "None." not in open_part
+    assert "**NEW. Should mates take this retro proposal: Allow two" in open_part
     assert "## Offers\n\nNone." in q  # no fixes: Offers is left alone
 
 

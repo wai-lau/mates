@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-26 | Every open item gets a permanent number with its project's three-letter key, such as MTS-4, handed out by one small script; numbers only go up. It replaces the single count that was redone top to bottom. | A number that moves cannot be used to answer or to look back. |
 | 2026-12-25 | The test of restoring Qwen's context after a reload may run once, only on a quiet machine. | It loads a second copy of the model; guards end it at once when anything else needs the memory |
 | 2026-12-24 | `claude` or `mates` in the folder of repos itself starts one CEO session that manages the chats of the folders in it: it watches what they produce, shares out resources, tokens included, by the owner's order of projects, routes work to them and brings her what waits on her. | One place to see and steer every project |
 | 2026-12-24 | The order acts by itself on new Claude followers only. A chat's own turns, CPU and long runs are settled by the CEO's messages; it never approves in the owner's name, and never blocks, stops or types into a chat. | The owner may be the one talking in that chat; a wrong call then costs a question and not lost work |

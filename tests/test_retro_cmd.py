@@ -23,6 +23,7 @@ class Retro:
         import retro
         self.t, self.capsys, self.retro = tmp_path, capsys, retro
         monkeypatch.setattr(cli, "LOG", tmp_path / "mates" / "log.jsonl")
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))  # never the owner's ~/.claude/issue.py
         import fsutil
         self.run_dir = tmp_path / "run"  # stands in for the user runtime folder (tmp_path is under /tmp)
         self.run_dir.mkdir(mode=0o700)
@@ -197,7 +198,7 @@ def test_retro_appends_proposals(rt):
     open_part = q.split("## Open", 1)[1].split("## Offers", 1)[0]
     assert "**1. Old question?**" in open_part
     assert "Allow two Qwen tasks at once" in open_part and "Route renames to Qwen" in open_part
-    assert "**2." in open_part and "**3." in open_part
+    assert open_part.count("**NEW. Should mates") == 2  # this home has no issuer to number them
     assert "## Offers\n\nnone" in q and "Updated 2026-11-01 10:00" not in q
     assert (cli.HERE / "lead.md").read_text() == lead_before  # nothing applied
     assert "Allow two Qwen tasks at once" in rt.retro_file("2026-11-09").read_text()
@@ -208,7 +209,7 @@ def test_retro_appends_proposals_new_file(rt):
     rt.reply(proposals=["Try the bigger model"])
     assert rt.run("--date", "2026-11-09")[0] == 0
     q = (rt.src / "OPEN-QUESTIONS.md").read_text()
-    assert "## Open" in q and "**1." in q and "Try the bigger model" in q
+    assert "## Open" in q and "**NEW." in q and "Try the bigger model" in q
 
 
 def test_retro_appends_and_retires_lessons(rt):

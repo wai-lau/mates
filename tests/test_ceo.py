@@ -25,7 +25,7 @@ def test_the_overview_names_each_chat_its_state_words_and_what_waits(w, capsys):
     w.doc(
         "alpha",
         "# A\n\n## Open\n\n**1. Which colour?** Long text.\n\n## Offers\n\nNone.\n\n"
-        "## Your checks\n\n**2. Look at it.**\n",
+        "## Your checks\n\n**SOX-12. Look at it.**\n\n**NEW. Not numbered yet?**\n",
     )
     (w.home / ".claude" / "open-items-pages.json").write_text(
         json.dumps({str(w.src / "alpha"): {"url": "https://example.test/a"}})
@@ -36,8 +36,10 @@ def test_the_overview_names_each_chat_its_state_words_and_what_waits(w, capsys):
         f"alpha  pid {os.getpid()}  alpha\n  working, for 10 min\n  last said: Shipped the fix.\n"
         in out
     )
-    assert "waits on Wai: Open: Which colour? Long text." in out
-    assert "waits on Wai: Your checks: Look at it." in out and "page: https://example.test/a" in out
+    assert "waits on Wai: 1 (Open): Which colour? Long text." in out
+    assert "waits on Wai: SOX-12 (Your checks): Look at it." in out
+    assert "waits on Wai: NEW (Your checks): Not numbered yet?" in out
+    assert "page: https://example.test/a" in out
     assert "deep/beta\n  WAITING FOR WAI in its pane (dialog open)" in out
 
 
@@ -77,7 +79,7 @@ def test_chats_that_are_not_running_are_listed_with_what_waits(w, capsys):
     _, out, _ = _run(capsys, "chats")
     assert (
         "Not running" in out
-        and "\n  old, last used 0 min ago\n    waits on Wai: Offers: Do the thing." in out
+        and "\n  old, last used 0 min ago\n    waits on Wai: 1 (Offers): Do the thing." in out
     )
     assert "gone" not in out
 

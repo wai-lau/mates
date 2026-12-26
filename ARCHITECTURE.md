@@ -409,10 +409,12 @@ there (`ceo.py:refuse`).
 
 - **Seeing the chats**: `chats.py` reads Claude Code's session records
   (`~/.claude/sessions`), the last 1 MB of each transcript and each open-items
-  doc. No chat is asked, so it costs them nothing.
+  doc. No chat is asked, so it costs them nothing. An open item is shown with its number first,
+  `SOX-2 (Offers): ...`, so Wai can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
   pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, long
-  silent turns and overused shares are gathered for 10 minutes. What was reported is in
+  silent turns and overused shares are gathered for 10 minutes. An item that only got or changed its
+  number is not new (`chats.py:unnumbered`). What was reported is in
   `~/.claude/mates/ceo-seen.json`. It ends with the claude that started it.
 - **Wai's order**: `~/.config/mates/priorities`, one folder a line, highest
   first, each with its share of the Claude usage in % if she gave one. Only the
@@ -1491,18 +1493,19 @@ Every added or merged lesson, and every group name, must pass the lesson guard
   as `## Lessons` with `### <group>` headings (`render`). It is committed only
   when that checkout is on `main` and the lessons file is its only change
   (`commit_lessons`); otherwise the retro file says why not.
-- Proposals (changes to the routing rule, the number of parallel Qwen tasks or
-  the model) become numbered questions under `## Open` in the checkout's gitignored
-  `OPEN-QUESTIONS.md`, and `fixes` (changes to mates itself) numbered items under `## Offers`.
-  The retro applies none of them (`append_proposals`). Once a week it also lists there the
-  lessons added and removed since the last list (`lessonsweek.py`). When a run
-  changed that doc, the retro wakes the mates lead (`leadwake.py:wake`): it types
-  one line into the lead pane, only while the lead is idle and its input box is
-  empty, and the lead's prompt hook then names the call that updates the Open
-  Items page (owner rule, 2026-12-23: the page stays up to date). The line then asks the
-  lead to check and build the new offers, leaving those that could backfire (owner rule,
-  2026-12-24); the open questions wait for the owner. A busy or typed
-  box is left alone; the hook catches the doc at the lead's next turn instead.
+- Proposals (changes to the routing rule, the number of parallel Qwen tasks or the model) become
+  questions under `## Open` in the checkout's gitignored `OPEN-QUESTIONS.md`, and `fixes`
+  (changes to mates itself) items under `## Offers`. They are written as `**NEW.` and numbered
+  by Wai's `~/.claude/issue.py` (`openitems.py:number_new`), such as MTS-4; an item keeps its
+  number for good, and stays NEW when the issuer is missing or fails. The retro applies none of
+  them (`append_proposals`). Once a week it also lists there the lessons added and removed since
+  the last list (`lessonsweek.py`). When a run changed that doc, the retro wakes the mates lead
+  (`leadwake.py:wake`): it types one line into the lead pane, only while the lead is idle and
+  its input box is empty, and the lead's prompt hook then names the call that updates the Open
+  Items page (owner rule, 2026-12-23: the page stays up to date). The line then asks the lead to
+  check and build the new offers, leaving those that could backfire (owner rule, 2026-12-24);
+  the open questions wait for the owner. A busy or typed box is left alone; the hook catches the
+  doc at the lead's next turn instead.
 - `~/.claude/mates/retros/<day>.md`: the findings, and what was added, merged,
   retired, not applied or rejected, and the proposals.
 

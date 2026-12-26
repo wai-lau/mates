@@ -223,18 +223,18 @@ def test_log_route_back_to_back_rows_split_the_window_once(m):
     assert [x["lead_output"] for x in m.log()[-2:]] == [0, 0]
 
 
-def test_open_items_run_open_then_offers_then_checks_numbered_top_to_bottom():
-    """Owner rule, 2026-12-10: the open-items doc runs Open, Offers, Your checks, with one number
-    running through them."""
-    import retro
+def test_open_items_run_open_then_offers_then_checks_and_keep_their_numbers():
+    """The doc runs Open, Offers, Your checks (owner rule, 2026-12-10), and an item keeps its number
+    for good (owner rule, 2026-12-26)."""
+    import openitems
     doc = ("# X\n\n## Open\n\n**2. A?**\n\n## Your checks\n\n**1. Look.**\n\n"
-           "## Offers\n\n**3.** Fix it.\n\n**4.** Fix that.\n\n## In progress\n\nrows\n")
-    out = retro.renumber(doc)
+           "## Offers\n\n**MTS-9.** Fix it.\n\n**4.** Fix that.\n\n## In progress\n\nrows\n")
+    out = openitems.order_sections(doc)
     heads = [l for l in out.splitlines() if l.startswith("## ")]
     assert heads == ["## Open", "## Offers", "## Your checks", "## In progress"]
-    order = ["**1. A?**", "**2.** Fix it.", "**3.** Fix that.", "**4. Look.**"]
+    order = ["**2. A?**", "**MTS-9.** Fix it.", "**4.** Fix that.", "**1. Look.**"]
     assert [out.index(x) for x in order] == sorted(out.index(x) for x in order)
-    assert retro.renumber(out) == out  # already in order: unchanged
+    assert openitems.order_sections(out) == out  # already in order: unchanged
 
 
 def test_follower_rows_record_claude_first_and_the_margin(m, monkeypatch):

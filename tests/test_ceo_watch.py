@@ -31,9 +31,29 @@ def test_a_finished_turn_and_a_new_item_are_news_once(w):
     assert (
         len(lines) == 2
         and lines[0].endswith("finished a turn: Second.")
-        and "Open: Pick one?" in lines[1]
+        and "1 (Open): Pick one?" in lines[1]
     )
     assert _news(w, _seen(w)) == []
+
+
+def test_an_item_that_only_gets_a_number_is_no_news(w):
+    w.chat("alpha")
+    w.doc("alpha", "## Open\n\n**1. Pick one?**\n\n**NEW. And this?**\n")
+    seen = _seen(w)
+    w.doc("alpha", "## Open\n\n**SOX-1. Pick one?**\n\n**SOX-2. And this?**\n")
+    assert _news(w, seen) == []
+    w.doc("alpha", "## Open\n\n**SOX-1. Pick one?**\n\n**SOX-3. A third?**\n")
+    (line,) = [x for _, x in _news(w, seen)]
+    assert line.endswith(" SOX-3 (Open): A third?")
+
+
+def test_items_saved_before_they_showed_a_number_are_no_news(w):
+    w.chat("alpha")
+    w.doc("alpha", "## Open\n\n**SOX-1. Pick one?**\n")
+    seen = _seen(w)
+    for c in seen.values():
+        c["items"] = ["Open: Pick one?"]  # as mates watch saved them until 2026-12-26
+    assert _news(w, seen) == []
 
 
 def test_a_chat_in_mid_turn_is_no_news_and_keeps_its_last_words(w):

@@ -1,6 +1,13 @@
-"""The open-items doc (OPEN-QUESTIONS.md) as text: find a section, add items to it, and keep the
-item sections in order (Open, Offers, Your checks) with one number running top to bottom."""
+"""The open-items doc (OPEN-QUESTIONS.md) as text: find a section, add items to it, keep the item
+sections in order (Open, Offers, Your checks) and have new items numbered."""
 import re
+import subprocess
+import sys
+from pathlib import Path
+
+# What starts an item: `**SOX-2.`, a plain `**3.` from before 2026-12-26, or `**NEW.`, which has
+# no number yet.
+NUMBER = r"(?:[A-Z][A-Z0-9]{2}-\d+|\d+|NEW)"
 
 NONE_LINE = re.compile(r"^[ \t]*none\.?[ \t]*$", re.I | re.M)
 
@@ -17,7 +24,7 @@ def _section(text, name):
 ITEM_SECTIONS = ("Open", "Offers", "Your checks")  # in this order (owner rule, 2026-12-10)
 
 
-def _order_sections(text):
+def order_sections(text):
     """Move the Open, Offers and Your checks sections (heading and body) into that order, at the
     place of the first of them; other sections stay where they are."""
     found = []
@@ -35,22 +42,19 @@ def _order_sections(text):
     return text[:at] + "".join(blocks[n] for n in ITEM_SECTIONS if n in blocks) + text[at:]
 
 
-def renumber(text):
-    """Number the bold items (`**N.`) of Open, Offers and Your checks once, top to bottom, in that
-    section order: an item added to an earlier section shifts the ones below it."""
-    text = _order_sections(text)
-    n = 0
-    spans = sorted(s for s in (_section(text, name) for name in ITEM_SECTIONS) if s)
-    out, last = [], 0
-    for a, b in spans:
-        def bump(m):
-            nonlocal n
-            n += 1
-            return f"**{n}."
-        out.append(text[last:a])
-        out.append(re.sub(r"^\*\*\d+\.", bump, text[a:b], flags=re.M))
-        last = b
-    return "".join(out) + text[last:]
+def number_new(path):
+    """Have ~/.claude/issue.py number the `**NEW.` items of the doc at `path`: SOX-2, one counter
+    per project that only goes up, so an item keeps its number for good (owner rule, 2026-12-26).
+    Returns None, or why they have none yet: they then stay NEW, and are shown as that."""
+    issuer = Path.home() / ".claude" / "issue.py"
+    if not issuer.is_file():
+        return f"there is no {issuer}"
+    try:
+        r = subprocess.run([sys.executable, str(issuer), "fill", str(path)], capture_output=True,
+                           text=True, timeout=30, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return str(e)
+    return None if r.returncode == 0 else (r.stderr or r.stdout).strip()[-300:] or "issue.py failed"
 
 
 def _add_to(text, name, entries, before):

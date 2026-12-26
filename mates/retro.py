@@ -31,6 +31,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -300,29 +301,29 @@ def commit_lessons(day, changed):
 
 
 def append_proposals(day, proposals, fixes=()):
-    """Proposals become numbered questions under `## Open`, fixes numbered offers under `## Offers` (one running count)."""
+    """Proposals become questions under `## Open`, fixes offers under `## Offers`. The issuer
+    numbers them (openitems.number_new); the items already there keep their numbers."""
     if not proposals and not fixes:
         return
     path = SRC / QUESTIONS_REL
     text = path.read_text() if path.exists() else \
         "# Open questions\n\nUpdated -\n\n## Open\n\n## Offers\n\n## Status that bears on the questions\n"
-    n = max([int(x) for x in re.findall(r"^\*\*(\d+)\.", text, re.M)] or [0])
-    entries = ""
-    for p in proposals:
-        n += 1
-        entries += (f"**{n}. Should mates take this retro proposal: {p.rstrip('.?')}?**\n\n"
-                    f"Proposed by the daily retro for {day}; nothing was applied.\n\n")
+    entries = "".join(f"**NEW. Should mates take this retro proposal: {p.rstrip('.?')}?**\n\n"
+                      f"Proposed by the daily retro for {day}; nothing was applied.\n\n"
+                      for p in proposals)
     text = _add_to(text, "Open", entries, before="Offers")
     found = f"(found by the daily retro for {day}; nothing was applied)"
-    offers = "".join(f"**{n + i}.** {f.rstrip('.')} {found}\n\n" for i, f in enumerate(fixes, 1))
-    text = renumber(_add_to(text, "Offers", offers, before="Your checks"))
+    offers = "".join(f"**NEW.** {f.rstrip('.')} {found}\n\n" for f in fixes)
+    text = order_sections(_add_to(text, "Offers", offers, before="Your checks"))
     stamp = time.strftime("Updated %Y-%m-%d %H:%M")
     text = re.sub(r"^Updated .*$", stamp, text, count=1, flags=re.M)
     _write(path, text)
+    if why := number_new(path):
+        print(f"mates retro: the new open items have no number yet: {why}", file=sys.stderr)
 
 
 # moved to openitems.py; kept reachable here
-from openitems import ITEM_SECTIONS, _add_to, _order_sections, renumber  # noqa: E402,F401
+from openitems import ITEM_SECTIONS, _add_to, number_new, order_sections  # noqa: E402,F401
 
 def _group_list(entries):
     out = []

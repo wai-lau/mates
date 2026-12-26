@@ -23,7 +23,8 @@ OPEN_WAIT_S = 90   # claude updates itself before it starts
 # The claude() wrapper in ~/.zshrc: mates in a repo, the owner's own launcher for some folders.
 CHAT_CMD = "exec zsh -ic claude"
 STATES = {"busy": "working", "shell": "idle, a background job is running", "idle": "idle"}
-ITEM = re.compile(r"^\*\*\d+\.\**[ \t]*(.+)", re.M)
+ITEM = re.compile(rf"^\*\*({openitems.NUMBER})\.\**[ \t]*(.+)", re.M)
+SHOWN_NUMBER = re.compile(rf"^{openitems.NUMBER} \(([^)]+)\)(?=: )")
 
 
 def src():
@@ -117,7 +118,8 @@ def last_message(session_id):
 
 
 def waiting_items(folder):
-    """(the open-items doc's repo, what waits on the owner in it), looking up from `folder`."""
+    """(the open-items doc's repo, what waits on the owner in it), looking up from `folder`. Each
+    item is `SOX-2 (Offers): text`: the number first, so that she can answer with it."""
     folder, top = Path(folder), src()
     while folder != top and folder.is_relative_to(top):
         try:
@@ -129,9 +131,15 @@ def waiting_items(folder):
         for name in openitems.ITEM_SECTIONS:
             span = openitems._section(text, name)
             for m in ITEM.finditer(text[span[0]:span[1]]) if span else ():
-                items.append(f"{name}: {_line(m.group(1).replace('**', ''), ITEM_SHOWN)}")
+                what = _line(m.group(2).replace("**", ""), ITEM_SHOWN)
+                items.append(f"{m.group(1)} ({name}): {what}")
         return folder, items
     return None, []
+
+
+def unnumbered(item):
+    """An item of waiting_items without its number: getting one is no news (watch.py)."""
+    return SHOWN_NUMBER.sub(r"\1", item)
 
 
 def closed(running):
