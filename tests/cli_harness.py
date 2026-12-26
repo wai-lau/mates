@@ -366,8 +366,8 @@ def _rt_commit(m, script=RT_SCRIPT):
     m.git("commit", "-q", "-m", "runtime")
 
 
-# --- the pane's screen in a used OpenCode session (docs/bugs.md: send/answer refuse a used
-# pane; `mates wait` reads idle mid-task). Shapes copied from real 59-63 column panes.
+# --- the pane's screen in a used OpenCode session (once, send/answer refused a used
+# pane; `mates wait` read idle mid-task). Shapes copied from real 59-63 column panes.
 
 IDLE_FOOTER = ["   /home/u/src/x/.claude/     37.9K (5 ctrl+p",
                "   worktrees/mates-qwen-1                          commands"]

@@ -117,8 +117,8 @@ def test_send_check_runs_on_the_lead_tree(m):
     assert code != 0 and "proves nothing" in err
 
 
-# --- a readable screen decides busy (docs/bugs.md: send refuses a fresh pane while a killed
-# pane's reply looks live). When the pane is live and its input box is on screen, busy means
+# --- a readable screen decides busy (once, send refused a fresh pane while a killed
+# pane's reply looked live). When the pane is live and its input box is on screen, busy means
 # the spinner shows. The database's rule counts only within PASTE_GRACE_S (30) of mates'
 # own paste (the spinner takes a moment to appear) or when the screen cannot be read: a
 # killed pane's unfinished reply, or a stray write to an old session, no longer reads busy.

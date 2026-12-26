@@ -261,7 +261,7 @@ def stop_pane(q, db, pane):
 
 
 def _stop_reply(root, state, q, n):
-    """Stop a busy Qwen before its worktree is reset (docs/bugs.md: one kept editing the reset
+    """Stop a busy Qwen before its worktree is reset (one kept editing the reset
     tree for hours). Dies, changing nothing, if it keeps replying."""
     hit = cli._find(root, state, q)
     if hit is None or hit[1] == "failed":

@@ -386,6 +386,6 @@ def test_compaction_is_not_a_finished_reply(tmp_path):
     assert session.opencode_state("s", p, now - 30) == "busy"
 
 
-# --- OpenCode's own user messages (docs/bugs.md, 2026-11-16: Qwen wrote done.md, then OpenCode
+# --- OpenCode's own user messages (seen 2026-11-16: Qwen wrote done.md, then OpenCode
 # compacted its context and continued it with two user messages of its own, an empty one and
 # its continue line; Qwen worked on for three hours and `mates wait` timed out).

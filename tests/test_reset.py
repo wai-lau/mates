@@ -16,7 +16,7 @@ from cli_harness import EMPTY_BOX, SPIN_AGAIN, SPIN_FOOTER, _capture, _checked_a
 from cli_harness import m  # noqa: F401  (a fixture: tests take it as an argument)
 
 
-# --- discard stops a busy Qwen first (docs/bugs.md, 2026-11-12: a Qwen still in its turn went on
+# --- discard stops a busy Qwen first (seen 2026-11-12: a Qwen still in its turn went on
 # editing the reset worktree for three hours). OpenCode needs two Escapes (the first only arms
 # the interrupt); discard presses them and waits for the reply to stop, or refuses.
 

@@ -383,7 +383,7 @@ def wait(args):
         lines = cli._screen(hit[0])
         cli.ensure_panel(hit[0], lines)  # Wai: OpenCode's side panel stays open
         still = cli.busy(q, db, hit[0], lines=lines) if found else cli.busy(q, db, hit[0], since, sid, lines=lines)
-        # Still replying after it, and only OpenCode spoke since (docs/bugs.md, 2026-11-16: after
+        # Still replying after it, and only OpenCode spoke since (seen 2026-11-16: after
         # an automatic compaction it continues Qwen itself, and one ran on for three hours with
         # its done.md written): stop the reply and report the file. A lead's or Wai's message
         # since means Qwen is working on that, so wait on.

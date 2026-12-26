@@ -68,7 +68,7 @@ def new(args):
     root, q, pane = _pane(a.n)
     cli._stamp_idle(root, a.n)
     db = cli._db(root)
-    if cli.busy(q, db, pane):  # docs/bugs.md: /new on a busy pane leaves the old reply running
+    if cli.busy(q, db, pane):  # /new on a busy pane leaves the old reply running
         cli.die(f"Qwen pane {a.n} is busy (OpenCode is replying): mates interrupt {a.n} first")
     cli._refuse_narrow(a.n, pane)
     cli._box_guard(a.n, pane, a.clear_box)
