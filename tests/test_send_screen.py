@@ -255,7 +255,8 @@ def _screens(monkeypatch, *texts):
     monkeypatch.setattr(cli, "BOX_WAIT_S", screen.BOX_WAIT_S)
     monkeypatch.setattr(screen, "input_text",
                         lambda pane: left.pop(0) if len(left) > 1 else left[0])
-    monkeypatch.setattr(screen.time, "sleep", naps.append)
+    # Whole seconds only: on a busy machine subprocess polls with the same time.sleep, in fractions.
+    monkeypatch.setattr(screen.time, "sleep", lambda s: naps.append(s) if s >= 1 else None)
     return naps
 
 
