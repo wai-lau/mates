@@ -1,7 +1,7 @@
 # Local LLM Learning
 
 Running local LLMs on one Windows + WSL2 workstation: what runs, how to use it,
-and what was tried. Updated 2026-12-01.
+and what was tried. Updated 2026-12-26.
 
 - Daily use of the local coding model: [`docs/qwen.md`](docs/qwen.md)
 - Every model tried, with measurements: [`docs/models.md`](docs/models.md)
@@ -10,6 +10,8 @@ and what was tried. Updated 2026-12-01.
   checks, diffs and merges their work. Spec:
   [`docs/superpowers/specs/2026-11-10-claude-qwen-mates-design.md`](docs/superpowers/specs/2026-11-10-claude-qwen-mates-design.md)
   (the two-pane revision)
+- Started in `~/src`, the folder that holds the repos, `mates` opens one Claude that manages the
+  chats running in them ([The CEO session](ARCHITECTURE.md#the-ceo-session))
 - How mates works, its trust boundaries and a task's lifecycle: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Retired tools and finished plans: [`ARCHAEOLOGY.md`](ARCHAEOLOGY.md)
 - The TTS server (hosaka): [`docs/superpowers/specs/2026-06-22-local-tts-server-design.md`](docs/superpowers/specs/2026-06-22-local-tts-server-design.md)
@@ -18,14 +20,15 @@ and what was tried. Updated 2026-12-01.
 
 | Component | Spec |
 |---|---|
-| GPU 0 | NVIDIA RTX 5070 Ti, 16 GB (Blackwell, sm_120), about 14.7 GB free with the Windows desktop up |
+| GPU 0 | NVIDIA RTX 5070 Ti, 16 GB (Blackwell, sm_120), about 13.5 GB free with the Windows desktop up |
 | GPU 1 | NVIDIA GTX 1660, 6 GB (Turing, sm_75), about 5 GB free |
-| WSL2 RAM | 39 GB |
+| WSL2 RAM | 35 GB |
 | OS | Windows + WSL2, Ubuntu 24.04 |
 
-Both GPUs together give about 19.7 GB for a model. With 39 GB of RAM, a model
-that spills to CPU no longer risks an OOM kill; it only gets slower (see
-`docs/models.md`). Mixture-of-experts models run well with their experts in RAM.
+About 18.5 GB is free on the two GPUs together, and `qwen` leaves 1.5 GB of it for the screens
+and 4 GB on the GTX 1660 for voice and subtitles. The rest of a model goes to RAM, which makes it
+slower (see `docs/models.md`); a mixture-of-experts model runs well with its experts there. A new
+server refuses to start with under 12 GB of RAM available.
 
 ## Current setup
 
@@ -50,12 +53,18 @@ up. `qwen stop` brings Charlie back when homo was asked.
 ```
 qwen                 # OpenCode on the local model, sandboxed, in the current git repo
 qwen exec -- <cmd>   # run a command in the sandbox (no server, no model), return its exit code
+qwen shell           # a bash inside the sandbox, to look around
 qwen server          # start or find the private server, print its address
+qwen warm            # the same, and load the model in the background
 qwen serve           # OpenCode's server, sandboxed, on 127.0.0.1:4096 (the /oc web page)
 qwen attach          # the TUI as a client of it: TUI and web share one live session
 qwen stop            # stop the private server (Charlie back if homo was asked)
 qwen sandbox-test    # print what the sandbox can and cannot reach
 qwen --help          # the full rules
+
+mates                # Claude as the lead of the current repo; later runs restore its chat
+mates chats          # every chat running in ~/src and what waits on you
+mates open <folder>  # start the chat of a folder in ~/src
 ```
 
 Checks:
@@ -63,11 +72,14 @@ Checks:
 ```
 ollama ps                                         # system server: what is loaded
 OLLAMA_HOST=$(qwen server) ollama ps              # private server: model, CPU/GPU split, context
-nvidia-smi                                        # memory per GPU
+/mnt/c/Windows/System32/nvidia-smi.exe            # memory per GPU
 free -h                                           # WSL RAM
 journalctl -u ollama -n 50                        # system server log
 tail ~/.local/state/qwen/serve.log                # private server log
 ```
+
+Use Windows' own `nvidia-smi.exe`: each run of the Linux one under WSL leaves objects behind in the
+Windows GPU driver until Windows restarts, which adds up when something polls it.
 
 ## Ollama service config
 
@@ -84,7 +96,8 @@ Environment="OLLAMA_CONTEXT_LENGTH=8192"
 
 The private `qwen` server overrides the ones that matter for a coding agent:
 one slot (`NUM_PARALLEL=1`), a 4-bit KV cache (`KV_CACHE_TYPE=q4_0`), spread
-across both GPUs (`SCHED_SPREAD=1`), 60-minute keep-alive, and the context
+across both GPUs (`SCHED_SPREAD=1`) with room left on each
+(`LLAMA_ARG_FIT_TARGET=1536,4096`, in MB), 60-minute keep-alive, and the context
 from the model's Modelfile.
 
 ## What didn't work
@@ -103,6 +116,12 @@ from the model's Modelfile.
   CPU-only (the official llama.cpp CUDA build works, in
   `~/.local/opt/llama.cpp-b12257/` until 2026-11-10, but Ollama's automatic MoE placement made it
   unnecessary).
+
+## Tests
+
+`scripts/test` runs everything: lint, the unit tests, the shell tests and the end-to-end tests. It
+needs the repo's runtime, which `mates runtime` builds ([`docs/runtime.md`](docs/runtime.md)).
+`scripts/lint` is the lint step alone.
 
 ## Git hooks
 
@@ -127,24 +146,28 @@ prints a warning and lets the commit or push through.
 |---|---|
 | `~/bin/qwen` | symlink to `bin/qwen` here |
 | `~/.config/qwen/copy-in` | files copied into the sandbox at each launch |
+| `~/.config/qwen/hide` | paths Qwen never sees |
 | `~/.config/qwen/digests/` | short digests of CLAUDE.md files, by hash |
 | `~/bin/mates` | symlink to `bin/mates` here |
 | `~/bin/claud` | symlink to `bin/claud` here (a Claude follower in a pane to the right) |
 | `~/.local/state/qwen/` | server log, OpenCode sessions (one folder per repo), GPU locks, the server's last port |
-| `~/.config/qwen/keep` | git-ignored folders a hand-launched Qwen may read and write (it sees the rest read-only and empty) |
+| `~/.config/qwen/keep` | git-ignored folders a hand-launched Qwen may read (the rest look empty to it, but for tool folders such as `node_modules`) |
 | `<repo>/.claude/worktrees/mates-qwen-0` | where a hand-launched Qwen works (it never writes your checkout); the repo's lead merges it as entry 0 |
 | `~/.config/mates/runtime/<key>.sh` | runtime recipes for public repos, which keep `.mates/` out of git (`docs/runtime.md`) |
 | `~/.local/opt/opencode-1.19.5/` | OpenCode binary |
 | `~/.claude/mates/` | mates state per repo and the task log (local only) |
 | `~/.local/state/mates/` | mates runtimes and check snapshots (only the owner, Wai, can write there) |
-| `/srv/mates/` | the old pilot's shared area; no longer used, can be deleted |
+| `~/.config/mates/qwen-always` | repos whose lead may use Qwen at any time, also while Claude comes first |
+| `~/.config/mates/private` | folders whose chats `mates chats` lists by state only, without what they say |
+| `~/.config/systemd/user/mates-retro.timer` | runs `mates retro` each night at 04:30 (units in `deploy/`) |
 
 ## Cleanup if abandoning
 
 ```
 qwen stop
+systemctl --user disable --now mates-retro.timer
 ollama rm qwen4-35b-a3b-heretic:iq4xs qwen3.8-27b-turbo-heretic:mtp-iq4xs
-rm -rf ~/.local/opt/opencode-* ~/.config/qwen ~/.local/state/qwen ~/.local/state/mates ~/.claude/mates
-rm ~/bin/mates ~/bin/claud
-rm ~/bin/qwen
+rm -rf ~/.local/opt/opencode-* ~/.config/qwen ~/.config/mates
+rm -rf ~/.local/state/qwen ~/.local/state/mates ~/.claude/mates
+rm ~/bin/mates ~/bin/claud ~/bin/qwen
 ```
