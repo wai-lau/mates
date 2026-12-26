@@ -29,6 +29,14 @@ FUTURE_CHECK = re.compile(
     r"|plan(?:s|ned)? to|to be (?:run|checked|done|verified|tested))\b", re.I)
 
 
+def _warn_own_unchecked(a):
+    """One line when an accepted row of the lead's own work names no check (10 of 11 on 2026-12-25).
+    Look-only work has none to name."""
+    if a.outcome == "accepted" and not a.checked and a.why != "look-only":
+        print('mates: this row names no check; next time add --checked "<the check you ran>", or '
+              '"none: <why nothing could be checked>"', file=sys.stderr)
+
+
 def _warn_unchecked(a):
     """One line when a follower close names no check the lead ran and is accepted or passes on a
     claim (one accepted that way turned out to have two blockers)."""

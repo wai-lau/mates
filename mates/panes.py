@@ -315,7 +315,12 @@ def _close_model(rec, recs, start_id):
               f"logged with --model {model}; check which model the follower ran", file=sys.stderr)
 
 
-from logwarn import _close_tokens, _warn_back_to_back, _warn_unchecked  # noqa: E402 (moved)
+from logwarn import (  # noqa: E402 (moved)
+    _close_tokens,
+    _warn_back_to_back,
+    _warn_own_unchecked,
+    _warn_unchecked,
+)
 
 WHY = ("visual", "no-check", "look-only", "load", "few-line", "design", "claude-first")
 LONG_WINDOW_S = 3600  # a self row measuring more than this likely holds other, unlogged work
@@ -376,8 +381,8 @@ def log_route(args):
                    "fixed: the share (0-100) of it Qwen completed, put into its row")
     p.add_argument("--resumes", metavar="ID",
                    help="with --outcome started: the start row of the follower run this resumes")
-    p.add_argument("--checked", type=str.strip, help="the check you ran yourself on a follower's "
-                   "work before this close (its own report is a claim)")
+    p.add_argument("--checked", type=str.strip, help="the check you ran yourself before this "
+                   "row, on a follower's work (its own report is a claim) or your own")
     p.add_argument("--why", choices=WHY, help="the routing reason, from a short list (claude-first: the "
                    "Claude-first rule while Claude usage is plentiful)")
     a = p.parse_args(args)
@@ -411,6 +416,8 @@ def log_route(args):
         print("mates: an accepted close says pending; finish the review, then log it", file=sys.stderr)
     if a.route == "claude-subagent" and a.outcome != "started":
         _warn_unchecked(a)
+    elif a.route == "claude-self":
+        _warn_own_unchecked(a)
     rec = {"repo": root, "task_id": task_id, "summary": a.summary, "route": a.route,
            "reason": a.reason, "outcome": a.outcome}
     if a.model:

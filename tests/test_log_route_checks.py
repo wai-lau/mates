@@ -138,8 +138,32 @@ def test_no_checked_warning_on_other_closes_starts_or_routes(m, monkeypatch):
     _followers(monkeypatch, True)
     start = ("--outcome", "started", "--model", "haiku")
     assert _close(m, "fix the claims page, claimed", *start) == []
-    err = m.run("log-route", "claude-self", "claimed and fixed", "r", "--why", "design")[2]
+    err = m.run("log-route", "claude-self", "gave up", "r", "--why", "design",
+                "--outcome", "failed")[2]
     assert "--checked" not in err
+
+
+def _own(m, *extra):
+    """Log an accepted row of the lead's own work; returns its stderr lines that name --checked."""
+    code, _, err = m.run("log-route", "claude-self", "parser fixed", "r", *extra)
+    assert code == 0
+    return [ln for ln in err.splitlines() if "--checked" in ln]
+
+
+def test_an_own_accepted_row_without_a_check_reminds(m):  # the retro for 12-25: 10 of 11 had none
+    (line,) = _own(m, "--why", "design")
+    assert "names no check" in line and "none:" in line
+    assert m.log()[-1]["outcome"] == "accepted" and "checked" not in m.log()[-1]  # still logged
+
+
+def test_an_own_row_that_names_a_check_or_says_there_is_none_is_quiet(m):
+    assert _own(m, "--why", "design", "--checked", "pytest: 12 passed") == []
+    assert _own(m, "--why", "design", "--checked", "none: a wording choice") == []
+    assert m.log()[-1]["checked"] == "none: a wording choice"
+
+
+def test_an_own_look_only_row_needs_no_check(m):
+    assert _own(m, "--why", "look-only") == []
 
 
 def test_a_checked_note_that_describes_a_check_to_come_warns(m):

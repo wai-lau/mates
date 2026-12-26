@@ -241,7 +241,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Every discard of a task gives `--share P`, or `--failed` when nothing of it is usable, or
   `--withdrawn --cause "<why>"` when something outside Qwen ended it (CPU load, a restart, a
   change of plan): that is not a Qwen failure.
-- Work you do yourself: `mates log-route claude-self "<summary>" "<reason>" --why <visual|no-check|look-only|load|few-line|design|claude-first>`.
+- Work you do yourself: `mates log-route claude-self "<summary>" "<reason>" --why
+  <visual|no-check|look-only|load|few-line|design|claude-first>` `--checked "<the check you ran,
+  or none: why>"`.
 - Qwen's work that you finish and merge yourself (its diff applied, then fixed): close
   the task with `mates discard N --fixed --share P` (logged `accepted-with-fixes`, not
   escalated; P is the share, 0-100, of the task Qwen completed, each part weighed by how
