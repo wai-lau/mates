@@ -435,7 +435,8 @@ def launch(args):
                 if e is not None:
                     e.update(closed=True, closed_load=True)
             plan["qwens"] = []
-            warnings.append(f"mates: {busy}: no Qwen pane started (mates add opens one once the CPU is free)")
+            warnings.append(f"mates: {busy}: no Qwen pane started "
+                            "(mates add opens one once there is room)")
         if fresh and old:
             _drop_open_tasks(root, old, warnings)
             for q in old["qwens"]:

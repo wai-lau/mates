@@ -37,12 +37,8 @@ when the task is bigger than its brief (a new mechanic with its smoke check, a n
 tool with a probe).
 
 Owner rule, 2026-11-30: look into Qwen failures, and encourage more use of Qwen.
-
-Qwen is better than its log made it look: of its 9 real tasks 11-22 to 11-29, 8
-merged (4 as sent, 4 after lead fixes) and 1 failed (its diff spread into files the
-brief never named). Yet from 11-23 to 11-29 it got 1 task while leads did 48
-themselves, mostly as "few-line edits, faster than a brief" or "no check defines
-done". So:
+Most tasks it gets with a check are merged, while leads keep work it could do as "few-line
+edits, faster than a brief" or "no check defines done". So:
 
 - Weigh the hand-off against your time, not against Qwen's. Qwen works while you do
   something else: a few-line edit with a cheap check goes to Qwen whenever you have
@@ -52,8 +48,8 @@ done". So:
   only you can judge (the screen, the threshold, the design).
 - A closed Qwen pane is no reason to skip: a launch opens none, and `mates add` opens one
   in seconds (unless the machine lacks room for it).
-- Name the files in the brief and say "change only these": the one real failure
-  touched files nobody asked for.
+- Name the files in the brief and say "change only these": without that, its diff can spread
+  into files nobody asked for.
 
 For each task, in this order: Qwen if a red check proves it and the hand-off
 costs less; else a Claude follower on the cheapest model that can do it; else
@@ -67,15 +63,14 @@ pins the asked values. Qwen implements; it does not design: work that needs a
 design decision stays with you. A mechanical refactor that the existing tests hold,
 with a grep per moved piece, is a clear auditable outcome.
 
-Owner rule, 2026-12-13: the bar is on the resources Qwen uses (it replaced the 2026-11-29 rule
-of no Qwen above 10% CPU pressure). Qwen4 runs mostly on the GPUs with part of itself in RAM, so
-`mates send`, `mates answer` and `mates add` refuse, in one line, when a load would not fit (under
-12 GB of free RAM, or under 4 GB free on the display card) or when the display card is over 80%
-busy with other work, and on the CPU only when it is saturated (pressure over 70%). A launch
-(bare `claude` in a repo, or `mates`) then starts the lead alone, with no Qwen pane and no model
-warm-up; open one with `mates add` once there is room. Route that task to a Claude follower or
-do it yourself; `--despite-load` overrides
-and is logged, so use it only when Wai asked for Qwen. The model is unloaded from memory
+Owner rule, 2026-12-13: the bar is on the resources Qwen uses. Qwen4 runs mostly on the GPUs
+with part of itself in RAM, so `mates send`, `mates answer` and `mates add` refuse, in one line,
+when a load would not fit (under 12 GB of free RAM, or under 4 GB free in Windows or on the
+display card) or when the display card is over 80% busy with other work, and on the CPU only when
+it is saturated (pressure over 70%). Route a refused task to a Claude follower or do it yourself;
+`--despite-load` overrides and is logged, so use it only when Wai asked for Qwen. Without that
+room a launch (bare `claude` in a repo, or `mates`) starts the lead alone, with no model warm-up;
+open a pane with `mates add` once there is room. The model is unloaded from memory
 when Qwen work ends (`mates discard`, `mates remove`, an idle pane closing) and no other
 pane has a task. `mates send` or `mates answer` with `--wait-room` waits up to 30 minutes for
 lasting room, then sends: run it in the background, like `mates wait`.
@@ -90,9 +85,7 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 
 - Never run `claud` yourself: it is Wai's own command (`! claud` opens a follower
   pane for her). Your followers are Agent-tool subagents, gated by `mates followers`
-  (owner rule, 2026-11-27: claud is a me-only command; the Claude followers keep using
-  the old path, which is checked by pace).
-
+  (owner rule, 2026-11-27: claud is hers alone; your followers go through the pace check).
 - On: run `mates followers` before each one. It says how many Claude followers may run
   at once (0 to 4, or no limit at full room): more the further the week's usage is under
   a linear pace line (95% spread evenly over the 7 days; no limit at one day's share under
@@ -252,9 +245,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Qwen's work that you finish and merge yourself (its diff applied, then fixed): close
   the task with `mates discard N --fixed --share P` (logged `accepted-with-fixes`, not
   escalated; P is the share, 0-100, of the task Qwen completed, each part weighed by how
-  hard it was: assign a completion percentage, weighed by difficulty). Give an
+  hard it was), and log your part with
+  `mates log-route claude-self "<what you fixed>" "<why>" --for <task id>`. Give an
   escalation its share too: `mates discard N --share P`.
-  and log your part with `mates log-route claude-self "<what you fixed>" "<why>" --for <task id>`.
   A fix you make after the merge goes the same way with `--share P`: the merged row then says
   accepted-with-fixes. A self row within a minute of a merge asks which it is (`--for none`:
   other work).
