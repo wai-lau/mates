@@ -30,6 +30,7 @@
 - Size each task to fit Qwen's 128K context: one plan task, a few functions, pointers (plan sections, line ranges, grep patterns) into big files; compactions lose detail. A new module plus its wiring returns with only the checked part done: give each step a check case or split the send.
 - Before launching a follower or sending Qwen a task planned earlier, confirm on the current head that it is still undone (a search of recent commits or a probe); a split brief written before its work landed spent a whole follower run finding nothing to do.
 - Ask for a long piece of writing in parts from the first message, each with its own scope and check, and read each part before asking for the next. One whole-chapter request was interrupted after 36 minutes; split in four, the parts went out 9 to 18 minutes apart.
+- When Qwen thinks long on a brief that leaves choices open, stop it early, settle the choices yourself and send short numbered lists, one edit each. One text task stalled 49 minutes on four open items; the same work as two lists of settled edits was done in 11 minutes.
 
 ### Review, merge and logging
 
@@ -39,6 +40,7 @@
 - Give each log row's reason as the routing reason (visual, no check, look-only, load refused Qwen, few-line edit), not who asked for the work: a request says nothing about why the task skipped Qwen, so a retro cannot tell a fair self route from a checkable core kept off Qwen.
 - Chat work with an idle pane is a task: settle what proves it done before the first message, log its route and reason, and close it with one result per finished piece (a chapter, a file): what passed, what was redone and why, before opening the next. 143 messages in two days left none.
 - Treat each finding in a Qwen read-through as a claim: ask for the exact quote and line, drop any whose quote is not in the text, and judge the rest yourself before sending fixes. Only about half of 127 findings held up, and some quoted lines that did not exist.
+- Name the check you ran on your own rows too, as you do for a follower's close; an accepted self row that gives only a routing reason does not show what was tested. Ten of eleven self rows in one day left that field empty.
 
 ### Running the panes
 
