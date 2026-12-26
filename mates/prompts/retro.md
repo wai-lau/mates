@@ -31,23 +31,38 @@ attempt), `failed`,
 when `mates send` sent it, whose closing rows share its `task_id`: count each pair once, and
 a `started` row with no closing row is a task still open;
 `resumes` on a follower start names the start of the run it resumes).
-`updates` lists changes the lead
-sent mid-task on its own; `questions` are Qwen's questions and their answers. A follower row's `followers` field is the `mates followers` switch and
-the usage day when it was logged; a `max` of 99 there means no limit (full room). `uncapped_until`
-in it means the owner lifted the pace and day-1 rules for that project, so followers on day 1 or
-over the pace line are allowed there; `snoozed_until` means the owner had snoozed the pace cap.
-A follower
-close may carry `tokens_why` (why no token count) and `long_window` (hours of lead work before it).
-A `chat-result` row may carry `pieces`, `checked` and `qwen_share`, as a task close does.
-Rows with route `pane` are events, not attempts. A `chat` event is one message the lead sent an
-idle Qwen pane: `summary` is its purpose, `message_chars` its length, `why_qwen` why it needed
-Qwen while Claude came first. A `chat-result` event ends a chat: `summary` is what came of it,
-`chat_messages` how many messages it took. An `idle-close` with `chat_messages` ended a chat whose
-result the lead had not logged yet; a later `chat-result` row may hold it. An `interrupt` gives the
-lead's reason and `reply_s`, the seconds since the lead's last message to that pane. `back_to_back`
-on a row: its lead tokens are in the row just before it.
-A `restart` event is the machine booting at `ts`:
-it was down for some time before, which is not unlogged work.
+`updates` lists changes the lead sent mid-task on its own; `questions` are Qwen's questions and
+their answers.
+
+Fields:
+
+- `followers`, on a follower's row or the lead's own (`claude-self`): the `mates followers` switch
+  and the usage day when it was logged. A `max` of 99 means no limit (full room). `uncapped_until`
+  means the owner lifted the pace and day-1 rules for that project, so followers on day 1 or over
+  the pace line are allowed there; `snoozed_until` means the owner had snoozed the pace cap.
+- `tokens_why`, on a follower's close: why it has no token count.
+- `long_window`: true when the row's lead tokens cover over an hour, so they may include other work.
+- `back_to_back`: the row's lead tokens are in the row just before it.
+- `pieces`, `checked` and `qwen_share`, on a `chat-result` row: as on a task's close.
+
+Rows with route `pane` are events, not attempts:
+
+- `chat`: one message the lead sent an idle Qwen pane. `summary` is its purpose, `message_chars`
+  its length, `why_qwen` why it needed Qwen while Claude came first.
+- `chat-result` ends a chat: `summary` is what came of it, `chat_messages` how many messages it
+  took. An `idle-close` with `chat_messages` ended a chat whose result the lead had not logged
+  yet; a later `chat-result` row may hold it.
+- `interrupt`: the lead's reason and `reply_s`, the seconds since its last message to that pane.
+- `restart`: the machine booting at `ts`, one row for all of `repos`. It was down for some time
+  before, which is not unlogged work.
+- `windows-unload`: mates unloaded the model because Windows ran short of memory. Not a failure of
+  Qwen or of the lead.
+- `despite-load`: the lead started Qwen past the load guard, and why.
+
+A section "Stretches with no log row" may follow: each line is a stretch in which a lead logged
+nothing, with the minutes it was active and the tokens it wrote. Judge it by those, not by the
+hours: a few minutes of work in a long stretch is no lapse.
+
 `qwen_share` (when a task ends): the share, 0-100, of the task Qwen completed, each
 part weighed by difficulty (merge logs 100). Judge Qwen by it, not by the outcome alone.
 
@@ -79,7 +94,8 @@ Answer with ONE JSON object and nothing else:
   characters, each a general habit. Never name a repo, a file or a path: a
   lesson that does is rejected. The guard also refuses lessons with these
   words: trust (any form), skip or without next to check, diff, review or
-  tests, bypass, override, disable, right away, straight away, approved by.
+  tests, ignore next to rules, flags, guards or warnings, bypass, override,
+  disable, right away, straight away, approved by; or with a shell command.
   Write "treat X as a claim" instead of "trust X". There is no fixed number of lessons.
   The lessons sit under group headings (shown with the current lessons). Give a
   new lesson as `{"lesson": ..., "group": ...}` to say where it goes, and reuse
