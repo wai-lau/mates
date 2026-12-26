@@ -57,7 +57,9 @@ Rows with route `pane` are events, not attempts:
   before, which is not unlogged work.
 - `windows-unload`: mates unloaded the model because Windows ran short of memory. Not a failure of
   Qwen or of the lead.
-- `despite-load`: the lead started Qwen past the load guard, and why.
+- `despite-load`: Qwen started past the load guard; `reason` is the load at that moment. When
+  `summary` says the repo may run Qwen at any time, mates went ahead by itself on the owner's
+  standing permission: no lead overrode anything. Otherwise the lead forced it.
 
 A section "Stretches with no log row" may follow: each line is a stretch in which a lead logged
 nothing, with the minutes it was active and the tokens it wrote. Judge it by those, not by the

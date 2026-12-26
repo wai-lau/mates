@@ -83,7 +83,8 @@ def test_send_despite_load_goes_and_is_logged(m):
     assert code == 0, err
     assert "75.0" in err and "--despite-load" in err and m.task() is not None
     rows = [json.loads(l) for l in cli.LOG.read_text().splitlines()]
-    assert [r["event"] for r in rows if r.get("event") == "despite-load"] == ["despite-load"]
+    (row,) = [r for r in rows if r.get("event") == "despite-load"]
+    assert row["summary"] == "despite-load send"  # the lead forced it: no standing permission named
 
 
 def test_send_falls_back_to_loadavg_when_psi_is_unreadable(m, monkeypatch):
@@ -210,7 +211,8 @@ def test_listed_repo_sends_past_the_load_guard(m, monkeypatch, tmp_path):
     assert code == 0, err
     assert "whenever it needs" in err and m.task() is not None
     rows = [json.loads(l) for l in cli.LOG.read_text().splitlines()]
-    assert any(r.get("event") == "despite-load" for r in rows)  # still logged
+    (row,) = [r for r in rows if r.get("event") == "despite-load"]  # still logged
+    assert "at any time" in row["summary"] and "75.0" in row["reason"]  # not a lead's override
 
 
 def test_unlisted_repo_is_still_refused(m, monkeypatch, tmp_path):

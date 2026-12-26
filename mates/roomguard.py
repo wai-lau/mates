@@ -7,10 +7,14 @@ import cli
 import logrec
 
 
-def log_despite_load(root, reason, command):
-    """Log, as a pane event (route "pane"), that the lead overrode the CPU-load guard."""
+def log_despite_load(root, reason, command, always=False):
+    """Log, as a pane event (route "pane"), that Qwen started past the load guard: the lead forced
+    it, or (`always`) the repo runs Qwen whenever it needs and mates went ahead by itself. The row
+    says which: the retro for 12-25 read five of the second kind as a lead's overrides."""
     logrec.write(cli.LOG, {"repo": str(root), "task_id": uuid.uuid4().hex[:12],
-                           "summary": f"despite-load {command}", "event": "despite-load",
+                           "summary": f"despite-load {command}" + (
+                               " (this repo may run Qwen at any time)" if always else ""),
+                           "event": "despite-load",
                            "route": "pane", "reason": reason, "outcome": "closed"})
 
 
@@ -30,7 +34,7 @@ def load_guard(root, despite, command, wait=False, stamp=None):
         if (left := cli.loadguard.wait_room(tick=stamp)) is not None:
             print(f"mates: {left}; going ahead after {limit} minutes (this repo runs Qwen "
                   "whenever it needs)", file=sys.stderr)
-            log_despite_load(root, left, command)
+            log_despite_load(root, left, command, always=True)
         return
     if wait and not always:
         print(f"mates: waiting for lasting room for Qwen (up to {limit} minutes)", file=sys.stderr)
@@ -48,7 +52,7 @@ def load_guard(root, despite, command, wait=False, stamp=None):
     if cli.loadguard.qwen_always(root):  # this repo runs Qwen whenever it needs (owner, 2026-12-13)
         print(f"mates: {reason}; going ahead (this repo runs Qwen whenever it needs)",
               file=sys.stderr)
-        log_despite_load(root, reason, command)
+        log_despite_load(root, reason, command, always=True)
         return
     if despite:
         print(f"mates: {reason}; going ahead (--despite-load)", file=sys.stderr)
