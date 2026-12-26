@@ -273,7 +273,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Retro | `mates/retro.py`, `retrogaps.py`, `lessons.py`, `lessonsweek.py`; `prompts/retro.md` | the daily review that writes lessons |
 | Retro's questions | `mates/openitems.py`, `leadwake.py` | its questions and offers in `OPEN-QUESTIONS.md`; the line that wakes the mates lead |
 | Followers switch | `mates/usage.py` | whether Claude subagents may run now |
-| Audit log | `mates/logrec.py`, `followerlog.py`, `logwarn.py` | validated JSON lines; follower starts and closes; warnings |
+| Audit log | `mates/logrec.py`, `followerlog.py`, `logwarn.py`, `logremind.py` | JSON lines; follower starts and closes; warnings; the reminder to log |
 | Special log rows | `mates/takeover.py`, `boots.py`, `feedback.py` | fixes to Qwen's work, restarts of the machine, where mates got in a lead's way |
 | Private folders | `mates/fsutil.py` | folders only Wai can write |
 | Qwen launcher | `bin/qwen` | the sandbox and the private Ollama server |
@@ -337,7 +337,7 @@ cleared, so `mates add` never reopens a pane with an old task.
   (`session.py:claude_session`), else the saved session id. A new conversation
   gets `--session-id <uuid> -n "mates <repo name>"` (`_claude_plan`).
 - The lead's command is `env -u ANTHROPIC_API_KEY MATES_LEAD=1 MATES_ROOT=<root>
-  MIMALLOC_PURGE_HOLES=0 claude --settings <pane theme> <session args>
+  MIMALLOC_PURGE_HOLES=0 claude --settings <pane theme, log reminder> <session args>
   --append-system-prompt <prompt>` (`_claude_argv`; the mimalloc switch turns off a step
   that crashed Claude Code after hours). The prompt is `mates/lead.md`, then
   `mates/lead-lessons.md`, then `~/.claude/private.md` if readable
@@ -1041,6 +1041,7 @@ keeping a snapshot on a ref (`panes.py:remove`).
 |---|---|---|
 | `~/.claude/mates/sessions/<key>.json` | the per-repo state, with a `.lock` beside it | `session.py:save`, `update`, `drop` |
 | `~/.claude/mates/log.jsonl` | the audit log, mode 600 | `logrec.py:append` |
+| `~/.claude/mates/log-remind/<session>.json` | how much a lead has written since its last log entry | `logremind.py` |
 | `~/.claude/mates/retros/<day>.md` | one retro per day | `retro.py:run_day` |
 | `~/.claude/mates/sent/<key>/<day>.jsonl` | the briefs and answers sent to Qwen, by UTC day | `delegate.py:_log_sent` |
 | `~/.claude/mates/feedback.jsonl` | where mates got in a lead's way: `mates feedback`, and every refusal of a lead command | `feedback.py` |
@@ -1253,6 +1254,13 @@ id ("warrz 6710e3362ea9"), with no age limit (only `mates followers` keeps the 2
 so a lead can close a dropped one. A row logged under 30 s after the previous one warns to log
 each task when it ends; when its lead tokens come out 0 or unmeasured, the warning says the
 previous row took the whole window. `mates log` skips lines that are not JSON objects.
+
+A lead that writes a lot and logs nothing is reminded: `launch` puts a `UserPromptSubmit` hook in
+the `--settings` of every lead it starts (`logremind.py:settings`; not of the CEO or a chat that ran
+`mates start`). After each 100,000 output tokens since the repo's last row, `mates`' own rows aside,
+the lead's next prompt carries one line that says so. The hook reads only what the transcript gained
+since the last prompt, stops after 2 s, and on any error says nothing and exits 0, since exit code 2
+would drop the prompt.
 
 ### Retros and lessons
 

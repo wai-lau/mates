@@ -265,7 +265,10 @@ check "restart: the restart file is used up" '[ ! -e "$T/home/.claude/.restart.$
 check "restart: still the tagged lead pane" '[ "$(tagged "$K9:lead")" = "$L9" ]'
 # prompt bar = title colour: the lead runs on bin/mates' own pane theme, which the statusline recolours
 check "theme: the lead's claude runs on bin/mates' pane theme, each launch" \
-  '[ "$(grep -c "^r9 {\"theme\": \"custom:pane-$MP\"}$" "$T/settings.log")" = 2 ]'
+  '[ "$(grep -c "^r9 {\"theme\": \"custom:pane-$MP\", " "$T/settings.log")" = 2 ]'
+check "log reminder: each launch gives the lead the hook" \
+  '[ "$(grep -c "^r9 .*UserPromptSubmit.*/logremind.py 2>/dev/null || true" \
+    "$T/settings.log")" = 2 ]'
 check "theme: bin/mates made the theme file" '[ -f "$T/home/.claude/themes/pane-$MP.json" ]'
 check "theme: a gone process's theme is pruned" '[ ! -e "$T/home/.claude/themes/pane-999999999.json" ]'
 echo 0 > "$T/ctl/r9.quit"

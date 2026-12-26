@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 import session
+from logrec import AUTO_EVENTS
 
 GAP_HOURS = 4
 # A stretch with less output than this is an open session, not unlogged work: on 2026-12-23 and 24
@@ -46,9 +47,6 @@ def _lead_work(repo, only=None, since=0):
         except OSError:
             continue
     return list(replies.values())
-
-
-AUTO_EVENTS = {"restart", "idle-close", "windows-unload"}  # mates' own rows, not the lead's work
 
 
 def _lead_repos():

@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-26 | A lead started by mates is reminded to log its work after every 100,000 tokens written with no log entry, by a hook that only those leads get. | Two chats worked about two hours each on 12-25 with no entry, so the nightly review could not judge that work. |
 | 2026-12-26 | The owner can answer every project in the CEO's chat. A chat checks that she typed the passed-on words there and that they answer its item, then acts on them. | She had to visit each chat, since any session could claim to speak for her. |
 | 2026-12-26 | The CEO calls the owner The Board, and keeps one doc with every project's open items, Open Items for The Board. | One place to read and answer. |
 | 2026-12-26 | Every open item gets a permanent number with its project's three-letter key, such as MTS-4, handed out by one small script; numbers only go up. It replaces the single count that was redone top to bottom. | A number that moves cannot be used to answer or to look back. |

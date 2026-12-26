@@ -38,6 +38,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "chat_messages",  # a chat-result row: the messages sent since the pane's last one
           "why")  # the routing reason from a short list (panes.py:WHY)
 PILOT_FIELDS = ("arm", "full_diff_read", "lead_cache_read", "detail", "commit", "tree")
+AUTO_EVENTS = {"restart", "idle-close", "windows-unload"}  # mates' own rows, not the lead's work
 REQUIRED = ("repo", "task_id", "summary", "route", "reason", "outcome")
 # runtime: a `mates runtime` build; pane: a pane event (idle close); parallel: toggle `mates parallel on|off`
 ROUTES = {"qwen", "claude-subagent", "claude-self", "runtime", "pane", "parallel"}

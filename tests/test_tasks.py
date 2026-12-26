@@ -293,9 +293,9 @@ def test_the_lead_runs_on_its_pane_theme_when_bin_mates_names_one(m, monkeypatch
     pane-<its pid>, like the claude() wrapper in ~/.zshrc; anything else is ignored."""
     monkeypatch.setenv("MATES_PANE_THEME", "pane-4242")
     argv = cli._claude_argv(m.root, [], [])
-    assert _after(argv, "--settings") == '{"theme": "custom:pane-4242"}'
+    assert json.loads(_after(argv, "--settings"))["theme"] == "custom:pane-4242"
     monkeypatch.setenv("MATES_PANE_THEME", 'x", "permissions": {}')
-    assert "--settings" not in cli._claude_argv(m.root, [], [])
+    assert list(json.loads(_after(cli._claude_argv(m.root, [], []), "--settings"))) == ["hooks"]
 
 
 def test_an_older_bin_mates_parent_gets_a_pane_theme_made(m, monkeypatch, tmp_path):
@@ -306,10 +306,20 @@ def test_an_older_bin_mates_parent_gets_a_pane_theme_made(m, monkeypatch, tmp_pa
     monkeypatch.setattr(cli.Path, "read_bytes", lambda self: b"bash\0/home/x/bin/mates\0"
                         if str(self) == "/proc/4243/cmdline" else real(self))
     argv = cli._claude_argv(m.root, [], [])
-    assert _after(argv, "--settings") == '{"theme": "custom:pane-4243"}'
+    assert json.loads(_after(argv, "--settings"))["theme"] == "custom:pane-4243"
     assert (Path.home() / ".claude" / "themes" / "pane-4243.json").exists()
     monkeypatch.setattr(cli.os, "getppid", lambda: 1)  # not bin/mates: no theme
-    assert "--settings" not in cli._claude_argv(m.root, [], [])
+    assert "theme" not in json.loads(_after(cli._claude_argv(m.root, [], []), "--settings"))
+
+
+def test_a_lead_gets_the_log_reminder_and_the_ceo_does_not(m, monkeypatch):
+    monkeypatch.delenv("MATES_PANE_THEME", raising=False)
+    monkeypatch.setattr(cli.os, "getppid", lambda: 1)
+    given = json.loads(_after(cli._claude_argv(m.root, [], []), "--settings"))
+    (hook,) = given["hooks"]["UserPromptSubmit"][0]["hooks"]
+    assert hook["command"].endswith("/mates/logremind.py 2>/dev/null || true")
+    assert hook["timeout"] <= 5
+    assert "--settings" not in cli._claude_argv(m.root, [], [], "MATES_CEO=1", "p")
 
 
 def test_send_and_answer_refocus_the_lead(m):

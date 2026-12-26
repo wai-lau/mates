@@ -17,6 +17,7 @@ import cli
 import fsutil
 import layout
 import leadprice
+import logremind
 import session
 
 SANDBOX_VARS = ("QWEN_RUNTIME", "QWEN_PROOFS", "QWEN_CHECK_DIR", "QWEN_ROOT", "QWEN_GIT_RO", "QWEN_BRIEF")
@@ -221,7 +222,10 @@ def _claude_argv(root, session_args, claude_args, role="MATES_LEAD=1", prompt=No
     # Prompt bar = title colour: bin/mates names a theme of its own (MATES_PANE_THEME, like the
     # claude() wrapper in ~/.zshrc does), which ~/.claude/statusline-command.sh recolours.
     theme = _pane_theme()
-    settings = ["--settings", json.dumps({"theme": f"custom:{theme}"})] if theme else []
+    extra = {"theme": f"custom:{theme}"} if theme else {}
+    if role == "MATES_LEAD=1":  # not the CEO, which logs no work
+        extra |= logremind.settings()
+    settings = ["--settings", json.dumps(extra)] if extra else []
     # MIMALLOC_PURGE_HOLES=0: Claude Code's Bun 1.4.4 segfaulted in its allocator's idle "purge
     # holes" step after hours (Spire, 2026-11-18, exit 139: mi_page_holes_madvisable from the
     # mimalloc scavenger); Bun's mimalloc 3.6.0 reads this switch, and it turns off only that step
