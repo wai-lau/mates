@@ -3,7 +3,10 @@
 
 import time
 
+import pytest
+
 import cli
+import screen
 import session
 
 from cli_harness import _env  # noqa: F401  (autouse: the isolated environment every test runs in)
@@ -241,3 +244,50 @@ def test_reaper_rechecks_the_fresh_entry_before_it_kills(m, monkeypatch):
     _reap(m)
     assert not m.state()["qwens"][0].get("closed")
     assert not any(c.startswith("kill-pane") for c in m.tmux_calls())
+
+
+# --- a box that cannot be read yet: a pane opened a second ago (the retro for 12-25) -------------
+
+def _screens(monkeypatch, *texts):
+    """The box reads as each of `texts` in turn (None: unreadable), the last one from then on.
+    Returns the pauses taken; a pause passes at once."""
+    left, naps = list(texts), []
+    monkeypatch.setattr(cli, "BOX_WAIT_S", screen.BOX_WAIT_S)
+    monkeypatch.setattr(screen, "input_text",
+                        lambda pane: left.pop(0) if len(left) > 1 else left[0])
+    monkeypatch.setattr(screen.time, "sleep", naps.append)
+    return naps
+
+
+def test_the_box_is_read_again_until_it_is_drawn(m, monkeypatch, capsys):
+    naps = _screens(monkeypatch, None, None, "")
+    screen._box_guard(1, "%1", False)
+    assert len(naps) == 2 and "cannot be read yet" in capsys.readouterr().err
+
+
+def test_a_box_never_drawn_is_refused_after_the_wait(m, monkeypatch, capsys):
+    naps = _screens(monkeypatch, None)
+    with pytest.raises(SystemExit):
+        screen._box_guard(1, "%1", False)
+    assert sum(naps) == screen.BOX_WAIT_S and "cannot be read" in capsys.readouterr().err
+
+
+def test_text_that_shows_up_while_waiting_is_not_pasted_over(m, monkeypatch, capsys):
+    _screens(monkeypatch, None, "half a sentence")
+    with pytest.raises(SystemExit):
+        screen._box_guard(1, "%1", False)
+    assert "half a sentence" in capsys.readouterr().err
+
+
+def test_a_reply_that_starts_while_waiting_is_refused(m, monkeypatch, capsys):
+    _capture(m, _used_screen(EMPTY_BOX, SPIN_FOOTER))
+    _screens(monkeypatch, None, "")
+    with pytest.raises(SystemExit):
+        screen._box_guard(1, "%1", False)
+    assert "busy" in capsys.readouterr().err
+
+
+def test_a_readable_box_never_waits(m, monkeypatch):
+    naps = _screens(monkeypatch, "")
+    screen._box_guard(1, "%1", False)
+    assert naps == []

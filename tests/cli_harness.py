@@ -31,6 +31,7 @@ def _env(tmp_path, monkeypatch):
     q.write_text(f"#!/bin/sh\ncase $1 in opencode-dir) echo '{oc}' ;; warm) echo warm >> '{tmp_path}/warm.log' ;; esac\n")
     q.chmod(0o755)
     monkeypatch.setenv("MATES_QWEN", str(q))
+    monkeypatch.setattr(cli, "BOX_WAIT_S", 0)  # a screen that shows no box here never will
 
 
 def _wt(root, n):

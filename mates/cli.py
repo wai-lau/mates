@@ -418,6 +418,7 @@ busy = screen.busy
 input_text = screen.input_text
 input_empty = screen.input_empty
 PANEL_REDRAW_S = screen.PANEL_REDRAW_S
+BOX_WAIT_S = screen.BOX_WAIT_S
 BOX_TEXT_SHOWN = screen.BOX_TEXT_SHOWN
 BSPACE_MARGIN = screen.BSPACE_MARGIN
 BSPACE_CHUNK = screen.BSPACE_CHUNK
