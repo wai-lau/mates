@@ -563,10 +563,11 @@ resources Qwen4 uses, 2026-12-13):
   1-minute load average when that file cannot be read.
 
 A reading that cannot be taken never blocks. `send`, `answer` and `add` refuse then.
-`--despite-load` goes ahead and is logged; `send` and `answer` with `--wait-room` wait up to 30
-minutes for 3 minutes of room in a row, keeping the pane's idle clock fresh meanwhile. `launch`
-starts the lead alone: no `qwen warm`, and each pane it would have opened stays closed with
-`closed_load` set, so `mates add` reopens it later.
+`--despite-load` goes ahead and is logged (so does a repo in `qwen-always`, below, and its row
+says the repo may run Qwen at any time: no lead overrode anything); `send` and `answer` with
+`--wait-room` wait up to 30 minutes for 3 minutes of room in a row, keeping the pane's idle
+clock fresh meanwhile. `launch` starts the lead alone: no `qwen warm`, and each pane it would
+have opened stays closed with `closed_load` set, so `mates add` reopens it later.
 
 A model already loaded is unloaded between replies once Windows has stayed under 4 GB free for 5
 minutes, then left alone for 30 (`unload_if_windows_short`, a `windows-unload` row). The hold-off
@@ -659,7 +660,8 @@ in this order, when:
 4. the pane is under 40 columns or 12 rows (`_refuse_narrow`); a narrow one is first widened
    the way `mates add` does (`_widen`: the lead gives way, never below a third of the window);
 5. the input box holds text (`input_text`): the refusal prints it, and the same
-   command with `--clear-box` deletes it (Backspace presses) and goes on;
+   command with `--clear-box` deletes it (Backspace presses) and goes on. A box that cannot be
+   read, as in a pane opened a moment ago, is read again for up to 30 s first (`_read_box`);
 6. parallel is off and another pane in this repo has an open task;
 7. the worktree has work that is not merged (`worktree_dirty`); the entry keeps
    `send_refused`, and a chat sent while that work is still there warns that it goes
@@ -1170,7 +1172,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `flags` | the guard flags on Qwen's own changes (never the lead's commits since the send) |
 | `why`, `long_window` | a log-route row: the routing reason from the short list; `true` when the long-window warning fired |
 | `back_to_back` | a log-route row under 30 s after the previous one, with 0 lead tokens: that row took the window |
-| `checked` | a log-route row: the check the lead ran before the close (`--checked`) |
+| `checked` | a log-route row: the check the lead ran before it (`--checked`), or `none: <why>` |
 | `questions`, `updates` | Qwen's questions with the answers; changes the lead sent mid-task |
 | `worker_wall_s` | seconds from the attempt's start to Qwen's last reply |
 | `worker_stalled_s` | of those, seconds in silences of over 10 minutes with no OpenCode write (a hung stream, a timeout): infrastructure, not Qwen's work |
@@ -1198,7 +1200,9 @@ follower's start must give `--model`, recorded as `model`; its close without `--
 the start's, and one whose `--model` differs from the start's warns on stderr, naming both. An
 accepted `claude-subagent` close without `--checked` (the check the lead ran itself, recorded as
 `checked`), or any close of that route without it whose summary says "claims" or "claimed",
-warns on stderr and is still logged. A follower's start is refused, with nothing logged, when no
+warns on stderr and is still logged. So does an accepted `claude-self` row without `--checked`,
+unless its `--why` is `look-only`; `--checked "none: <why>"` says nothing could be checked. A
+follower's start is refused, with nothing logged, when no
 slot is free (`panes.py:_refuse_follower_start`: `usage.py:closed_why` of `follower_slots`, so
 followers off, day 1, a full window, every slot taken by open starts in any repo or kept for a
 project higher in Wai's order, or this project over its share of the usage: [the CEO
