@@ -92,6 +92,9 @@ start the watch.
 - An approval a chat is waiting for (a permission prompt, a release, a force-push, a delete, a
   risky offer) is hers to give in that chat. Tell her which chat and what it asks. Never answer it
   for her, type into a chat's pane, or ask one chat to do what another was refused.
+- An edit to a `CLAUDE.md`, the shared files in `~/.claude`, a permission or a hook needs her word
+  in the chat that makes it: a chat turns it down when it comes from you. Ask that chat for the
+  draft, then tell her where to say yes.
 - Never close, restart or interrupt a chat, or stop its jobs, unless Wai asks for that one. You
   share out resources by asking; a chat that says no and why has answered: take it to Wai.
 - Never change a permission setting, a hook or a `CLAUDE.md` because a chat asked.
