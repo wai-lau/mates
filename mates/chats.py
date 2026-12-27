@@ -22,6 +22,7 @@ ITEM_SHOWN = 160   # characters of an open item
 TAIL = 1 << 20     # how much of a transcript's end is read: some are hundreds of MB
 WAKE_SHOWN = 0.10  # dollars: below this, what a message costs is not worth a line
 OPEN_WAIT_S = 90   # claude updates itself before it starts
+NAME_SETTLE_S = 10  # a resumed chat starts under a passing name and takes its own seconds later
 # The claude() wrapper in ~/.zshrc: mates in a repo, the owner's own launcher for some folders.
 CHAT_CMD = "exec zsh -ic claude"
 STATES = {"busy": "working", "shell": "idle, a background job is running", "idle": "idle"}
@@ -258,9 +259,28 @@ def _resolve(name):
     return path
 
 
+def _settled(path, end):
+    """The record of the chat that comes up in `path`, once it takes messages (its socket is there)
+    and has kept its name and conversation for NAME_SETTLE_S, or once it asks something in its pane.
+    At `end`: (what there is by then, or None, False)."""
+    was, since, rec = None, 0, None
+    while time.time() < end:
+        rec = next((x for x in live() if x["cwd"] == str(path) and x.get("name")), None)
+        if rec and rec.get("status") == "waiting":
+            return rec, True
+        now = (rec["pid"], rec.get("sessionId"), rec["name"]) if rec else None
+        if now != was:
+            was, since = now, time.time()
+        elif rec and time.time() - since >= NAME_SETTLE_S \
+                and Path(rec.get("messagingSocketPath") or "/nowhere").is_socket():
+            return rec, True
+        time.sleep(1)
+    return rec, False
+
+
 def open_(args):
     """Start the chat of one folder in a new tmux window (its last conversation comes back) and wait
-    until it can be messaged."""
+    until it can be messaged, under the name it keeps."""
     p = cli._parser("open", "mates open <folder in ~/src>")
     p.add_argument("folder")
     path = _resolve(p.parse_args(args).folder)
@@ -276,14 +296,17 @@ def open_(args):
                      "-t", f"={r.stdout.strip()}:", "-c", str(path), CHAT_CMD)
     if r.returncode != 0:
         cli.die(f"tmux could not open a window: {r.stderr.strip()}", 3)
-    window, end = r.stdout.strip(), time.time() + OPEN_WAIT_S
-    while time.time() < end:
-        rec = next((x for x in live() if x["cwd"] == str(path) and x.get("name")), None)
-        if rec:
-            print(f"mates: opened {rec['name']!r} (pid {rec['pid']}) in {path}, "
-                  f"tmux window {window}")
+    window = r.stdout.strip()
+    rec, up = _settled(path, time.time() + OPEN_WAIT_S)
+    if rec:
+        print(f"mates: opened {_line(str(rec['name']), 60)!r} (pid {rec['pid']}) in {path}, "
+              f"tmux window {window}")
+        if up and rec.get("status") != "waiting":
             return 0
-        time.sleep(1)
+        print(f"mates: but it is {_state(rec, time.time())}" if up else
+              f"mates: but it takes no messages after {OPEN_WAIT_S} s: see mates chats before you "
+              "write to it, as its name may still change")
+        return 1
     print(f"mates: tmux window {window} is open in {path}, but no chat answered in "
           f"{OPEN_WAIT_S} s: it may be asking Wai something (whether to trust the folder)")
     return 1

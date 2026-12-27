@@ -4,8 +4,10 @@ its launch."""
 # ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
 import json
 import os
+import socket
 import subprocess
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -118,13 +120,29 @@ def test_chats_that_are_not_running_are_listed_with_what_waits(w, capsys):
 
 
 @pytest.fixture
-def tmux(w, monkeypatch):
-    calls = []
+def tmux(w, monkeypatch, private_dir):
+    """A new window brings up alpha's chat; `calls.then` are the later states of its record, one a
+    second. The clock runs only while mates sleeps."""
+    class Calls(list):
+        then = ()
+    calls, clock = Calls(), [time.time()]
+    sock = socket.socket(socket.AF_UNIX)
+    sock.bind(str(private_dir / "s"))
+    calls.up = {"name": "mates alpha", "messagingSocketPath": str(private_dir / "s")}
+
+    def sleep(s):
+        clock[0] += s
+        if calls.then:
+            w.chat("alpha", **{**calls.up, **calls.then[0]})
+            calls.then = calls.then[1:]
+
+    monkeypatch.setattr(chats, "time", types.SimpleNamespace(
+        time=lambda: clock[0], sleep=sleep, strftime=time.strftime, localtime=time.localtime))
 
     def fake(*args):
         calls.append(args)
         if args[0] == "new-window":
-            w.chat("alpha", name="mates alpha")
+            w.chat("alpha", **calls.up)
         return subprocess.CompletedProcess(args, 0, "main\n" if args[0] == "display" else "7\n", "")
 
     monkeypatch.setattr(layout, "_tmux", fake)
@@ -137,6 +155,33 @@ def test_open_starts_the_folders_chat_in_a_new_window_and_names_it(w, tmux, caps
     rc, out, _ = _run(capsys, "open", "alpha")
     assert rc == 0 and "opened 'mates alpha'" in out and "tmux window 7" in out
     assert tmux[-1][-3:] == ("-c", str(w.src / "alpha"), "exec zsh -ic claude") and "-d" in tmux[-1]
+
+
+def test_open_prints_the_name_a_resumed_chat_ends_up_with(w, tmux, capsys):
+    (w.src / "alpha").mkdir()
+    tmux.then = [{}] * 5 + [{"name": "Sound work"}]
+    rc, out, _ = _run(capsys, "open", "alpha")
+    assert rc == 0 and "opened 'Sound work'" in out and "mates alpha" not in out
+
+
+def test_open_waits_until_the_chat_takes_messages(w, tmux, capsys):
+    (w.src / "alpha").mkdir()
+    up = dict(tmux.up)
+    tmux.up["messagingSocketPath"] = "/nowhere/s"
+    tmux.then = [{}] * 30 + [{**up, "status": "busy"}]
+    assert _run(capsys, "open", "alpha")[0] == 0 and not tmux.then
+
+
+@pytest.mark.parametrize("late, says", [
+    ({"messagingSocketPath": "/nowhere/s"}, "takes no messages after 90 s"),
+    ({"status": "waiting", "waitingFor": "dialog open"},
+     "WAITING FOR WAI in its pane (dialog open)"),
+])
+def test_open_says_when_the_chat_cannot_be_messaged(w, tmux, capsys, late, says):
+    (w.src / "alpha").mkdir()
+    tmux.up.update(late)
+    rc, out, _ = _run(capsys, "open", "alpha")
+    assert rc == 1 and "opened 'mates alpha'" in out and says in out
 
 
 @pytest.mark.parametrize(
