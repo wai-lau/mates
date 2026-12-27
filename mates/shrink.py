@@ -3,8 +3,9 @@
 cache; later all of it is sent again, at up to $3. So once a chat has been idle for about 50
 minutes, mates types Claude Code's own /compact into it, while reading it is still cheap.
 
-Left alone: a chat that works, asks something or has a background job; one with words in its input
-box or scrolled back; one she used in the last minutes; a private folder; the CEO's chat."""
+A chat that only waits for its background jobs counts as idle: a job runs on through /compact and
+still reports to its chat. Left alone: a chat that works or asks something; one with words in its
+input box or scrolled back; one she used in the last minutes; a private folder; the CEO's chat."""
 import contextlib
 import json
 import os
@@ -20,15 +21,17 @@ IDLE_S = 50 * 60   # since the last reply
 LATE_S = 3 * 60    # not begun this close to the cache's end: a summary takes about a minute
 AWAY_S = 5 * 60    # she has not touched the pane for this long
 LOOK_S = 60
-ASK = ("/compact [mates, idle for 50 minutes] Keep: each open task and where it stands; what "
-       "waits on Wai, with its numbers and option letters; her decisions and standing rules, in "
-       "her words; what was agreed with other chats; the last message to her, whole.")
+ASK = ("/compact [mates, idle for 50 minutes] Keep: each open task and where it stands; each job "
+       "still running and what to do with its result; what waits on Wai, with its numbers and "
+       "option letters; her decisions and standing rules, in her words; what was agreed with "
+       "other chats; the last message to her, whole.")
 
 
 def due(rec, now):
     """When this chat's cache runs out, if it should be shortened now, else None."""
     since = rec.get("statusUpdatedAt")
-    if (rec.get("status") != "idle" or not isinstance(since, (int, float))
+    if (rec.get("status") not in ("idle", "shell")  # shell: only a background job runs
+            or not isinstance(since, (int, float))
             or now - since / 1000 < IDLE_S - AWAY_S or chats.private(rec["cwd"])):
         return None
     size = leadprice.next_message(chats._end(rec.get("sessionId")), now)

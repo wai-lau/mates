@@ -71,12 +71,17 @@ def test_a_big_idle_chat_is_shortened_once(box):
 
 @pytest.mark.parametrize("kw", [
     {"tokens": 240_000}, {"idle": 48 * 60}, {"idle": 58 * 60}, {"idle": 3 * 3600},
-    {"status": "busy"}, {"status": "shell"}, {"status": "waiting"},
+    {"status": "busy"}, {"status": "waiting"},
     {"since": 60},  # she did something there a minute ago that got no reply
 ])
 def test_any_other_chat_is_left_alone(box, kw):
     box.chat(**kw)
     assert shrink.tick({}, NOW) == [] and box.sent == []
+
+
+def test_a_chat_that_only_waits_for_its_job_is_shortened_too(box):
+    box.chat(status="shell")
+    assert shrink.tick({}, NOW) == ["app"] and "each job still running" in box.sent[0]
 
 
 def test_a_private_chat_is_not_even_read(box, w, monkeypatch):

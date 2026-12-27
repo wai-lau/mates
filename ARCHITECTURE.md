@@ -460,9 +460,11 @@ there (`ceo.py:refuse`).
 - **Big idle chats** (`shrink.py`; owner rule, 2026-12-27): a chat of over 250,000 tokens that has
   been idle for 50 minutes gets Claude Code's own `/compact` typed into its pane, while reading it
   is still cheap. The one watcher that looks at the display card also looks here, once a minute.
-  It leaves alone a chat that works, asks something or has a background job, one with words in its
-  input box or scrolled back, one whose pane she used in the last 5 minutes, private folders and
-  the CEO's chat. Each one done is a line in `~/.claude/mates/shrunk.jsonl`. Earlier messages stay
+  A chat that only waits for a background job counts as idle: the job runs on and still reports to
+  its chat (in 14 days of chats, 156 of 167 jobs running at a shortening did, and the chat stopped 7
+  others itself). It leaves alone a chat that works or asks something, one with words in its input
+  box or scrolled back, one whose pane she used in the last 5 minutes, private folders and the
+  CEO's chat. Each one done is a line in `~/.claude/mates/shrunk.jsonl`. Earlier messages stay
   in the transcript and in the pane's scrollback.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
   show their state only and read none of their transcripts or docs. The token shares
