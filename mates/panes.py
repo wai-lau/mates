@@ -237,7 +237,8 @@ def log(args):
         return 0
     rows = [[r.get("ts", ""), Path(r.get("repo", "")).name, r.get("task_id", ""), r.get("route", ""),
              r.get("outcome", ""), r.get("attempts", ""), "-" if r.get("pane") is None else r["pane"],
-             _cut(r.get("summary"))]
+             _cut(r.get("summary")) + (f" (corrected: {_cut(r['correction'])})"
+                                       if r.get("correction") else "")]
             for r in recs
             if (repo is None or r.get("repo") == repo) and (a.route is None or r.get("route") == a.route)
             and (a.outcome is None or r.get("outcome") == a.outcome)]

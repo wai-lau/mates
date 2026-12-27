@@ -149,3 +149,26 @@ def log_tokens(args):
     row = logrec.amend(cli.LOG, pick, {"worker_tokens": a.tokens}, drop=("tokens_why",))
     print(f"row {row['task_id']} now has {a.tokens} worker tokens")
     return 0
+
+
+def log_correct(args):
+    """mates log-correct ID "<text>": say in a row of this repo what it got wrong, in place. A
+    second row for that counted a task that never happened (the retro for 2026-12-26)."""
+    p = cli._parser("log-correct", 'mates log-correct ID "<what is wrong, and what is true>"')
+    p.add_argument("id", help="the row's id, as log-route printed it or mates log shows it")
+    p.add_argument("text")
+    a = p.parse_args(args)
+    text, root = " ".join(a.text.split()), cli._lead_root()
+    if not text:
+        cli.die("the correction is empty")
+
+    def pick(recs):
+        hits = [r for r in recs if r.get("repo") == root and r.get("task_id") == a.id]
+        if not hits:
+            cli.die(f"no row {a.id} in this repo (mates log --repo lists them)")
+        return hits[-1]  # a Qwen task's rows share an id: its last one says how it ended
+
+    row = logrec.amend(cli.LOG, pick, lambda r: {
+        "correction": "; ".join(filter(None, [r.get("correction"), text]))})
+    print(f"row {a.id} ({cli.shown(row['summary'][:60])}) now carries: {row['correction']}")
+    return 0

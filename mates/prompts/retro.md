@@ -43,6 +43,7 @@ Fields:
   `uncapped_until` (only in rows up to 2026-12-26) means the owner had lifted the pace and day-1
   rules for that project then, so its followers on day 1 or over the pace line were allowed;
   `snoozed_until` means the owner had snoozed the pace cap.
+- `correction`: what the lead later found wrong in this row. It wins over the row's other fields.
 - `tokens_why`, on a follower's close: why it has no token count.
 - `long_window`: true when the row's lead tokens cover over an hour, so they may include other work.
 - `back_to_back`: the row's lead tokens are in the row just before it.

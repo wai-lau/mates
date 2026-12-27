@@ -384,6 +384,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `log` | yes | the audit log, as a table | `panes.py:log` |
 | `log-route` | no | log work the lead did itself or gave a subagent | `panes.py:log_route` |
 | `log-tokens` | no | add a follower's token count to its close row | `followerlog.py:log_tokens` |
+| `log-correct` | no | say in a row what it got wrong, in place | `followerlog.py:log_correct` |
 | `runtime` | no | build `.mates/runtime.sh`, restart idle panes on it | `restarts.py:runtime_cmd` |
 | `parallel` | no | `on` or `off`: allow more than one open task in this repo | `restarts.py:parallel_cmd` |
 | `reap` | no | close idle Qwen panes; `--watch` keeps doing it | `reaper.py:reap` |

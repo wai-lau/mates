@@ -436,6 +436,7 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "diff": diff, "merge": merge, "sync": sync, "discard": discard, "add": panes.add,
             "remove": panes.remove, "list": panes.list_, "log": panes.log,
             "log-route": panes.log_route, "log-tokens": followerlog.log_tokens,
+            "log-correct": followerlog.log_correct,
             "runtime": restarts.runtime_cmd, "restart": restarts.restart_cmd,
             "parallel": restarts.parallel_cmd, "reap": reaper.reap, "start": start,
             "followers": followers, "interrupt": panectl.interrupt,
