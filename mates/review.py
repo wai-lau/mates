@@ -45,6 +45,8 @@ def _unpacked(root, n, tree, base):
 
 def _check_args(args):
     """N and the command after `--`; no `--`: None (reuse the task's check)."""
+    if {"-h", "--help"} & set(args[:args.index("--")] if "--" in args else args):
+        cli._parser("check", "mates check N [-- <cmd>]").parse_args(["--help"])
     if not args or (len(args) > 1 and (args[1] != "--" or len(args) < 3)):
         cli.die("usage: mates check N [-- <cmd>]")
     rest = args[2:]

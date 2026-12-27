@@ -217,6 +217,7 @@ def test_the_ceo_runs_no_repo_command(w, monkeypatch, capsys):
     for cmd in ("add", "send", "merge", "start", "log-route"):
         rc, _, err = _run(capsys, cmd)
         assert rc == 2 and "message that repo's chat" in err
+    assert _run(capsys, "check", "--help")[0] == 0
     monkeypatch.delenv("MATES_ROOT")
     monkeypatch.chdir(w.src)
     assert "message that repo's chat" in _run(capsys, "add")[2]

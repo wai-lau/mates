@@ -450,11 +450,13 @@ def main(argv=None):
     if not argv:
         die("usage: cli.py <command> ...")
     cmd, args = feedback.current(argv[0]), argv[1:]
-    if cmd not in OPEN_COMMANDS and not _is_lead():
+    helped = args[:1] in (["-h"], ["--help"])  # its parser prints the usage and exits
+    if cmd not in OPEN_COMMANDS and not helped and not _is_lead():
         die(f"`mates {cmd}` runs only from a Claude session (CLAUDECODE=1) or the mates lead (MATES_LEAD=1)")
     if cmd not in COMMANDS:
         die(f"unknown command {cmd!r}")
-    ceo.refuse(cmd)
+    if not helped:
+        ceo.refuse(cmd)
     try:
         rc = COMMANDS[cmd](args)
         leadrequests.remind(cmd not in OPEN_COMMANDS and cmd != "requests")

@@ -410,6 +410,9 @@ def _drop_open_tasks(root, old, warnings):
 
 def launch(args):
     import ceo
+    if args[:1] in (["-h"], ["--help"]):
+        usage = "mates launch [--fresh] [--lead-only] [-- <claude args>]"
+        cli._parser("launch", usage).parse_args(args)
     if ceo.is_root(os.getcwd()):
         return ceo.start(args)
     fresh, lead_only, claude_args = _parse_launch(args)
