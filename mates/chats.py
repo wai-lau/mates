@@ -186,6 +186,7 @@ def _items_lines(folder, seen, pages):
 def chats(args):
     """Print every running chat below ~/src: its name, pid, folder, state, last words and what waits
     on the owner; then the chats that can be opened."""
+    import ownwork  # lazy: it imports this module
     cli._parser("chats", "mates chats").parse_args(args)
     now, top, seen = time.time(), src(), set()
     pages, recs = _read_json(_claude() / "open-items-pages.json"), live()
@@ -194,7 +195,7 @@ def chats(args):
     for r in recs:
         folder = Path(r["cwd"]).relative_to(top)
         name = _line(str(r.get("name") or "(no name)"), 60)
-        print(f"\n{name}  pid {r['pid']}  {folder}\n  {_state(r, now)}")
+        print(f"\n{name}  pid {r['pid']}  {folder}\n  {_state(r, now)}{ownwork.shown(r)}")
         if private(r["cwd"]):
             print("  private folder: nothing of it is read here")
             continue

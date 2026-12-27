@@ -33,6 +33,7 @@ import layout
 import loadguard
 import landing
 import launch
+import ownwork
 import panectl
 import panes
 import priority
@@ -439,7 +440,7 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "followers": followers, "interrupt": panectl.interrupt,
             "new": _reopening_panels(panectl.new), "feedback": feedback.feedback_cmd,
             "chats": chats.chats, "open": chats.open_,
-            "watch": watch.watch, "priority": priority.priority}
+            "watch": watch.watch, "priority": priority.priority, "own": ownwork.own}
 
 
 def main(argv=None):

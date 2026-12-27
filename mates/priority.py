@@ -3,11 +3,12 @@ rule, 2026-12-24: the CEO shares out resources, tokens included, by her prioriti
 
 `mates priority <folder>[=SHARE]...` saves the order, highest first; `mates priority` shows it
 beside what each project used of the last day's Claude tokens (priced, so models compare), its CPU
-and its open followers. Two rules act on it, both on new Claude followers only
-(panes.follower_slots): a slot is kept for each higher project whose chat is working and has no
-follower open, and a project over its share starts none while one under its share is working. A
-chat's own turns are never blocked (the owner may be the one talking there): the CEO settles those
-by message. With no order saved nothing changes."""
+and its open followers. It is for using the quota while she is away: what she asked for is never
+held back by it (owner rule, 2026-12-26; ownwork.py tells the two apart). Two rules act on a chat
+that does work it chose itself, both on new Claude followers only (panes.follower_slots): a slot is
+kept for each working chat that comes first and has no follower open, and a project over its share
+starts none while one under its share is working. A chat's own turns are never blocked: the CEO
+settles those by message. With no order saved nothing changes."""
 import json
 import os
 import re
@@ -19,6 +20,7 @@ import cli
 import leadprice
 import loadguard
 import logrec
+import ownwork
 import session
 import usage
 
@@ -56,18 +58,24 @@ def _inside(folder, root):
 
 
 def kept_for(root, open_repos):
-    """The names of the projects above `root` in the order that a follower slot is kept for: their
-    chat is working and none of `open_repos` (repos with a follower open) is theirs."""
+    """The names of the projects a follower slot is kept for while `root` does work it chose itself:
+    a chat works there with no follower open (none of `open_repos` is theirs), and it is higher in
+    the order or its work is the owner's."""
     projects = order()
-    if not projects:
+    if not projects or not root:
         return []
-    above = []
-    for p in projects:
-        if root and _inside(root, p):
-            break
-        above.append(p)
-    return [Path(p).name for p in (_working(above) if above else [])
-            if not any(_inside(o, p) for o in open_repos)]
+    mine = _project(root, projects)
+    above = projects[:projects.index(mine)] if mine in projects else projects
+    first = {}
+    for r in chats.live():
+        p = _project(r["cwd"], projects)
+        at = r["cwd"] if p == OTHER else p
+        if r.get("status") != "busy" or _inside(root, at) \
+                or any(_inside(o, at) for o in open_repos):
+            continue
+        if p in above or not ownwork.chosen(r.get("sessionId"), r["cwd"]):
+            first[at] = projects.index(p) if p in projects else len(projects)
+    return [Path(at).name for at in sorted(first, key=first.get)]
 
 
 def _working(projects):
@@ -100,8 +108,20 @@ def over_share(table):
     return [(p, used, s) for p, (used, s) in table.items() if s is not None and used > s]
 
 
+def over_on_own_work(now=None):
+    """[(project, used %, share %, what)] of over_share whose chat is at work on something it chose
+    itself: only that has to make room."""
+    projects, own = order(), {}
+    for r in chats.live() if any(s is not None for s in shares().values()) else ():
+        what = r.get("status") == "busy" and ownwork.chosen(r.get("sessionId"), r["cwd"])
+        if what:
+            own[_project(r["cwd"], projects)] = what
+    return [(p, used, s, own[p]) for p, used, s in over_share(share_table(now)) if p in own] \
+        if own else []
+
+
 def follower_block(root):
-    """Why the project of `root` may start no Claude follower now, or None."""
+    """Why the project of `root` may start no Claude follower for work it chose itself, or None."""
     if not root or not any(s is not None for s in shares().values()):
         return None
     mine = _project(root, order())
@@ -242,8 +262,8 @@ def _show():
         rec = next((r for r in recs if _inside(r["cwd"], f)), None)
         n = sum(1 for r in rows if _inside(r.get("repo") or "/", f))
         share = f" (share {want[f]}%)" if want.get(f) is not None else ""
-        print(f"  {f'{i}. ' if i <= len(want) else ''}{os.path.relpath(f, top)}: "
-              f"{chats._state(rec, time.time()) if rec else 'no chat running'}; "
+        state = chats._state(rec, time.time()) + ownwork.shown(rec) if rec else "no chat running"
+        print(f"  {f'{i}. ' if i <= len(want) else ''}{os.path.relpath(f, top)}: {state}; "
               f"{100 * cost.get(f, 0) / total:.0f}% of the last day's Claude usage{share}; "
               f"{cpu.get(f, 0):.1f} CPU cores now; {n} followers open")
     other = 100 * cost.get(OTHER, 0) / total

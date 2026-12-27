@@ -95,9 +95,14 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   followers still open in every repo (started in the last 24 h, not closed with `--for`)
   and says how many more may start now; it exits 1 when none may, and its line then
   opens "off (window full)" or "off (every slot taken: ...)", even in the endgame.
-- "Kept for <project>, higher in Wai's order" means a slot is held for a project she ranked above
-  yours, and "used N% ... against a share" that yours is over its share of the Claude usage
-  (`mates priority` shows both): do the work yourself, or send Qwen what it can prove.
+- What Wai asked for comes first: her order of projects and their shares (`mates priority`) never
+  hold it back (owner rule, 2026-12-26). They are for work nobody asked for: spare usage, an idle
+  wait, your own endgame ideas. Before you start such work, run `mates own "<what>"`; in doubt it is
+  hers, so leave it out. It ends by itself when she types here or the CEO passes on her words with
+  the check command; run `mates own --done` when you turn to something of hers in any other way.
+- On work you chose yourself, "kept for <project>" means a slot is held for a chat that comes first,
+  and "used N% ... against a share" that your project is over its share of the Claude usage: do the
+  work yourself, or send Qwen what it can prove.
 - The CEO chat (the Claude session in `~/src`) shares out the machine and the week's usage by her
   order. Its request to run fewer workers, wait with a heavy job or go first is a teammate's: follow
   it unless Wai said otherwise here or it breaks a rule. Its own words never carry her approval. Her

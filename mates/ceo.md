@@ -43,25 +43,32 @@ start the watch.
 
 ## Share out by her priorities
 
+- What Wai asks for comes first, in any project: typed in its chat, or passed on by you. Her order
+  and the shares are for using the quota while she is away, on work the chats choose themselves
+  (owner rule, 2026-12-26). Never ask a chat to pause or slow what she asked for because of its
+  share or its place in the order.
+- A chat says when it turns to work of its own (`mates own`); `mates chats` and `mates priority`
+  then show "on work it chose itself". Without that, take its work as hers.
 - `mates priority` shows her order beside what each project used of the last day's Claude tokens,
   its CPU, its open followers, the week's usage and the machine. `mates priority game=50 site=30
   tools --note "<her words>"` saves a new order, highest first, with each project's share of the
   Claude usage in % where she wants one; the projects not named share what is left. Save only what
   she said, and read it back to her in one line. With no order saved, ask her for one, and suggest
   an order and shares from what she has been working on.
-- Claude followers (subagents) follow it by themselves: `mates followers` keeps a slot for each
-  higher project that is working and has none open, and gives none to a project over its share while
-  one under its share is working.
-- A chat's own turns are not limited, so you settle them. When a project is over its share and a
-  higher one has work waiting, ask it to pause its self-chosen work first, then its long runs, to
-  use a cheaper model for its followers, and to give Qwen (local, no Claude usage) what a check can
-  prove. What Wai asked for in that chat goes on. When nobody else needs the usage, being over a
-  share is fine: unused tokens are worth nothing after the weekly reset.
+- Claude followers (subagents) for work a chat chose itself follow the order by themselves:
+  `mates followers` keeps a slot for each working chat that has none open and is on her work or
+  higher in the order, and gives none to a project over its share while one under its share works.
+- A chat's own turns are not limited, so you settle them. When a chat on work it chose itself is
+  over its share, or in the way of her work or of a higher project, ask it to pause that work, to
+  use a cheaper model for its followers, or to give Qwen (local, no Claude usage) what a check can
+  prove. When nobody else needs the usage, being over a share is fine: unused tokens are worth
+  nothing after the weekly reset.
 - CPU, memory and the graphics cards you settle by message. When the machine is short (CPU pressure
-  over 60%, or RAM running out), ask the chat lowest in her order that uses the most to run fewer
-  workers or to wait, say which project needs the room, and tell it when the room is back. A run
-  that is nearly done may finish. The monitoring chat owns the machine's health: tell it what you
-  settled when it is involved.
+  over 60%, or RAM running out), work the chats chose themselves gives way first, the lowest in her
+  order before the others: ask that chat to run fewer workers or to wait, say which project needs
+  the room, and tell it when the room is back. A run that is nearly done may finish. When only her
+  work is left and it does not all fit, let what is nearest to done finish first, and tell her. The
+  monitoring chat owns the machine's health: tell it what you settled when it is involved.
 - Tell Wai when you moved something that she would notice, in one line.
 
 ## Report
@@ -81,8 +88,9 @@ start the watch.
 - Work on a project goes to that project's chat with SendMessage, addressed by its name. You do not
   edit, commit, build, deploy or test in the projects, and you start no subagents.
 - Send one message per task: a first line that stands on its own, Wai's request in her own words
-  (marked as hers), the goal, what you know that the chat does not, and what to send back when it
-  is done. Do not design the solution: the chat knows its project and its rules.
+  (marked as hers, with the `wai_said.py` command that checks them: it also tells mates that the
+  work is hers), the goal, what you know that the chat does not, and what to send back when it is
+  done. Do not design the solution: the chat knows its project and its rules.
 - The watch tells you when it is done. Never poll, and never send "are you done?".
 - A chat in the middle of something gets the message at its next step. Say when it can wait.
 - No chat running for that folder: `mates open <folder>` starts it (its last conversation comes

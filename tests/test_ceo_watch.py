@@ -130,14 +130,18 @@ def test_the_watch_gathers_news_then_ends_and_does_not_repeat_it(w, waiting, cap
 
 
 def test_a_project_over_its_share_is_news_once_in_a_while(w, waiting, monkeypatch, capsys):
-    w.chat("top", status="busy")
+    for f in ("top", "low"):
+        w.chat(f, status="busy")
     w.config("priorities", f"{w.src}/top\t60\n{w.src}/low\t20\n")
     _used(monkeypatch, w, top=30, low=70)
+    assert watch._over_shares(watch.time.time()) == {}  # what Wai asked for may go over
+    w.own("low", "tidy the docs")
     waiting += [lambda: None] * 11
     rc, out, _ = _run(capsys, "watch")
     assert (
         rc == 0 and "low is over its share: 70% of the last day's Claude usage against 20%" in out
     )
+    assert "on work it chose itself: tidy the docs" in out
     now = watch.time.time()
     assert watch._over_shares(now) == {} and len(watch._over_shares(now + watch.OVER_AGAIN_S)) == 1
 

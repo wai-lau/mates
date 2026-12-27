@@ -19,6 +19,7 @@ import gitsafe
 import layout
 import logrec
 import logwarn
+import ownwork
 import priority
 import session
 import takeover
@@ -267,8 +268,8 @@ def follower_slots(h, now=None, root=None):
     own number and
     `followers` what is left of it, never below 0 (the retro for 12-07: 8 followers were open
     across three repos against a max of 4, as each lead counted only its own). For repo `root`,
-    `kept` names the projects above it in the owner's order that a slot is kept for, and
-    `over_share` says why it gets none when it is over its share of the usage (priority.py)."""
+    while its chat does work it chose itself (`own`, ownwork.py), `kept` names the projects a slot
+    is kept for, and `over_share` says why it gets none when over its share (priority.py)."""
     now = time.time() if now is None else now
     rows = logrec.open_followers(_records() or [], since=now - FOLLOWER_START_MAX_AGE_S)
     ids = {}
@@ -277,9 +278,11 @@ def follower_slots(h, now=None, root=None):
     h = dict(h, open=dict(sorted(ids.items(), key=lambda kv: (-len(kv[1]), kv[0]))))
     if h.get("followers") is not None:
         h["max"] = h["followers"]
-        h["kept"] = priority.kept_for(root, {r.get("repo") or "/" for r in rows})
+        h["own"] = own = ownwork.mine(root)  # None: what the owner asked for, never held back
+        h["order"] = bool(priority.shares())
+        h["kept"] = priority.kept_for(root, {r.get("repo") or "/" for r in rows}) if own else []
         h["followers"] = max(0, h["max"] - len(rows) - len(h["kept"]))
-        h["over_share"] = priority.follower_block(root) if h["followers"] else None
+        h["over_share"] = priority.follower_block(root) if own and h["followers"] else None
         if h["over_share"]:
             h["followers"] = 0
     return h

@@ -128,13 +128,13 @@ def _merged(seen, snap, keep=()):
 
 
 def _over_shares(now):
-    """{project: news line} for each project over its share, not reported within OVER_AGAIN_S."""
-    if not any(s is not None for s in priority.shares().values()):
-        return {}
+    """{project: news line} for each project over its share with work it chose itself, not reported
+    within OVER_AGAIN_S."""
     told = chats._read_json(_file("ceo-over.json"))
     return {p: f"{os.path.basename(p)} is over its share: {used:.0f}% of the last day's Claude "
-               f"usage against {share}%, while a project under its share is working"
-            for p, used, share in priority.over_share(priority.share_table(now))
+               f"usage against {share}%, while a project under its share is working. It is on "
+               f"work it chose itself: {what}"
+            for p, used, share, what in priority.over_on_own_work(now)
             if now - told.get(p, 0) >= OVER_AGAIN_S}
 
 

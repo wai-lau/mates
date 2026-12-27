@@ -194,8 +194,19 @@ def _slots(h):
 
 
 def _kept(h):
-    """Which projects a slot is kept for, higher in the owner's order (priority.kept_for)."""
-    return f"; kept for {', '.join(h['kept'])}, higher in Wai's order" if h.get("kept") else ""
+    """Which projects a slot is kept for: on what the owner asked for, or higher in her order
+    (priority.kept_for)."""
+    return f"; kept for {', '.join(h['kept'])}, which Wai puts first" if h.get("kept") else ""
+
+
+def whose(h):
+    """With an order of projects saved: which kind of work the number is for (ownwork.py)."""
+    if not h.get("order"):
+        return ""
+    if h.get("own"):
+        return f" This is for work this chat chose itself: {h['own']}."
+    return (' This is for what Wai asked for; before work that nobody asked for, run '
+            '`mates own "<what>"`.')
 
 
 def closed_why(h):

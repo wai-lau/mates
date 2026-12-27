@@ -33,30 +33,36 @@ def _slots(monkeypatch, root, maximum, rows=()):
     return panes.follower_slots({"on": True, "followers": maximum}, root=str(root))
 
 
+def _own(monkeypatch, w, folder, maximum, rows=()):
+    """The slots of a folder whose chat does work it chose itself."""
+    if not (w.src / folder).exists():
+        w.chat(folder)
+    w.own(folder)
+    w.at(folder, monkeypatch)
+    return _slots(monkeypatch, w.src / folder, maximum, rows)
+
+
 def test_a_slot_is_kept_for_a_higher_project_that_is_working(w, monkeypatch):
     for f, s in (("top", "busy"), ("mid", "idle"), ("low", "busy")):
         w.chat(f, status=s)
     w.config("priorities", f"# note\n{w.src}/top\n{w.src}/mid\n{w.src}/low\n")
-    assert _slots(monkeypatch, w.src / "top", 1)["followers"] == 1
-    low = _slots(monkeypatch, w.src / "low", 1)
+    low = _own(monkeypatch, w, "low", 1)
     assert (low["followers"], low["kept"]) == (0, ["top"])
-    assert "kept for top, higher in Wai's order" in usage.closed_why(low)
-    assert _slots(monkeypatch, w.src / "other", 2)["kept"] == [
-        "top",
-        "low",
-    ]  # not listed: after them all
+    assert "kept for top, which Wai puts first" in usage.closed_why(low)
+    assert _own(monkeypatch, w, "other", 2)["kept"] == ["top", "low"]  # not listed: after them all
+    assert _own(monkeypatch, w, "top", 1)["followers"] == 1
 
 
 def test_no_slot_is_kept_once_the_higher_project_has_its_follower(w, monkeypatch):
     w.chat("top", status="busy")
     w.config("priorities", f"{w.src}/top\n{w.src}/low\n")
-    s = _slots(monkeypatch, w.src / "low", 2, rows=[w.src / "top"])
+    s = _own(monkeypatch, w, "low", 2, rows=[w.src / "top"])
     assert (s["followers"], s["kept"]) == (1, [])
 
 
 def test_with_no_order_the_slots_are_as_before(w, monkeypatch):
     w.chat("top", status="busy")
-    s = _slots(monkeypatch, w.src / "low", 2)
+    s = _own(monkeypatch, w, "low", 2)
     assert (s["followers"], s["kept"]) == (2, [])
 
 
@@ -130,7 +136,7 @@ def test_a_project_over_its_share_starts_no_follower_while_one_under_works(w, mo
     w.config("priorities", f"{w.src}/top\t60\n{w.src}/low\t20\n")
     _used(monkeypatch, w, top=30, low=50, other=20)
     monkeypatch.setattr(priority, "kept_for", lambda *a: [])
-    low = _slots(monkeypatch, w.src / "low", 4)
+    low = _own(monkeypatch, w, "low", 4)
     assert low["followers"] == 0 and usage.closed_why(low) == (
         "low used 50% of the last day's Claude usage against a share of 20%, "
         "and a project under its share is working"
@@ -138,19 +144,17 @@ def test_a_project_over_its_share_starts_no_follower_while_one_under_works(w, mo
     assert "low used 50%" in usage.report(
         {**low, "aggr": 1, "used": 9, "allowed": 20, "left": 11, "day": 3, "five_hour": 3}
     )
-    assert _slots(monkeypatch, w.src / "top", 4)["followers"] == 4
-    assert (
-        _slots(monkeypatch, w.src / "misc", 4)["followers"] == 4
-    )  # the others: 20% of the 20% left
+    assert _own(monkeypatch, w, "top", 4)["followers"] == 4
+    assert _own(monkeypatch, w, "misc", 4)["followers"] == 4  # the others: 20% of the 20% left
     _used(monkeypatch, w, top=30, low=20, other=50)
-    assert "not in Wai's order used 50%" in usage.closed_why(_slots(monkeypatch, w.src / "misc", 4))
+    assert "not in Wai's order used 50%" in usage.closed_why(_own(monkeypatch, w, "misc", 4))
 
 
 def test_being_over_a_share_costs_nothing_when_nobody_else_works(w, monkeypatch):
     w.chat("top", status="idle")
     w.config("priorities", f"{w.src}/top\t60\n{w.src}/low\t20\n")
     _used(monkeypatch, w, top=10, low=90)
-    assert _slots(monkeypatch, w.src / "low", 4)["followers"] == 4
+    assert _own(monkeypatch, w, "low", 4)["followers"] == 4
 
 
 def test_shares_are_saved_and_checked(w, monkeypatch, capsys):

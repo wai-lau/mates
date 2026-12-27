@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import cli
+import ownwork
 import session
 from cli_harness import _env  # noqa: F401  (fixture)
 
@@ -64,6 +65,17 @@ class World:
                 )
         return p
 
+    def at(self, folder, monkeypatch):
+        """The commands now come from this folder's chat."""
+        sid = str(uuid.uuid5(uuid.NAMESPACE_URL, folder))
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", sid)
+        monkeypatch.setenv("CLAUDECODE", "1")
+        monkeypatch.setenv("MATES_ROOT", str(self.src / folder))
+
+    def own(self, folder, what="tidy"):
+        """This folder's chat has said that it works on something it chose itself."""
+        ownwork.save(str(uuid.uuid5(uuid.NAMESPACE_URL, folder)), what)
+
     def end(self, folder):
         (self.home / ".claude" / "sessions" / f"{Path(folder).name}.json").unlink()
 
@@ -79,7 +91,8 @@ class World:
 
 @pytest.fixture
 def w(tmp_path, monkeypatch):
-    for k in ("MATES_ROOT", "MATES_CEO", "MATES_SRC", "CLAUDECODE", "TMUX_PANE", "MATES_RELAUNCH"):
+    for k in ("MATES_ROOT", "MATES_CEO", "MATES_SRC", "CLAUDECODE", "TMUX_PANE", "MATES_RELAUNCH",
+              "CLAUDE_CODE_SESSION_ID"):
         monkeypatch.delenv(k, raising=False)
     return World(tmp_path)
 
