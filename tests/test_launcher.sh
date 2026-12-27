@@ -115,6 +115,8 @@ tx new-session -d -s ceo -x 200 -y 50 -c "$HOME/src" "$MATES"
 waitfor '[ "$(count src claude)" = 1 ] && [ -s "$HOME/.claude/mates/sessions/$KC.json" ]'
 check "ceo: claude runs in ~/src, not as a lead, on a new conversation" \
   'grep -q "^src lead= root=$HOME/src key=unset sid=[0-9a-f-]\{36\} resume=$" "$T/claude.log"'
+# The title is written after Claude has started, a moment later on a busy machine.
+waitfor 'grep -rqs "\"customTitle\":\"CEO\"" "$HOME/.claude/projects/$KC"'
 check "ceo: titled CEO, one pane, nothing started for the repo around it" \
   'grep -rqs "\"customTitle\":\"CEO\"" "$HOME/.claude/projects/$KC" &&
    [ -n "$(tagged "$KC:lead")" ] &&
