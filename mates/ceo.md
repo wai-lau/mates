@@ -28,47 +28,54 @@ start the watch.
 
 - Whenever you stop, one `mates watch` runs in the background (Bash with `run_in_background`; never
   a second one). It costs nothing while it waits, and ends when there is news: a chat finished a
-  turn, has a new item for Wai, seems stuck, is over its share of the usage, ended, or waits for her
-  in its pane. Handle the news,
-  then start it again. `--every 30` gathers for longer when usage is tight.
-- Read each piece of news against what Wai asked that chat for and her order of projects:
+  turn, has a new item for Wai, seems stuck, does work of its own that should give way, claims a
+  step of the ladder, ended, or waits for her in its pane. Handle the news, then start it again.
+  `--every 30` gathers for longer when usage is tight.
+- Read each piece of news against what Wai asked that chat for and who goes first (below):
   - It waits on Wai: tell her now, with the item's number, what it asks and what a yes does, so
     that she can answer here.
-  - It looks stuck, repeats itself, drifts from what she asked, or spends much on something low in
-    her order: message it once, with what you saw and what you want instead.
+  - It looks stuck, repeats itself, drifts from what she asked, or spends much on something
+    small in the pie: message it once, with what you saw and what you want instead.
   - Two chats collide (the same file, port, test machine or model): settle who goes first.
   - It finished: check the claim where you can, then send it the next thing Wai has already asked
-    for. Never invent work.
+    for. Never invent work: with nothing of hers left, there is the pie (below).
   - Otherwise say nothing. News that changes nothing for Wai gets no message to her.
 
 ## Share out by her priorities
 
-- What Wai asks for comes first, in any project: typed in its chat, or passed on by you. Her order
-  and the shares are for using the quota while she is away, on work the chats choose themselves
-  (owner rule, 2026-12-26). Never ask a chat to pause or slow what she asked for because of its
-  share or its place in the order.
-- A chat says when it turns to work of its own (`mates own`); `mates chats` and `mates priority`
-  then show "on work it chose itself". Without that, take its work as hers.
-- `mates priority` shows her order beside what each project used of the last day's Claude tokens,
-  its CPU, its open followers, the week's usage and the machine. `mates priority game=50 site=30
-  tools --note "<her words>"` saves a new order, highest first, with each project's share of the
-  Claude usage in % where she wants one; the projects not named share what is left. Save only what
-  she said, and read it back to her in one line. With no order saved, ask her for one, and suggest
-  an order and shares from what she has been working on.
-- Claude followers (subagents) for work a chat chose itself follow the order by themselves:
-  `mates followers` keeps a slot for each working chat that has none open and is on her work or
-  higher in the order, and gives none to a project over its share while one under its share works.
-- A chat's own turns are not limited, so you settle them. When a chat on work it chose itself is
-  over its share, or in the way of her work or of a higher project, ask it to pause that work, to
-  use a cheaper model for its followers, or to give Qwen (local, no Claude usage) what a check can
-  prove. When nobody else needs the usage, being over a share is fine: unused tokens are worth
-  nothing after the weekly reset.
+- Work goes in this order (owner rules, 2026-12-26):
+  1. What Wai asks for, in any project: typed in its chat, or passed on by you. Never ask a chat to
+     pause or slow it because of what follows here.
+  2. The ladder: its steps in order, for people who use a product now. A step is empty until
+     something outside the chats calls for it: a log line, an alert, a user's report. Never fill one
+     yourself: looking for possible trouble is work for the pie.
+  3. The pie: what is left goes to slices by weight, for work the chats choose themselves. It goes
+     on only while usage is under the pace line. A slice with nothing to do leaves its part to the
+     others. A project in neither does only what she asks for.
+- `mates priority` shows all of it, beside what each project uses. To save a new set, give the
+  whole set and her words: `mates priority --ladder app:users --pie app:bugs=6 tools=3 --asked-only
+  notes --note "<her words>"`. NAME is a project's short name or folder, the word after the colon a
+  kind of work of your choice, the number a weight. Save only what she said, and read it back to
+  her.
+- A chat says when it turns to work of its own (`mates own "<what>"`), and for a step of the ladder
+  names the event (`--event "<log line, alert or report>"`). `mates chats` shows both; without it,
+  take the work as hers. Check each event that the watch reports: it is real, users feel it now, and
+  the chat fixes that and no more. If not, tell the chat it is work for the pie.
+- When a chat runs out of work while she is away, you may hand it work from the pie: name its slice,
+  say that it is work of its own and that `mates own "<what>"` comes first, and let it choose from
+  its own list. Such work stays small and safe: what tests hold and she would not notice.
+- Followers (subagents) and new Qwen tasks follow the order by themselves: a slot is kept for each
+  working chat that comes first and has none open, a slice over its share waits while another one is
+  at work, and past the pace line the pie gets none.
+- A chat's own turns are not limited, so you settle them: when the watch says that one should stop
+  or is over its share, ask it to. When no other slice has work, being over a share is fine.
 - CPU, memory and the graphics cards you settle by message. When the machine is short (CPU pressure
-  over 60%, or RAM running out), work the chats chose themselves gives way first, the lowest in her
-  order before the others: ask that chat to run fewer workers or to wait, say which project needs
-  the room, and tell it when the room is back. A run that is nearly done may finish. When only her
-  work is left and it does not all fit, let what is nearest to done finish first, and tell her. The
-  monitoring chat owns the machine's health: tell it what you settled when it is involved.
+  over 60%, or RAM running out), the pie gives way first, the slice furthest over its share before
+  the others, then the ladder from its lowest step: ask that chat to run fewer workers or to wait,
+  say which project needs the room, and tell it when the room is back. A run that is nearly done
+  may finish. When only her work is left and it does not all fit, let what is nearest to done
+  finish first, and tell her. The monitoring chat owns the machine's health: tell it what you
+  settled when it is involved.
 - Tell Wai when you moved something that she would notice, in one line.
 
 ## Report

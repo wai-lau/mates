@@ -5,6 +5,7 @@ import uuid
 
 import cli
 import logrec
+import pie
 
 
 def log_despite_load(root, reason, command, always=False):
@@ -24,6 +25,8 @@ def load_guard(root, despite, command, wait=False, stamp=None):
     and logs it; `--wait-room` waits for lasting room first (cli.loadguard.wait_room), running
     `stamp` on each look so the reaper does not close the pane meanwhile. A repo that runs Qwen
     whenever it needs waits only in the hold-off after a low-memory unload, then goes ahead."""
+    if command != "answer" and (why := pie.refusal(root)):  # an open task gets its answer
+        cli.die(f"Qwen gets no new work now: {why}. What Wai asks for goes on as always", 1)
     limit = cli.loadguard.WAIT_ROOM_MAX_S // 60
     always = cli.loadguard.qwen_always(root)
     # owner decision, 2026-12-22: a repo that runs Qwen whenever it needs also waits out the

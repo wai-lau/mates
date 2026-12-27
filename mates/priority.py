@@ -1,15 +1,10 @@
-"""The owner's order of projects, their shares of the Claude usage, and who uses what now (owner
-rule, 2026-12-24: the CEO shares out resources, tokens included, by her priorities).
+"""`mates priority`: who goes first (pie.py), beside what each project used of the last day's Claude
+tokens (priced, so models compare), its CPU and its open followers (owner rule, 2026-12-24: the CEO
+shares out resources, tokens included, by her priorities).
 
-`mates priority <folder>[=SHARE]...` saves the order, highest first; `mates priority` shows it
-beside what each project used of the last day's Claude tokens (priced, so models compare), its CPU
-and its open followers. It is for using the quota while she is away: what she asked for is never
-held back by it (owner rule, 2026-12-26; ownwork.py tells the two apart). Two rules act on a chat
-that does work it chose itself, both on new Claude followers only (panes.follower_slots): a slot is
-kept for each working chat that comes first and has no follower open, and a project over its share
-starts none while one under its share is working. A chat's own turns are never blocked: the CEO
-settles those by message. With no order saved nothing changes."""
-import json
+`--ladder`, `--pie` and `--asked-only` save a new set, all of it at once. What acts on it: the
+follower slots (panes.follower_slots), new Qwen tasks (roomguard.load_guard), `mates own` and the
+CEO's watch. A chat's own turns are never blocked: the CEO settles those by message."""
 import os
 import re
 import time
@@ -21,116 +16,12 @@ import leadprice
 import loadguard
 import logrec
 import ownwork
+import pie
 import session
 import usage
 
-DAY_S = 86400
+DAY_S = pie.DAY_S
 OTHER = "other projects"
-USAGE_TAIL = 64 << 20  # bytes of a transcript's end read for one day's usage
-
-
-def path():
-    return Path.home() / ".config" / "mates" / "priorities"
-
-
-def shares():
-    """{project folder: its share of the Claude usage in %, or None}, in the owner's order, highest
-    first; {} when none is saved. A line is the folder, then a tab and the share if it has one."""
-    try:
-        lines = path().read_text().splitlines()
-    except OSError:
-        return {}
-    out = {}
-    for x in lines:
-        if x.strip() and not x.lstrip().startswith("#"):
-            folder, _, share = x.strip().partition("\t")
-            out[str(Path(folder).resolve())] = int(share) if share.strip().isdigit() else None
-    return out
-
-
-def order():
-    """The project folders in the owner's order, highest first; [] when none is saved."""
-    return list(shares())
-
-
-def _inside(folder, root):
-    return Path(folder).resolve().is_relative_to(root)
-
-
-def kept_for(root, open_repos):
-    """The names of the projects a follower slot is kept for while `root` does work it chose itself:
-    a chat works there with no follower open (none of `open_repos` is theirs), and it is higher in
-    the order or its work is the owner's."""
-    projects = order()
-    if not projects or not root:
-        return []
-    mine = _project(root, projects)
-    above = projects[:projects.index(mine)] if mine in projects else projects
-    first = {}
-    for r in chats.live():
-        p = _project(r["cwd"], projects)
-        at = r["cwd"] if p == OTHER else p
-        if r.get("status") != "busy" or _inside(root, at) \
-                or any(_inside(o, at) for o in open_repos):
-            continue
-        if p in above or not ownwork.chosen(r.get("sessionId"), r["cwd"]):
-            first[at] = projects.index(p) if p in projects else len(projects)
-    return [Path(at).name for at in sorted(first, key=first.get)]
-
-
-def _working(projects):
-    busy = [r["cwd"] for r in chats.live() if r.get("status") == "busy"]
-    return [p for p in projects if any(_inside(b, p) for b in busy)]
-
-
-def _project(folder, projects):
-    """The listed project `folder` is in, or OTHER."""
-    return next((p for p in projects if _inside(folder, p)), OTHER)
-
-
-def share_table(now=None):
-    """{project: (used %, share % or None)} of the last day's Claude usage below ~/src, for the
-    listed projects and for OTHER, which has what the listed shares leave."""
-    want = shares()
-    cost = usage_by_project(list(want), now)
-    total = sum(cost.values()) or 1
-    given = [s for s in want.values() if s is not None]
-    want[OTHER] = max(0, 100 - sum(given)) if given else None
-    return {p: (100 * cost.get(p, 0) / total, s) for p, s in want.items()}
-
-
-def over_share(table):
-    """[(project, used %, share %)] over their share while a listed project under its own is
-    working: only then does the overuse take from someone."""
-    under = [p for p, (used, s) in table.items() if p != OTHER and s is not None and used < s]
-    if not under or not _working(under):
-        return []
-    return [(p, used, s) for p, (used, s) in table.items() if s is not None and used > s]
-
-
-def over_on_own_work(now=None):
-    """[(project, used %, share %, what)] of over_share whose chat is at work on something it chose
-    itself: only that has to make room."""
-    projects, own = order(), {}
-    for r in chats.live() if any(s is not None for s in shares().values()) else ():
-        what = r.get("status") == "busy" and ownwork.chosen(r.get("sessionId"), r["cwd"])
-        if what:
-            own[_project(r["cwd"], projects)] = what
-    return [(p, used, s, own[p]) for p, used, s in over_share(share_table(now)) if p in own] \
-        if own else []
-
-
-def follower_block(root):
-    """Why the project of `root` may start no Claude follower for work it chose itself, or None."""
-    if not root or not any(s is not None for s in shares().values()):
-        return None
-    mine = _project(root, order())
-    for p, used, share in over_share(share_table()):
-        if p == mine:
-            name = "the projects not in Wai's order" if p == OTHER else Path(p).name
-            return (f"{name} used {used:.0f}% of the last day's Claude usage against a share of "
-                    f"{share}%, and a project under its share is working")
-    return None
 
 
 # --- who uses what -------------------------------------------------------------------
@@ -172,7 +63,7 @@ def _owner(pid, stats, by_pid, by_session):
         cwd = os.readlink(f"/proc/{pid}/cwd")
     except OSError:
         return None
-    return next((f for f in by_pid.values() if _inside(cwd, f)), None)
+    return next((f for f in by_pid.values() if pie.inside(cwd, f)), None)
 
 
 def cpu_by_chat(recs, seconds=1.0):
@@ -191,26 +82,6 @@ def cpu_by_chat(recs, seconds=1.0):
     return out
 
 
-def _cost(raw, since, seen):
-    """What one transcript line cost, in dollars at list price; 0 for one that is no new reply."""
-    try:
-        d = json.loads(raw)
-        msg = d["message"]
-        u, mid = msg["usage"], msg["id"]
-        at = logrec.epoch(re.sub(r"\.\d+Z$", "Z", d["timestamp"]))
-    except (ValueError, KeyError, TypeError):
-        return 0
-    if at is None or at < since or mid in seen:
-        return 0
-    seen.add(mid)
-    price = leadprice.price_for(msg.get("model")) or leadprice.price_for("claude-opus-5-6")
-    def n(key):
-        return u.get(key) or 0
-    return (n("input_tokens") * price["input"] + n("output_tokens") * price["output"]
-            + n("cache_read_input_tokens") * price["cache_read"]
-            + n("cache_creation_input_tokens") * price["input"] * 2) / 1e6  # one-hour cache writes
-
-
 def usage_by_project(projects, now=None):
     """{project: dollars at list price over the last day} for every chat below ~/src, subagents and
     worktrees included; what belongs to none of `projects` is under OTHER."""
@@ -225,8 +96,9 @@ def usage_by_project(projects, now=None):
                 if f.stat().st_mtime < since:
                     continue
                 with open(f, "rb") as fh:
-                    fh.seek(max(0, size - USAGE_TAIL))
-                    total += sum(_cost(raw, since, seen) for raw in fh if b'"usage"' in raw)
+                    fh.seek(max(0, size - pie.USAGE_TAIL))
+                    total += sum(leadprice.line_cost(raw, seen, since) for raw in fh
+                                 if b'"usage"' in raw)
             except OSError:
                 continue
         out[folder] = out.get(folder, 0) + total
@@ -235,40 +107,67 @@ def usage_by_project(projects, now=None):
 
 # --- the command -----------------------------------------------------------------------
 
-def _save(wanted, note):
-    p = path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    lines = [f"# Wai's order of projects, highest first, and their shares of the Claude usage in % "
-             f"(mates priority), set {time.strftime('%Y-%m-%d')}", f"# {chats._line(note, 300)}",
-             *(f if s is None else f"{f}\t{s}" for f, s in wanted.items())]
-    tmp = p.with_name(f".{p.name}.{os.getpid()}")
+def _save(p, note):
+    f = pie.path()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    lines = ["# Who goes first when Wai did not ask (mates priority), set "
+             + time.strftime("%Y-%m-%d"), f"# {chats._line(note, 300)}",
+             *(f"ladder\t{s.folder}\t{s.kind}" for s in p.ladder),
+             *(f"pie\t{s.folder}\t{s.kind}\t{n}" for s, n in p.pie.items()),
+             *(f"asked\t{x}" for x in p.asked)]
+    tmp = f.with_name(f".{f.name}.{os.getpid()}")
     tmp.write_text("\n".join(lines) + "\n")
-    os.replace(tmp, p)
+    os.replace(tmp, f)
+
+
+def _steps(p, table=None, working=()):
+    """The lines that say who goes first; with a `table` (pie.standing) also what was used."""
+    def now(s):
+        at = [f"{r.get('name')}: {chats._line(work['event'] or work['what'], ownwork.WHAT_MAX)}"
+              for r, work, mine, _ in working if mine == s]
+        return f"; now {'; '.join(at)}" if at else ""
+    out = ["1. what Wai asks for, in any project"]
+    empty = "; empty" if table is not None else ""
+    out += [f"{i}. {pie.label(s)}, once something outside the chats calls for it{now(s) or empty}"
+            for i, s in enumerate(p.ladder, 2)]
+    total = sum(p.pie.values())
+    if p.pie:
+        closed = pie.line() if table is not None else None
+        out.append(f"{len(out) + 1}. the pie, for what is left while usage is under the pace line"
+                   + (f" (closed: {closed})" if closed else "") + ":")
+    for s in pie.by_turn(table) if table else p.pie:
+        used = f", used {table[s][0]:.0f}% of the pie's last day" if table else ""
+        out.append(f"   {pie.label(s)} {100 * p.pie[s] / total:.0f}%{used}{now(s)}")
+    if p.asked:
+        out.append("Only what Wai asks for: " + ", ".join(pie.name(f) for f in p.asked))
+    return out
 
 
 def _show():
-    top, recs, want = chats.src(), chats.live(), shares()
-    by = {r["cwd"]: r for r in recs}
-    rest = [f for f in by if _project(f, want) == OTHER]
+    recs, p, working = chats.live(), pie.plan(), pie.at_work()
+    listed = list(dict.fromkeys([*(s.folder for s in p.slices), *p.asked]))
+    rest = [r["cwd"] for r in recs if pie.project(r["cwd"], listed) not in listed]
+    if p.slices:
+        print("\n".join(_steps(p, pie.standing(), working)))
+        if rest:
+            print("Not placed, so the same until Wai says: " + ", ".join(pie.name(f) for f in rest))
+    else:
+        print("Nothing saved: what Wai asks for goes first, and the rest is equal.")
     rows = logrec.open_followers(cli.panes._records() or [], since=time.time() - DAY_S)
-    cost, cpu = usage_by_project([*want, *rest]), cpu_by_chat(recs)
+    folders = [*listed, *rest]
+    cost, cpu = usage_by_project(folders), cpu_by_chat(recs)
     total = sum(cost.values()) or 1
-    print("Wai's order, highest first:" if want else "No order saved: every project is equal.")
-    for i, f in enumerate([*want, *rest], 1):
-        if i == len(want) + 1 and want:
-            given = [s for s in want.values() if s is not None]
-            left = f", {max(0, 100 - sum(given))}% of the usage between them" if given else ""
-            print(f"Not in the order (after the ones above{left}):")
-        rec = next((r for r in recs if _inside(r["cwd"], f)), None)
-        n = sum(1 for r in rows if _inside(r.get("repo") or "/", f))
-        share = f" (share {want[f]}%)" if want.get(f) is not None else ""
+    print("\nWho uses what (her requests included):")
+    for f in sorted(folders, key=lambda f: -cost.get(f, 0)):
+        rec = next((r for r in recs if pie.project(r["cwd"], folders) == f), None)
+        n = sum(1 for r in rows if pie.project(r.get("repo") or "/", folders) == f)
         state = chats._state(rec, time.time()) + ownwork.shown(rec) if rec else "no chat running"
-        print(f"  {f'{i}. ' if i <= len(want) else ''}{os.path.relpath(f, top)}: {state}; "
-              f"{100 * cost.get(f, 0) / total:.0f}% of the last day's Claude usage{share}; "
-              f"{cpu.get(f, 0):.1f} CPU cores now; {n} followers open")
+        print(f"  {pie.name(f)}: {state}; {100 * cost.get(f, 0) / total:.0f}% of the last day's "
+              f"Claude usage; {cpu.get(rec and rec['cwd'], 0) if rec else 0:.1f} CPU cores now; "
+              f"{n} followers open")
     other = 100 * cost.get(OTHER, 0) / total
     print(f"  other projects: {other:.0f}% of the last day's Claude usage")
-    h, (pressure, _) = usage.read(cwd=str(top)), loadguard._cpu_reading()
+    h, (pressure, _) = usage.read(uncap=False), loadguard._cpu_reading()
     print(f"Claude usage: no reading ({h['why']})" if "why" in h else
           f"Claude usage: {h['used']:.0f}% of the week's, the pace line is at {h['allowed']:.0f}%; "
           f"{h['five_hour']:.0f}% of the 5-hour window's")
@@ -277,42 +176,54 @@ def _show():
           f"{(loadguard._mem_available_mb() or 0) / 1024:.0f} GB of RAM available")
 
 
-def _wanted(words):
-    """{folder: share or None} from `folder` and `folder=SHARE` words, in their order."""
-    out = {}
-    for word in words:
-        name, eq, share = word.rpartition("=")
-        if not eq:
-            name, share = word, ""
-        if eq and not (share.isdigit() and 1 <= int(share) <= 100):
-            cli.die(f"{word!r}: a share is a whole number from 1 to 100 (% of the Claude usage)")
-        out[str(chats._resolve(name))] = int(share) if eq else None
-    if sum(s or 0 for s in out.values()) > 100:
-        cli.die("the shares add up to more than 100%")
-    return out
+def _slice(word):
+    """The Slice that `APP:tickets` (its short name), `my-app:tickets` or `my-app` names."""
+    name, _, kind = word.partition(":")
+    if kind and not pie.KIND.fullmatch(kind):
+        cli.die(f"{word!r}: a kind of work is one lower-case word, such as {name}:tickets")
+    return pie.Slice(str(chats._resolve(pie.keys().get(name.upper(), name))), kind)
+
+
+def _wanted(ladder, slices, asked):
+    """The Plan the words of the command stand for; it exits on one that is unclear."""
+    pie_ = {}
+    for word in slices:
+        what, eq, weight = word.rpartition("=")
+        if not eq or not weight.isdigit() or not 1 <= int(weight) <= 100:
+            cli.die(f"{word!r}: a slice of the pie is NAME=WEIGHT, a whole number from 1 to 100")
+        pie_[_slice(what)] = int(weight)
+    p = pie.Plan(tuple(_slice(x) for x in ladder), pie_, tuple(_slice(x).folder for x in asked))
+    if len({*p.slices}) < len(ladder) + len(slices) or {*p.asked} & {s.folder for s in p.slices}:
+        cli.die("each kind of work goes in one place, once")
+    folders = [s.folder for s in p.slices]
+    if any(not s.kind and folders.count(s.folder) > 1 for s in p.slices):
+        cli.die("a project with several kinds of work needs a name for each, such as APP:tickets")
+    return p
 
 
 def priority(args):
-    """Show who uses what in the owner's order, or save a new order."""
-    p = cli._parser("priority",
-                    'mates priority [<folder>[=SHARE]... --note "<Wai\'s words>" | --clear]')
-    p.add_argument("folders", nargs="*")
-    p.add_argument("--note")
-    p.add_argument("--clear", action="store_true")
-    a = p.parse_args(args)
-    if not a.folders and not a.clear:
+    """Show who goes first and who uses what, or save a new ladder and pie."""
+    ap = cli._parser("priority", "mates priority [--ladder NAME:KIND... --pie NAME[:KIND]=N... "
+                    '--asked-only NAME... --note "<Wai\'s words>" | --clear]')
+    for flag in ("--ladder", "--pie", "--asked-only"):
+        ap.add_argument(flag, nargs="+", default=[])
+    ap.add_argument("--note")
+    ap.add_argument("--clear", action="store_true")
+    a = ap.parse_args(args)
+    if not (a.ladder or a.pie or a.asked_only or a.clear):
         _show()
         return 0
     if os.environ.get("CLAUDECODE") == "1" and os.environ.get("MATES_CEO") != "1":
-        cli.die("only the CEO chat (in ~/src) or Wai's own shell sets the order")
+        cli.die("only the CEO chat (in ~/src) or Wai's own shell sets who goes first")
     if a.clear:
-        path().unlink(missing_ok=True)
-        print("mates: the order is cleared; every project is equal")
+        pie.path().unlink(missing_ok=True)
+        print("mates: cleared; what Wai asks for goes first, and the rest is equal")
         return 0
     if not a.note:
-        cli.die('a new order needs --note "<the words of Wai it comes from>"')
-    wanted = _wanted(a.folders)
-    _save(wanted, a.note)
-    print("mates: saved, highest first: " + ", ".join(
-        Path(f).name + ("" if s is None else f" {s}%") for f, s in wanted.items()))
+        cli.die('this needs --note "<the words of Wai it comes from>"')
+    if not a.pie:
+        cli.die("give the whole set at once: --pie, and --ladder and --asked-only if there are any")
+    p = _wanted(a.ladder, a.pie, a.asked_only)
+    _save(p, a.note)
+    print("mates: saved. Who goes first:\n" + "\n".join(_steps(p)))
     return 0

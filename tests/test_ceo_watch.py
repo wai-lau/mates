@@ -7,9 +7,10 @@ import time
 import pytest
 
 import cli
+import pie
+import usage
 import watch
 from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
-from test_ceo_priority import _used
 
 
 def _seen(w):
@@ -129,21 +130,35 @@ def test_the_watch_gathers_news_then_ends_and_does_not_repeat_it(w, waiting, cap
     assert rc == 0 and "has ended" in out and "Third" not in out
 
 
-def test_a_project_over_its_share_is_news_once_in_a_while(w, waiting, monkeypatch, capsys):
+def test_own_work_that_should_give_way_is_news_once_in_a_while(w, waiting, monkeypatch, capsys):
     for f in ("top", "low"):
         w.chat(f, status="busy")
-    w.config("priorities", f"{w.src}/top\t60\n{w.src}/low\t20\n")
-    _used(monkeypatch, w, top=30, low=70)
-    assert watch._over_shares(watch.time.time()) == {}  # what Wai asked for may go over
+    w.plan(ladder=["app:users"], pie=[("top", 3), ("low", 1)])
+    monkeypatch.setattr(pie, "spent", lambda now=None: {
+        pie.Slice(str(w.src / "top")): 3, pie.Slice(str(w.src / "low")): 7})
+    monkeypatch.setattr(usage, "STALE_S", 1e9)  # the clock here runs ahead of the usage file's
+    assert watch._own_work(watch.time.time()) == {}  # what Wai asked for may go over
+    w.own("top")
     w.own("low", "tidy the docs")
     waiting += [lambda: None] * 11
     rc, out, _ = _run(capsys, "watch")
-    assert (
-        rc == 0 and "low is over its share: 70% of the last day's Claude usage against 20%" in out
-    )
-    assert "on work it chose itself: tidy the docs" in out
+    assert rc == 0 and "is over its share: low used 70%" in out
+    assert "It chose this itself: tidy the docs" in out
     now = watch.time.time()
-    assert watch._over_shares(now) == {} and len(watch._over_shares(now + watch.OVER_AGAIN_S)) == 1
+    assert watch._own_work(now) == {} and len(watch._own_work(now + watch.OVER_AGAIN_S)) == 1
+    w.usage(used=60)
+    (one, two) = watch._own_work(now).values()  # both go on past the pace line
+    assert "should stop" in one and "should stop" in two
+
+
+def test_a_claimed_step_of_the_ladder_is_news_once_with_its_event(w, waiting, capsys):
+    w.chat("app", status="busy")
+    w.plan(ladder=["app:users"], pie=[("app:docs", 1)])
+    w.own("app", "fix the login", "users", "ERROR login: 500 for every user")
+    waiting += [lambda: None] * 11
+    rc, out, _ = _run(capsys, "watch")
+    assert rc == 0 and "app:users" in out and "ERROR login: 500 for every user" in out
+    assert watch._own_work(watch.time.time() + watch.OVER_AGAIN_S) == {}
 
 
 def test_the_overview_counts_as_read_for_the_ceo_only(w, monkeypatch, capsys):

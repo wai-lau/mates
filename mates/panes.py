@@ -20,7 +20,7 @@ import layout
 import logrec
 import logwarn
 import ownwork
-import priority
+import pie
 import session
 import takeover
 import usage
@@ -269,7 +269,8 @@ def follower_slots(h, now=None, root=None):
     `followers` what is left of it, never below 0 (the retro for 12-07: 8 followers were open
     across three repos against a max of 4, as each lead counted only its own). For repo `root`,
     while its chat does work it chose itself (`own`, ownwork.py), `kept` names the projects a slot
-    is kept for, and `over_share` says why it gets none when over its share (priority.py)."""
+    is kept for, `over_share` says why it gets none when over its share, and `stop` why that work
+    may not go on at all (pie.py)."""
     now = time.time() if now is None else now
     rows = logrec.open_followers(_records() or [], since=now - FOLLOWER_START_MAX_AGE_S)
     ids = {}
@@ -278,12 +279,13 @@ def follower_slots(h, now=None, root=None):
     h = dict(h, open=dict(sorted(ids.items(), key=lambda kv: (-len(kv[1]), kv[0]))))
     if h.get("followers") is not None:
         h["max"] = h["followers"]
-        h["own"] = own = ownwork.mine(root)  # None: what the owner asked for, never held back
-        h["order"] = bool(priority.shares())
-        h["kept"] = priority.kept_for(root, {r.get("repo") or "/" for r in rows}) if own else []
+        work = ownwork.mine(root)  # None: what the owner asked for, never held back
+        h["own"] = work and work["what"]
+        mine, h["stop"] = pie.place(work, root) if work else (None, None)
+        h["kept"] = pie.kept_for(root, mine, {r.get("repo") or "/" for r in rows}) if work else []
         h["followers"] = max(0, h["max"] - len(rows) - len(h["kept"]))
-        h["over_share"] = priority.follower_block(root) if own and h["followers"] else None
-        if h["over_share"]:
+        h["over_share"] = pie.held(mine) if work and not h["stop"] and h["followers"] else None
+        if h["stop"] or h["over_share"]:
             h["followers"] = 0
     return h
 

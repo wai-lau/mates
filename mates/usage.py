@@ -129,15 +129,16 @@ def _uncap(h, until):
     return h
 
 
-def read(path=None, now=None, cwd=None):
-    """headroom() of the cache, or {"on": False, "why": ...} when it cannot be trusted."""
+def read(path=None, now=None, cwd=None, uncap=True):
+    """headroom() of the cache, or {"on": False, "why": ...} when it cannot be trusted. Without
+    `uncap` it is the pace line itself, also for a project it is lifted for."""
     path = Path(path or cache_path())
     now = time.time() if now is None else now
     try:
         if now - os.stat(path).st_mtime > STALE_S:
             return {"on": False, "why": f"the usage cache is over {STALE_S // 60} minutes old"}
         h = headroom(json.loads(path.read_text()), now)
-        until = _uncapped(now, cwd)
+        until = _uncapped(now, cwd) if uncap else None
         return _uncap(h, until) if until and not h.get("endgame") else h
     except (OSError, ValueError, KeyError, TypeError) as e:
         return {"on": False, "why": f"no usable usage data ({type(e).__name__})"}
@@ -152,6 +153,10 @@ QWEN = "Qwen followers: always on, no pace, except while Claude comes first. "
 
 def report(h):
     """One line for the lead (plus a note when Wai has snoozed the pace cap)."""
+    if h.get("stop"):
+        return (f"No Claude follower and no Qwen task: this chat chose its work itself "
+                f"({h['own']}), and that may not go on now: {h['stop']}. Finish the step you are "
+                "in, commit it and run `mates own --done`. What Wai asks for goes on as always")
     line = _report(h)
     if h.get("claude_first") and not h.get("endgame"):
         line += (". Claude first: more than a day of usage is under the pace line, so give every task to "
@@ -194,16 +199,16 @@ def _slots(h):
 
 
 def _kept(h):
-    """Which projects a slot is kept for: on what the owner asked for, or higher in her order
-    (priority.kept_for)."""
+    """Which projects a slot is kept for: on what the owner asked for, or before this one on the
+    ladder or in the pie (pie.kept_for)."""
     return f"; kept for {', '.join(h['kept'])}, which Wai puts first" if h.get("kept") else ""
 
 
 def whose(h):
-    """With an order of projects saved: which kind of work the number is for (ownwork.py)."""
-    if not h.get("order"):
+    """Which kind of work the number is for (ownwork.py)."""
+    if "own" not in h or h.get("stop"):
         return ""
-    if h.get("own"):
+    if h["own"]:
         return f" This is for work this chat chose itself: {h['own']}."
     return (' This is for what Wai asked for; before work that nobody asked for, run '
             '`mates own "<what>"`.')
@@ -217,8 +222,8 @@ def closed_why(h):
         return h["why"]
     if h.get("followers"):
         return None
-    if h.get("over_share"):
-        return h["over_share"]
+    if h.get("stop") or h.get("over_share"):
+        return h.get("stop") or h["over_share"]
     if h.get("on"):
         return f"every slot taken: {_opened(h)}{_kept(h)}"
     if h.get("day") == 1 and not h.get("endgame") and not h.get("uncapped_until"):

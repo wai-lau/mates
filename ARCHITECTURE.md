@@ -265,7 +265,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Room for Qwen | `mates/loadguard.py`, `mates/roomguard.py` | whether a load fits now, `--despite-load`, `--wait-room`, unloading the model |
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
-| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `priority.py`, `ownwork.py`; `ceo.md` | the chats below `~/src`, their news, Wai's order and shares |
+| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `priority.py`, `pie.py`, `ownwork.py`; `ceo.md` | the chats below `~/src`, their news, who goes first |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
 | Diff flags | `mates/guard.py` | flags on a Qwen diff |
@@ -394,8 +394,8 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `retro` | yes | the daily retro | `retro.py:main` |
 | `chats` | yes | every chat running below `~/src`, its last words, what waits on Wai | `chats.py:chats` |
 | `open FOLDER` | yes | start a project's chat in a new tmux window | `chats.py:open_` |
-| `priority` | yes | show who uses what in Wai's order of projects, or save an order | `priority.py:priority` |
-| `own "WHAT"` | no | say that this chat turns to work it chose itself; `--done`: no longer | `ownwork.py:own` |
+| `priority` | yes | show who goes first and who uses what, or save a new ladder and pie | `priority.py:priority` |
+| `own "WHAT"` | no | say that this chat turns to work it chose itself (`--event`: a step of the ladder); `--done`: no longer | `ownwork.py:own` |
 | `watch` | the CEO only | wait until the chats have news, print it | `watch.py:watch` |
 
 ### The CEO session
@@ -414,25 +414,32 @@ there (`ceo.py:refuse`).
   `SOX-2 (Offers): ...`, so Wai can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
   pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, long
-  silent turns and overused shares are gathered for 10 minutes. An item that only got or changed its
-  number is not new (`chats.py:unnumbered`). What was reported is in
+  silent turns and own work that should give way are gathered for 10 minutes. An item that only got
+  or changed its number is not new (`chats.py:unnumbered`). What was reported is in
   `~/.claude/mates/ceo-seen.json`. It ends with the claude that started it.
-- **Wai's order**: `~/.config/mates/priorities`, one folder a line, highest
-  first, each with its share of the Claude usage in % if she gave one. Only the
-  CEO or Wai's own shell writes it.
-- **Her work and a chat's own**: what Wai asked for is never held back by the order or a share
-  (owner rule, 2026-12-26). No record says when her request is done and a chat goes on to an idea of
-  its own, so the chat says it: `mates own "<what>"` (`ownwork.py`). Without that, its work counts
-  as hers. It does again once she types in that chat, a CEO message carries the command that checks
-  her words, or at `mates own --done`; what mates itself types ("[mates retro] ...") does not count.
+- **Who goes first** (`pie.py`; owner rules, 2026-12-26): what Wai asks for, in any project; then
+  the ladder, a strict list of steps for people who use a product now; then the pie, slices by
+  weight. `~/.config/mates/priorities` holds the ladder, the pie and the projects that do only what
+  she asks for, a line each. Only the CEO or Wai's own shell writes it. A slice is a project, or one
+  kind of work in it (`app:bugs`).
+- **Her work and a chat's own**: no record says when her request is done and a chat goes on to an
+  idea of its own, so the chat says it: `mates own "<what>"` (`ownwork.py`). Without that, its work
+  counts as hers. It does again once she types in that chat, a CEO message carries the command that
+  checks her words, or at `mates own --done`; what mates itself types ("[mates retro] ...") does not
+  count.
+- **A step of the ladder** is empty until something outside the chats fills it, so its claim names
+  that event (`--event`), which `mates chats` shows and the watch reports once, for the CEO to
+  check. It holds for 4 hours, then the event is named again. The pace line does not hold it back.
+- **The pace line and the pie**: a chat's own work starts and goes on only while Claude followers
+  are on, also in a project whose followers are uncapped. Past that, `mates own` refuses, and
+  `mates followers`, a new Qwen task (`roomguard.py`) and the watch say to stop.
+- **Shares** count what the slices themselves used of the last day's Claude tokens, subagents
+  included, priced so that models compare (`pie.py:spent`): `ownwork.py` keeps the times a chat did
+  work of its own. A slice with nobody at work leaves its part to the others in proportion.
 - **Claude followers**: for a chat on its own work, `panes.py:follower_slots` keeps a slot for each
-  working chat with no follower open that is on her work or higher in the order
-  (`priority.py:kept_for`), and gives none to a project over its share while one under its share
-  is working (`priority.py:follower_block`). A share counts all the project's usage, her work
-  included. With no order saved nothing changes.
-- **Token shares**: the last day's replies in every transcript below `~/src`,
-  subagents included, priced so that models compare
-  (`priority.py:usage_by_project`).
+  chat in a turn with no follower open that comes first: on her work, before it on the ladder, or
+  further under its share (`pie.py:kept_for`). A slice over its share gets none while another one is
+  at work (`pie.py:held`), nor a new Qwen task while another repo has one open.
 - **A chat's own turns, CPU, memory, long runs**: by message only: the CEO asks
   a chat to use less; it never blocks, stops or slows another chat.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
@@ -1374,20 +1381,18 @@ endgame the pace factor is 1 below 99.5 % and 0 at it.
 A cache that is missing, unreadable or over
 10 minutes old means off (`read`).
 
-That max is machine-wide, not per lead. `mates followers` takes off the
-followers still open in every repo (`panes.py:follower_slots`, reading the
-log through `logrec.py:open_followers`): a `claude-subagent` row with outcome
-`started` that no row closes with `for_task`. Only starts from the last 24 hours
-(`FOLLOWER_START_MAX_AGE_S`) count, so a close that was never logged does not
-hold a slot forever. The line says how many more may start, the max, and how many
-are open, where, and by start row id, so a lead can close one whose close it dropped
-("2 more may start now (up to 4 at once; 2 open: warrz 1 (6710e3362ea9), spire 1
-(754caf048160))"); it never goes below 0. `usage.py:headroom` stays a pure function
-of the usage data. `mates followers` exits 0 when at least one more may start,
-1 otherwise. On 12-07, 8 followers were open across three repos against a max of
-4, because each lead counted only its own. With an order of projects saved, a chat on work it chose
-itself leaves a slot for each chat that comes first, and gets none while its project is over its
-share of the usage; what Wai asked for is not limited so ([the CEO session](#the-ceo-session)).
+That max is machine-wide, not per lead. `mates followers` takes off the followers still open in
+every repo (`panes.py:follower_slots`, reading the log through `logrec.py:open_followers`): a
+`claude-subagent` row with outcome `started` that no row closes with `for_task`. Only starts from
+the last 24 hours (`FOLLOWER_START_MAX_AGE_S`) count, so a close that was never logged does not
+hold a slot forever. The line says how many more may start, the max, and how many are open, where,
+and by start row id, so a lead can close one whose close it dropped ("2 more may start now (up to 4
+at once; 2 open: warrz 1 (6710e3362ea9), spire 1 (754caf048160))"); it never goes below 0.
+`usage.py:headroom` stays a pure function of the usage data. `mates followers` exits 0 when at
+least one more may start, 1 otherwise. On 12-07, 8 followers were open across three repos against a
+max of 4, because each lead counted only its own. A chat on work it chose itself leaves a slot for
+each chat that comes first, and gets none while its slice of the pie is over its share; what Wai
+asked for is not limited so ([the CEO session](#the-ceo-session)).
 
 When none may start, the line opens with "off" and why, never "on" or "endgame"
 (`usage.py:closed_why`): "off (every slot taken: <open list>)" when the switch

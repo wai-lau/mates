@@ -1,5 +1,5 @@
-"""`mates own`: the order of projects and their shares limit only work a chat chose itself. What Wai
-asked for, typed in the chat or passed on by the CEO with her words, is never held back."""
+"""`mates own`: the ladder and the pie limit only work a chat chose itself. What Wai asked for,
+typed in the chat or passed on by the CEO with her words, is never held back."""
 
 # ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
 import json
@@ -8,10 +8,12 @@ import pytest
 
 import cli  # noqa: F401  (first: the command modules import it back)
 import ownwork
+import panes
+import pie
 import priority
 import usage
 from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
-from test_ceo_priority import _slots, _used
+from test_ceo_priority import _slots
 
 HUMAN = {"kind": "human"}
 CEO = {"kind": "peer", "name": "CEO", "from": "uds:/x.sock"}
@@ -34,8 +36,11 @@ def two(w, monkeypatch):
     """`top` works under its share; `low`, over its own, is the chat that asks."""
     for f in ("top", "low"):
         w.chat(f, status="busy")
-    w.config("priorities", f"{w.src}/top\t60\n{w.src}/low\t20\n")
-    _used(monkeypatch, w, top=30, low=70)
+        w.own(f)
+    w.plan(pie=[("top", 3), ("low", 1)])
+    monkeypatch.setattr(pie, "spent", lambda now=None: {
+        pie.Slice(str(w.src / "top")): 3, pie.Slice(str(w.src / "low")): 7})
+    ownwork.done(w.sid("low"))
     w.at("low", monkeypatch)
     return w
 
@@ -49,13 +54,14 @@ def test_what_wai_asked_for_is_never_held_back(two, monkeypatch):
     assert (s["followers"], s["kept"], s["over_share"]) == (1, [], None)
 
 
-def test_self_chosen_work_follows_the_order_and_the_shares(two, monkeypatch, capsys):
+def test_self_chosen_work_follows_the_shares(two, monkeypatch, capsys):
     rc, out, _ = _run(capsys, "own", "tidy the docs")
     assert rc == 0 and "tidy the docs" in out
     s = _low(two, monkeypatch, 1)
     assert (s["followers"], s["kept"]) == (0, ["top"])
     s = _low(two, monkeypatch, 4)
-    assert s["followers"] == 0 and "low used 70%" in usage.closed_why(s)
+    assert s["followers"] == 0 and "low used 70% of" in usage.closed_why(s)
+    assert "share of 25%; top comes first" in usage.closed_why(s)
 
 
 @pytest.mark.parametrize("queued", [False, True])
@@ -84,31 +90,30 @@ def test_done_ends_it(two, monkeypatch, capsys):
 
 
 def test_a_slot_is_kept_for_any_chat_on_her_work(two, monkeypatch, capsys):
-    """Also for one lower in the order or not in it; not for one on work it chose itself."""
+    """Also for one that is not in the pie; not for one on work it chose itself."""
     two.chat("misc", status="busy")
     two.at("top", monkeypatch)
-    _run(capsys, "own", "speed up the tests")
     s = _slots(monkeypatch, two.src / "top", 4)
     assert (s["followers"], sorted(s["kept"])) == (2, ["low", "misc"])
-    two.at("misc", monkeypatch)
-    _run(capsys, "own", "tidy")
     s = _slots(monkeypatch, two.src / "top", 4, rows=[two.src / "low"])
-    two.at("top", monkeypatch)
+    assert (s["followers"], s["kept"]) == (2, ["misc"])
+    two.own("misc")
     s = _slots(monkeypatch, two.src / "top", 4, rows=[two.src / "low"])
     assert (s["followers"], s["kept"]) == (3, [])
 
 
-def test_without_an_order_nothing_is_limited(two, monkeypatch, capsys):
+def test_with_nothing_saved_only_her_work_and_the_pace_line_come_first(two, monkeypatch, capsys):
     two.config("priorities", "")
     _run(capsys, "own", "tidy the docs")
     s = _low(two, monkeypatch)
     assert (s["followers"], s["kept"]) == (4, [])
+    two.usage(used=60)
+    assert _low(two, monkeypatch)["followers"] == 0
+    assert _run(capsys, "own", "--done")[0] == 0 and _low(two, monkeypatch)["followers"] == 4
 
 
 def test_followers_says_which_kind_of_work_its_number_is_for(two, monkeypatch, capsys):
-    monkeypatch.setattr(usage, "read", lambda **kw: {
-        "on": True, "followers": 4, "aggr": 1, "used": 9, "allowed": 20, "left": 11, "day": 3,
-        "five_hour": 3})
+    monkeypatch.setattr(panes, "_records", lambda: [])
     rc, out, _ = _run(capsys, "followers")
     assert rc == 0 and "mates own" in out
     _run(capsys, "own", "tidy the docs")
@@ -121,7 +126,7 @@ def test_the_overview_shows_self_chosen_work(two, monkeypatch, capsys):
     monkeypatch.setattr(priority, "cpu_by_chat", lambda recs: {})
     for cmd in ("chats", "priority"):
         out = _run(capsys, cmd)[1]
-        assert out.count("on work it chose itself: tidy the docs") == 1
+        assert out.count("on work it chose itself (low): tidy the docs") == 1
 
 
 def test_a_private_folders_work_counts_as_hers_and_is_not_read(two, monkeypatch, capsys):
@@ -144,7 +149,7 @@ def test_outside_a_claude_session_or_without_words_it_refuses(two, monkeypatch, 
 
 def test_broken_or_missing_files_count_as_her_work(two, monkeypatch, capsys):
     _run(capsys, "own", "tidy the docs")
-    (state,) = ownwork.folder().glob("*.json")
+    state = ownwork.folder() / f"{two.sid('low')}.json"
     state.write_text("{broken")
     assert _low(two, monkeypatch)["followers"] == 4
     _run(capsys, "own", "tidy the docs")

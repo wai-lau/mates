@@ -7,7 +7,9 @@ the newest one in the lead's own transcript (CLAUDE_CODE_SESSION_ID). Best effor
 or no transcript writes nothing, and the panel falls back to Claude Opus 5.5.
 """
 import json
+import math
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -50,6 +52,28 @@ def price_for(model):
             i, o, c = PRICES[name]
             return {"model": name, "input": i, "output": o, "cache_read": c}
     return None
+
+
+def line_cost(raw, seen, since, until=math.inf):
+    """What one transcript line cost, in dollars at list price; 0 for one that is no new reply or
+    was not written in that time. `seen` collects the ids of the replies counted."""
+    import logrec
+    try:
+        d = json.loads(raw)
+        msg = d["message"]
+        u, mid = msg["usage"], msg["id"]
+        at = logrec.epoch(re.sub(r"\.\d+Z$", "Z", d["timestamp"]))
+    except (ValueError, KeyError, TypeError):
+        return 0
+    if at is None or not since <= at <= until or mid in seen:
+        return 0
+    seen.add(mid)
+    price = price_for(msg.get("model")) or price_for("claude-opus-5-6")
+    def n(key):
+        return u.get(key) or 0
+    return (n("input_tokens") * price["input"] + n("output_tokens") * price["output"]
+            + n("cache_read_input_tokens") * price["cache_read"]
+            + n("cache_creation_input_tokens") * price["input"] * 2) / 1e6  # one-hour cache writes
 
 
 def stamp(folder, root):

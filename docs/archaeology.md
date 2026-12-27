@@ -4,6 +4,9 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-26 | Who goes first: what the owner asks for, then a strict ladder for people who use the products now, then a pie of weighted slices for work the chats choose themselves. It replaces the strict order of projects. | One order for whole projects could not say that one project holds both urgent and spare-time work. |
+| 2026-12-26 | A step of the ladder starts only from something outside the chats, such as a log line, an alert or the owner's message, and the chat names it. | A chat could otherwise call its own idea urgent. |
+| 2026-12-26 | Work the chats choose themselves goes on only while usage is under the followers' pace line. Some projects do only what the owner asks for. | Spare usage is what is under that line. |
 | 2026-12-26 | What the owner asks for comes before the order of projects and their shares, which only limit work a chat chose itself. A chat says when it does such work; otherwise it counts as the owner's. | The order is for using the quota while the owner is away. |
 | 2026-12-26 | A lead started by mates is reminded to log its work after every 100,000 tokens written with no log entry, by a hook that only those leads get. | Two chats worked about two hours each on 12-25 with no entry, so the nightly review could not judge that work. |
 | 2026-12-26 | The owner can answer every project in the CEO's chat. A chat checks that she typed the passed-on words there and that they answer its item, then acts on them. | She had to visit each chat, since any session could claim to speak for her. |

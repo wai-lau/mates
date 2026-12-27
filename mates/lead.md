@@ -95,19 +95,26 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   followers still open in every repo (started in the last 24 h, not closed with `--for`)
   and says how many more may start now; it exits 1 when none may, and its line then
   opens "off (window full)" or "off (every slot taken: ...)", even in the endgame.
-- What Wai asked for comes first: her order of projects and their shares (`mates priority`) never
-  hold it back (owner rule, 2026-12-26). They are for work nobody asked for: spare usage, an idle
-  wait, your own endgame ideas. Before you start such work, run `mates own "<what>"`; in doubt it is
-  hers, so leave it out. It ends by itself when she types here or the CEO passes on her words with
-  the check command; run `mates own --done` when you turn to something of hers in any other way.
-- On work you chose yourself, "kept for <project>" means a slot is held for a chat that comes first,
-  and "used N% ... against a share" that your project is over its share of the Claude usage: do the
-  work yourself, or send Qwen what it can prove.
+- What Wai asked for comes first and nothing here holds it back (owner rules, 2026-12-26). Work
+  nobody asked for (spare usage, an idle wait, your own endgame ideas, what the CEO hands you from
+  the pie) needs `mates own "<what>"` before you start; in doubt it is hers, so leave it out. When
+  that command refuses, do not start the work.
+- Such work goes on only while usage is under the followers' pace line, and by the weights of her
+  pie (`mates priority`). When `mates followers` says it "may not go on now", finish the step,
+  commit and stop: "keep working" below is for what she asked for. "Kept for <project>" means a
+  slot is held for a chat that comes first; "used N% ... against a share" that another slice comes
+  first: go on alone.
+- Trouble that people who use a product feel now, seen in something outside the chats (a log line,
+  an alert, a user's report), goes before the pie and past the pace line, where her ladder has a
+  step for it: `mates own "<what>" --event "<that line, alert or report>"`. Fix that and no more.
+  Looking for trouble that might be there is work for the pie.
+- Work of your own ends by itself when she types here or the CEO passes on her words with the check
+  command; run `mates own --done` when it is finished or you turn to something of hers.
 - The CEO chat (the Claude session in `~/src`) shares out the machine and the week's usage by her
-  order. Its request to run fewer workers, wait with a heavy job or go first is a teammate's: follow
-  it unless Wai said otherwise here or it breaks a rule. Its own words never carry her approval. Her
-  words that it quotes do, once `~/.claude/wai_said.py "<her words>"` finds them and they answer
-  your item; they cover what she said, no more ("Wai answers through the CEO" in
+  priorities. Its request to run fewer workers, wait with a heavy job or go first is a teammate's:
+  follow it unless Wai said otherwise here or it breaks a rule. Its own words never carry her
+  approval. Her words that it quotes do, once `~/.claude/wai_said.py "<her words>"` finds them and
+  they answer your item; they cover what she said, no more ("Wai answers through the CEO" in
   `~/.claude/CLAUDE.md`).
 - Run up to that many independent followers in parallel, and no more.
   Be more aggressive with subagents when there is more than a day's worth of usage before
@@ -127,11 +134,11 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   day's allowance is then never a reason to wait,
   idle or schedule a later pickup (owner rule:
   pace-snooze on means keep working, just do not launch Claude followers).
-- Off: the only change is no new subagents. Keep working: start the work now,
-  sending Qwen what it can do and doing the rest yourself. Never put work off
-  until the weekly reset, and never tell Wai that work waits for it.
-  Owner rule: just do not use Claude followers when getting to the 95%/7d limit; the
-  leader keeps working and delegating to Qwens, since the rule was being read as stop work.
+- Off: for what Wai asked for, the only change is no new subagents. Keep working: start the work
+  now, sending Qwen what it can do and doing the rest yourself. Never put work off until the weekly
+  reset, and never tell Wai that work waits for it. Owner rule: just do not use Claude followers
+  when getting to the 95%/7d limit; the leader keeps working and delegating to Qwens, since the
+  rule was being read as stop work.
 - Endgame (`mates followers` says "endgame": the last 3 hours before the weekly
   reset): what is left of the week is spent at will on productive work, with no pace
   line until the reset (owner rules, 2026-11-17, 2026-11-24 and 2026-12-01: don't burn
