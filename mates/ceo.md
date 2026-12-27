@@ -111,7 +111,8 @@ start the watch.
 - A message wakes its chat, and a chat idle for over an hour then sends its whole conversation
   again, often over $1.50 of usage: `mates chats` shows the price. So never send a message that
   asks for nothing (thanks, "noted", news it need not act on). What can wait goes along with the
-  next task, and everything for one chat goes in one message.
+  next task, and everything for one chat goes in one message. A chat of over 250k tokens is
+  shortened to a summary by mates after 50 minutes idle: give it the context its task needs.
 - The watch tells you when it is done. Never poll, and never send "are you done?".
 - A chat in the middle of something gets the message at its next step. Say when it can wait.
 - No chat running for that folder: `mates open <folder>` starts it (its last conversation comes

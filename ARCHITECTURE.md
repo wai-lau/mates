@@ -265,7 +265,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Room for Qwen | `mates/loadguard.py`, `mates/roomguard.py` | whether a load fits now, `--despite-load`, `--wait-room`, unloading the model |
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
-| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | the chats, who goes first |
+| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `shrink.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
 | Diff flags | `mates/guard.py` | flags on a Qwen diff |
@@ -457,6 +457,13 @@ there (`ceo.py:refuse`).
   reply's request), so that the CEO sends what can wait together with the next task. Over 3 days
   (2026-12-24 to 26) such restarts were $131 of $721 at list price; $40 of it came from other
   chats' messages.
+- **Big idle chats** (`shrink.py`; owner rule, 2026-12-27): a chat of over 250,000 tokens that has
+  been idle for 50 minutes gets Claude Code's own `/compact` typed into its pane, while reading it
+  is still cheap. The one watcher that looks at the display card also looks here, once a minute.
+  It leaves alone a chat that works, asks something or has a background job, one with words in its
+  input box or scrolled back, one whose pane she used in the last 5 minutes, private folders and
+  the CEO's chat. Each one done is a line in `~/.claude/mates/shrunk.jsonl`. Earlier messages stay
+  in the transcript and in the pane's scrollback.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
   show their state only and read none of their transcripts or docs. The token shares
   still count the usage figures in those transcripts.
@@ -1529,17 +1536,17 @@ Every added or merged lesson, and every group name, must pass the lesson guard
   (`commit_lessons`); otherwise the retro file says why not.
 - Proposals (changes to the routing rule, the number of parallel Qwen tasks or the model) become
   questions under `## Open` in the checkout's gitignored `OPEN-QUESTIONS.md`, and `fixes`
-  (changes to mates itself) items under `## Offers`. They are written as `**NEW.` and numbered
-  by Wai's `~/.claude/issue.py` (`openitems.py:number_new`), such as MTS-4; an item keeps its
-  number for good, and stays NEW when the issuer is missing or fails. The retro applies none of
-  them (`append_proposals`). Once a week it also lists there the lessons added and removed since
-  the last list (`lessonsweek.py`). When a run changed that doc, the retro wakes the mates lead
-  (`leadwake.py:wake`): it types one line into the lead pane, only while the lead is idle and
-  its input box is empty, and the lead's prompt hook then names the call that updates the Open
-  Items page (owner rule, 2026-12-23: the page stays up to date). The line then asks the lead to
-  check and build the new offers, leaving those that could backfire (owner rule, 2026-12-24);
-  the open questions wait for the owner. A busy or typed box is left alone; the hook catches the
-  doc at the lead's next turn instead.
+  (changes to mates itself) items under `## Offers`. They are written as `**NEW.` and numbered by
+  Wai's `~/.claude/issue.py` (`openitems.py:number_new`), such as MTS-4; an item keeps its number
+  for good, and stays NEW when the issuer is missing or fails. The retro applies none of them
+  (`append_proposals`). Once a week it also lists there the lessons added and removed since the
+  last list (`lessonsweek.py`). When a run changed that doc, the retro wakes the mates lead
+  (`leadwake.py:wake`): it types one line into the lead pane, only while the lead is idle and its
+  input box is empty (a prompt that Claude Code proposes there does not count), and the lead's
+  prompt hook then names the call that updates the Open Items page (owner rule, 2026-12-23: the
+  page stays up to date). The line then asks the lead to check and build the new offers, leaving
+  those that could backfire (owner rule, 2026-12-24); the open questions wait for the owner. A
+  busy or typed box is left alone; the hook catches the doc at the lead's next turn instead.
 - `~/.claude/mates/retros/<day>.md`: the findings, and what was added, merged,
   retired, not applied or rejected, and the proposals.
 

@@ -162,14 +162,19 @@ def test_one_reap_watcher_per_repo(m, monkeypatch):
     assert m.run("reap", "--watch")[0] == 0 and len(cycles) == 1  # no lock held: it does run
 
 
-def test_one_watcher_on_the_machine_looks_at_the_card(m, monkeypatch):
-    """Every repo has a watcher, but there is one display card: the others leave it alone, and
-    take over when the one that looks is gone."""
+@pytest.mark.parametrize("what", ["card", "chats"])
+def test_one_watcher_on_the_machine_looks_at_the_card_and_the_idle_chats(m, monkeypatch, what):
+    """Every repo has a watcher, but there is one display card and one set of chats: the others
+    leave them alone, and take over when the one that looks is gone."""
     import fcntl
 
     import reaper
+    import shrink
     looks = []
-    monkeypatch.setattr(cli.loadguard, "refit_if_squeezed", lambda: looks.append(1))
+    if what == "card":
+        monkeypatch.setattr(cli.loadguard, "refit_if_squeezed", lambda: looks.append(1))
+    else:
+        monkeypatch.setattr(shrink, "tick", lambda mem, now: looks.append(1) or [])
     lock = reaper.refit_lock()
     lock.parent.mkdir(parents=True, exist_ok=True)
     with open(lock, "a") as f:

@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-27 | A chat of over 250,000 tokens is shortened to a summary after about 50 minutes idle, except while it asks something, runs a job, or has words in its input box. | After an hour idle its next message sends the whole conversation again, at up to $3; such restarts were 18% of three days of usage. |
 | 2026-12-27 | OpenCode's headless server, `qwen serve` and `qwen attach` are gone. Plain `qwen` stays. | The phone page they were built for was removed on 2026-12-26. |
 | 2026-12-27 | When Qwen takes the RTX 5070 Ti from a loaded Charlie, the voice server drops Charlie while it runs, instead of restarting. | A restart left nicole silent for about a minute; this takes about a second and costs 0.4 GB of the card. `qwen stop` loads it back the same way. |
 | 2026-12-26 | One follower line for every project. The exemption that one project had until 2027 has ended. | It was given only because usage was doubled over the holidays. |

@@ -13,6 +13,7 @@ import cli
 import layout
 import logrec
 import session
+import shrink
 
 
 REFIT_POLL_S = 10  # how often the watcher looks for a squeezed display card (loadguard.refit_if_squeezed)
@@ -57,6 +58,7 @@ def reap(args):
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return 0
+            idle = {}  # shrink.tick's memory
             short = {}  # unload_if_windows_short's memory, kept for this watcher's life
             code = code_stamp()
             while session.find_lead(root):
@@ -69,6 +71,8 @@ def reap(args):
                     if _holds(card) and (note := cli.loadguard.unload_if_windows_short(short)):
                         print(f"mates: {note}", file=sys.stderr)
                         _log_windows_unload(root, note)
+                    if _holds(card) and (names := shrink.tick(idle, time.time())):
+                        print(f"mates: shortened idle chats: {', '.join(names)}", file=sys.stderr)
                     time.sleep(min(REFIT_POLL_S, max(0.0, end - time.time())))
         return 0
 
@@ -183,7 +187,8 @@ def reaper_lock(root):
 
 
 def refit_lock():
-    """The lock of the one watcher on this machine that looks at the display card."""
+    """The lock of the one watcher on this machine that looks at the display card and at the idle
+    chats (shrink.py)."""
     return reaper_lock("/").with_name("refit.lock")
 
 
