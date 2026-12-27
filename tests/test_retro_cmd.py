@@ -50,7 +50,9 @@ class Retro:
                         "n = len(list(t.glob('call-*.json')))\n"
                         "(t / f'call-{n}.json').write_text(json.dumps({'argv': sys.argv[1:], 'cwd': os.getcwd(),\n"
                         "    'mode': os.stat('.').st_mode & 0o777, 'listing': os.listdir('.'),\n"
-                        "    'stdin': sys.stdin.read(), 'api_key': os.environ.get('ANTHROPIC_API_KEY')}))\n"
+                        "    'stdin': sys.stdin.read(),\n"
+                        "    'api_key': os.environ.get('ANTHROPIC_API_KEY'),\n"
+                        "    'no_cache': os.environ.get('DISABLE_PROMPT_CACHING')}))\n"
                         "print(json.dumps([{'type': 'result', 'result': (t / 'reply.json').read_text()}]))\n")
         stub.chmod(0o755)
         monkeypatch.setenv("MATES_CLAUDE", str(stub))
@@ -115,7 +117,7 @@ def test_retro_runs_claude_with_no_tools(rt, monkeypatch):
                          "--output-format", "json"]
     assert Path(c["cwd"]).parent == rt.run_dir and c["mode"] == 0o700 and c["listing"] == []
     assert not Path(c["cwd"]).exists() and c["api_key"] is None  # removed after the call
-    assert "findings_md" in c["stdin"]
+    assert "findings_md" in c["stdin"] and c["no_cache"] == "1"
 
 
 def test_retro_input_has_no_question_text(rt):

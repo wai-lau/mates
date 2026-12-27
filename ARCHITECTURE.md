@@ -1480,7 +1480,9 @@ lessons. Owner rule: the retro does not use Qwen at all.
 `retro.py:ask_claude` runs `claude -p --tools "" --strict-mcp-config
 --setting-sources project --output-format json` in a fresh mode-700 folder
 under the user runtime folder (`fsutil.py:private_cwd`), so nothing planted
-there can load. `ANTHROPIC_API_KEY` is removed and the timeout is 600 s. The
+there can load. `ANTHROPIC_API_KEY` is removed and the timeout is 600 s.
+`DISABLE_PROMPT_CACHING=1` halves the price of the prompt: a run is one call, so nobody would read
+what it stored (on a 30k-token test prompt: $0.0068 with storing, $0.0031 without). The
 answer must be one JSON object with `findings_md`, `add`, `merge`, `retire`,
 `groups`, `proposals` and `fixes`.
 

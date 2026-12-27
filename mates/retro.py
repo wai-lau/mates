@@ -253,6 +253,7 @@ def _prompt(day, lines, lessons_text, prior, chats):
 
 def ask_claude(prompt):
     env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}  # the subscription, not the API
+    env["DISABLE_PROMPT_CACHING"] = "1"  # one call: storing its prompt doubles the price for nobody
     try:
         with fsutil.private_cwd() as cwd:  # fresh and private: nothing planted there can run as Wai
             r = subprocess.run([cli._claude(), *CLAUDE_ARGS], input=prompt, capture_output=True, text=True,
