@@ -72,7 +72,7 @@ live_sessions() {
 }
 
 stop_server() {
-  local pid live
+  local pid live gone=()
   live=$(live_sessions | tr '\n' ' ')
   if [ -n "$live" ] && [ "${QWEN_STOP_ANYWAY:-}" != 1 ]; then
     die "not stopping: qwen sessions still use the server (pids ${live% });" \
@@ -80,13 +80,17 @@ stop_server() {
   fi
   for pid in $(pgrep -u "$(id -u)" -x ollama 2>/dev/null); do
     tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -q '^OLLAMA_HOST=' && kill "$pid" \
-      && rm -f -- "$STATE/locks/$pid" && echo "qwen: stopped server pid $pid"
+      && rm -f -- "$STATE/locks/$pid" && gone+=("$pid") && echo "qwen: stopped server pid $pid"
   done
-  # nicole stayed up beside Qwen; restart hosaka only to bring Charlie back (homo was asked) or when it is down.
+  # Its model leaves the 5070 Ti only when it has exited: Charlie does not fit beside it.
+  for pid in "${gone[@]}"; do
+    for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+  done
+  # nicole stayed up beside Qwen: hosaka is only started when it is down, or asked to load Charlie
+  # again when homo was the last mode asked for.
   if [ "$(systemctl --user is-active hosaka-server 2>/dev/null)" != active ]; then
     systemctl --user start hosaka-server 2>/dev/null && echo "qwen: hosaka TTS back up" || true
   elif [ "$(cat "$HOSAKA_STATE/gpu-mode" 2>/dev/null)" = homo ]; then
-    echo on > "$HOSAKA_STATE/charlie"  # qwen-gpu-take turned it off when Qwen took the card
-    systemctl --user restart hosaka-server 2>/dev/null && echo "qwen: hosaka TTS restarted with Charlie" || true
+    "$HERE/qwen-gpu-take" back
   fi
 }

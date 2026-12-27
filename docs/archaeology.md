@@ -5,7 +5,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 | When | Decision | Why |
 |---|---|---|
 | 2026-12-27 | OpenCode's headless server, `qwen serve` and `qwen attach` are gone. Plain `qwen` stays. | The phone page they were built for was removed on 2026-12-26. |
-| 2026-12-27 | When Qwen takes the RTX 5070 Ti from a loaded Charlie, the voice server drops Charlie while it runs, instead of restarting. | A restart left nicole silent for about a minute; this takes about a second and costs 0.4 GB of the card. |
+| 2026-12-27 | When Qwen takes the RTX 5070 Ti from a loaded Charlie, the voice server drops Charlie while it runs, instead of restarting. | A restart left nicole silent for about a minute; this takes about a second and costs 0.4 GB of the card. `qwen stop` loads it back the same way. |
 | 2026-12-26 | One follower line for every project. The exemption that one project had until 2027 has ended. | It was given only because usage was doubled over the holidays. |
 | 2026-12-26 | While the owner is away, the CEO is told when nothing runs that the chats chose themselves, or when the machine sits idle, and hands out work from the pie. | The hardware and the spare usage should be as busy as possible, with the right priorities. |
 | 2026-12-26 | Who goes first: what the owner asks for, then a strict ladder for people who use the products now, then a pie of weighted slices for work the chats choose themselves. It replaces the strict order of projects. | One order for whole projects could not say that one project holds both urgent and spare-time work. |

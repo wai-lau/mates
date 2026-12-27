@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # qwen-gpu-take: give the 5070 Ti to Qwen when Charlie (hosaka's quality voice) holds it.
+# qwen-gpu-take back: load Charlie again (`qwen stop`, when homo was the last mode asked for).
 #
 # The card fits one of them; the most recently used stays loaded and a request for the other
 # switches (owner decision, 2026-12-11). Qwen's model relay runs this before every chat request
@@ -13,6 +14,10 @@
 # Charlie is loaded, and a restart drops it. The flag goes off first either way, so that any later
 # restart comes up nicole-only until `homo`. Under a flock: relays of several panes run it at once.
 # A no-op costs one systemctl call and one request. Never fails the request: errors go to stderr.
+#
+# The way back is the same: the running server loads Charlie (31 to 80 s; nicole keeps serving),
+# and is restarted when it cannot, or when it came up while Qwen's model was loaded: it has no
+# GLaDOS then, which only a restart brings back.
 set -uo pipefail
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}
 HOSAKA_STATE=$STATE/hosaka
@@ -27,26 +32,44 @@ hosaka() {
   printf 'Authorization: Bearer %s\n' "$tok" | curl -fsS -m "$m" -H @- "$@" 2>/dev/null
 }
 
+# server_env <name>: a variable of the running server's start env (empty when unset or no server).
+server_env() {
+  local pid; pid=$(systemctl --user show -p MainPID --value hosaka-server 2>/dev/null)
+  tr '\0' '\n' 2>/dev/null < "/proc/${pid:-0}/environ" | sed -n "s/^$1=//p"
+}
+
+set_flag() { mkdir -p "$HOSAKA_STATE" && echo "$1" > "$HOSAKA_STATE/charlie"; }
+
 charlie_loaded() {
   [ "$(systemctl --user is-active hosaka-server 2>/dev/null)" = active ] || return 1
-  local pid env live
+  local live
   # "loading" counts as loaded: the drop waits for the load to end.
   if live=$(hosaka 3 "$URL/charlie") && [[ $live == *'"charlie"'* ]]; then
     [[ $live == *'"on"'* || $live == *'"loading"'* ]]
     return
   fi
-  pid=$(systemctl --user show -p MainPID --value hosaka-server 2>/dev/null)
-  env=$(tr '\0' '\n' < "/proc/${pid:-0}/environ" 2>/dev/null | sed -n 's/^HOSAKA_CHARLIE=//p')
-  case $env in 0) return 1 ;; 1) return 0 ;; esac
+  case $(server_env HOSAKA_CHARLIE) in 0) return 1 ;; 1) return 0 ;; esac
   [ "$(cat "$HOSAKA_STATE/charlie" 2>/dev/null)" = on ]
 }
 
-charlie_loaded || exit 0
+back=""; [ "${1:-}" != back ] || back=1
+[ -n "$back" ] || charlie_loaded || exit 0
 mkdir -p "$STATE/qwen"
 exec {lk}>> "$STATE/qwen/gpu-take.lock"
 flock -w 120 "$lk" || { echo "qwen-gpu-take: lock busy, going on" >&2; exit 0; }
+if [ -n "$back" ]; then
+  set_flag on
+  echo "qwen: hosaka loads Charlie again (about a minute)"
+  if [ "$(server_env HOSAKA_GLADOS)" != 0 ] \
+    && [[ $(hosaka 300 -X POST "$URL/charlie/on") == *'"on"'* ]]; then
+    echo "qwen: Charlie is back; hosaka kept running"
+  elif systemctl --user restart hosaka-server 2>/dev/null; then
+    echo "qwen: hosaka TTS restarted with Charlie"
+  fi
+  exit 0
+fi
 charlie_loaded || exit 0  # another relay switched while this one waited
-mkdir -p "$HOSAKA_STATE" && echo off > "$HOSAKA_STATE/charlie"
+set_flag off
 # A load takes up to 80 s and a stream has to finish: hence the long limit.
 if [[ $(hosaka 300 -X POST "$URL/charlie/off") == *'"off"'* ]]; then
   echo "qwen: hosaka dropped Charlie (the 5070 Ti goes to Qwen; 'homo' switches back)" >&2

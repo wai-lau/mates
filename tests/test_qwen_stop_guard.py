@@ -1,6 +1,10 @@
 """bin/qwen-server.sh stop_server: never stop the server under a live qwen session."""
 import pathlib
 import subprocess
+import threading
+import time
+
+import pytest
 
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "bin" / "qwen-server.sh"
 # stop_server needs die and pgrep; a stub pgrep finds no server, so nothing real is touched.
@@ -45,3 +49,26 @@ def test_override_stops_anyway(tmp_path):
         finally:
             live.kill()
     assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.parametrize("mode", ["homo", "emo"])
+def test_charlie_comes_back_only_after_homo_and_once_the_server_has_exited(tmp_path, mode):
+    (tmp_path / "gpu-mode").write_text(mode + "\n")
+    (tmp_path / "state" / "locks").mkdir(parents=True)
+    log, bin_ = tmp_path / "log", tmp_path / "bin"
+    bin_.mkdir()
+    slow = subprocess.Popen(  # a server that needs a moment to give the card back
+        ["bash", "-c", "trap 'sleep 0.7; exit 0' TERM; while :; do sleep 0.05; done"],
+        env={"PATH": "/usr/bin:/bin", "OLLAMA_HOST": "127.0.0.1:1"})
+    threading.Thread(target=slow.wait, daemon=True).start()
+    time.sleep(0.3)  # its trap is set
+    (bin_ / "qwen-gpu-take").write_text(
+        f"#!/bin/sh\nkill -0 {slow.pid} 2>/dev/null && s=up || s=gone\necho \"$1 $s\" >> {log}\n")
+    (bin_ / "qwen-gpu-take").chmod(0o755)
+    stubs = f'die() {{ exit 1; }}; pgrep() {{ echo {slow.pid}; }}; systemctl() {{ echo active; }}; '
+    r = subprocess.run(["bash", "-uc", f'{stubs} source "{SERVER}"; stop_server'],
+                       env={"PATH": "/usr/bin:/bin", "STATE": str(tmp_path / "state"),
+                            "HOSAKA_STATE": str(tmp_path), "HERE": str(bin_)},
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and "stopped server" in r.stdout, r.stderr
+    assert (log.read_text() if log.exists() else "") == ("back gone\n" if mode == "homo" else "")

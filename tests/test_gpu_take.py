@@ -2,7 +2,8 @@
 
 bin/qwen-gpu-take drops Charlie only when Charlie is loaded: the running hosaka-server is asked to
 drop it in place, and is restarted only when it cannot be asked. The charlie flag goes off either
-way. qwen-relay out --take runs it before each chat request and never before other calls."""
+way. `qwen-gpu-take back` (from `qwen stop`) has it load Charlie again, with the same fallback.
+qwen-relay out --take runs it before each chat request and never before other calls."""
 import contextlib
 import http.server
 import json
@@ -77,13 +78,13 @@ def test_the_running_servers_own_env_wins_over_the_flag(tmp_path, charlie_env, r
 
 
 class _Hosaka(http.server.BaseHTTPRequestHandler):
-    """The voice server's switch: GET /charlie and POST /charlie/off, for the right token."""
+    """The voice server's switch: GET /charlie, POST /charlie/on and /off, for the right token."""
 
     def _answer(self):
         self.server.calls.append(f"{self.command} {self.path}")
         ok = self.headers.get("Authorization") == "Bearer s3cret"
         if self.command == "POST" and ok and not self.server.stuck:
-            self.server.charlie = "off"
+            self.server.charlie = self.path.rsplit("/", 1)[1]
         body = json.dumps({"charlie": self.server.charlie} if ok else {"detail": "no"}).encode()
         self.send_response(200 if ok and not (self.server.stuck and self.command == "POST")
                            else 500 if ok else 401)
@@ -107,8 +108,8 @@ def hosaka(tmp_path):
     conf.mkdir(parents=True)
     srv.token = conf / "gpu-mode.env"
     srv.token.write_text("OTHER=1\nGPU_MODE_TOKEN=s3cret\n")
-    srv.take = lambda **kw: subprocess.run(
-        [str(TAKE)], capture_output=True, text=True, check=True,
+    srv.take = lambda *args, **kw: subprocess.run(
+        [str(TAKE), *args], capture_output=True, text=True, check=True,
         env={**_env(tmp_path, **kw), "HOSAKA_URL": f"http://127.0.0.1:{srv.server_address[1]}"})
     srv.flag = lambda: (tmp_path / "hosaka" / "charlie").read_text().strip()
     yield srv
@@ -153,6 +154,33 @@ def test_without_the_right_token_the_flag_decides_and_a_restart_drops_it(hosaka,
     hosaka.token.write_text("GPU_MODE_TOKEN=old\n")
     hosaka.take()
     assert _restarted(tmp_path) and hosaka.charlie == "on"
+
+
+def test_back_loads_charlie_in_the_running_server(hosaka, tmp_path):
+    _flag(tmp_path, "off")
+    hosaka.charlie = "off"
+    r = hosaka.take("back")
+    assert hosaka.calls == ["POST /charlie/on"] and hosaka.charlie == "on"
+    assert hosaka.flag() == "on" and not _restarted(tmp_path) and "kept running" in r.stdout
+
+
+def test_back_restarts_a_server_that_cannot_load_it(hosaka, tmp_path):
+    _flag(tmp_path, "off")
+    hosaka.charlie, hosaka.stuck = "off", True
+    r = hosaka.take("back")
+    assert _restarted(tmp_path) and hosaka.flag() == "on" and "restarted" in r.stdout
+
+
+@pytest.mark.parametrize("glados,restarts", [("0", True), ("1", False)])
+def test_back_restarts_a_server_that_came_up_without_glados(hosaka, tmp_path, glados, restarts):
+    hosaka.charlie = "off"
+    srv = subprocess.Popen(["sleep", "30"], env={"HOSAKA_GLADOS": glados})
+    try:
+        hosaka.take("back", pid=str(srv.pid))
+    finally:
+        srv.kill()
+        srv.wait()
+    assert _restarted(tmp_path) == restarts and (hosaka.calls == []) == restarts
 
 
 def test_an_answer_that_names_no_state_is_no_answer(hosaka, tmp_path):
