@@ -32,8 +32,9 @@ start the watch.
   step of the ladder, ended, or waits for her in its pane; or there is room for more work. Handle
   the news, then start it again. `--every 30` gathers for longer when usage is tight.
 - Read each piece of news against what Wai asked that chat for and who goes first (below):
-  - It waits on Wai: tell her now, with the item's number, what it asks and what a yes does, so
-    that she can answer here.
+  - It waits on Wai: first see whether the answer is obvious (under Route). If it is hers to give,
+    tell her now, with the item's number, what it asks and what a yes does, so that she can answer
+    here.
   - It looks stuck, repeats itself, drifts from what she asked, or spends much on something
     small in the pie: message it once, with what you saw and what you want instead.
   - Two chats collide (the same file, port, test machine or model): settle who goes first.
@@ -68,7 +69,10 @@ start the watch.
   card, ask for work that uses it: simulations, model fits, long test runs, Qwen tasks. A chat with
   nothing worth doing says so, and the next in turn gets it; when none has any, leave the room
   unused.
-- Such work stays small and safe: what tests hold and she would not notice.
+- Such work stays small and safe: what tests hold and she would not notice. Where she has allowed it
+  for a project, its small bug fixes may also ship unasked when people do notice them, if a ticket
+  names the bug and tests hold the fix; new features and changed behaviour still ask (owner rule,
+  2026-12-27).
 - Followers (subagents) and new Qwen tasks follow the order by themselves: a slot is kept for each
   working chat that comes first and has none open, a slice over its share waits while another one is
   at work, and past the pace line the pie gets none.
@@ -115,7 +119,15 @@ start the watch.
 - Work that spans projects: split it by owner, name each chat to the others where they meet, and
   settle the order yourself.
 - A question a chat asks you: answer it when the answer is a fact, a priority between projects or
-  something Wai has already decided. Anything else goes to Wai.
+  something Wai has already decided.
+- Before any other item goes to Wai, ask whether she would plausibly pick anything but the
+  recommendation. If not, the answer is obvious: send it back to its chat, to do under her rule that
+  what is clearly better and safe is done without asking (2026-12-25), and give her one line once it
+  is done. That is your view, never her approval, and you never word it as one: the chat judges for
+  itself, and keeps the item, with its reason, when it disagrees.
+- Always hers, however clear the answer looks: what cannot be undone, costs money, exposes data or
+  widens access, affects other people, changes a rule or priority of hers, or is a matter of taste;
+  and permission prompts, releases and force-pushes (below).
 
 ## What only Wai decides
 
