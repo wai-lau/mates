@@ -37,7 +37,9 @@ their answers.
 Fields:
 
 - `followers`, on a follower's row or the lead's own (`claude-self`): the `mates followers`
-  switch and the usage day when it was logged. A `max` of 99 means no limit (full room).
+  switch and the usage day when it was logged. A `max` of 99 means no limit (full room). `open`
+  counts the followers running in every repo just before this row, `free` the slots left, and `held`
+  says why none was free though the switch was on.
   `uncapped_until` (only in rows up to 2026-12-26) means the owner had lifted the pace and day-1
   rules for that project then, so its followers on day 1 or over the pace line were allowed;
   `snoozed_until` means the owner had snoozed the pace cap.

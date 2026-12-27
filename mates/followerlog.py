@@ -20,12 +20,19 @@ def switch_now(root):
     """The `mates followers` switch as a follower or self row records it: on, off or endgame, the
     day (1-7) of the usage week (the retro for 11-18 could not tell whether two followers were
     allowed), and a pace snooze when one is on (the retro for 2026-12-23 read rows
-    written under a lifted rule as the switch contradicting itself)."""
+    written under a lifted rule as the switch contradicting itself). With it the followers `open` in
+    every repo and the slots `free` at that moment, before this row, and `held`: why none was free
+    though the switch was on (the retro for 2026-12-26 could not tell why no follower ran)."""
+    import panes  # lazy: panes imports this module
     h = usage.read()
     rec = {"state": "endgame" if h.get("endgame") else "on" if h.get("on") else "off",
            "day": h.get("day")}
     if h.get("followers") is not None:
-        rec["max"] = h["followers"]  # how many could run at once
+        slots = panes.follower_slots(h, root=root)
+        rec |= {"max": slots["max"], "open": sum(map(len, slots["open"].values())),
+                "free": slots["followers"]}  # max: how many could run at once
+        if h.get("on") and not slots["followers"]:
+            rec["held"] = usage.closed_why(slots)
     # the retro for 12-10 could not tell whether Claude-first was in force for a follower row
     if h.get("claude_first") is not None:
         rec["claude_first"] = h["claude_first"]

@@ -246,3 +246,16 @@ def test_follower_rows_record_claude_first_and_the_margin(m, monkeypatch):
     assert code == 0
     f = m.log()[-1]["followers"]
     assert f["claude_first"] is True and f["under_pace"] == 33.3
+
+
+def test_rows_record_the_open_and_the_free_follower_slots(m, monkeypatch):
+    """The retro for 12-26: rows said that every slot was taken while their field said on, max 1."""
+    h = {"on": True, "day": 4, "endgame": False, "followers": 1, "left": 5.0}
+    monkeypatch.setattr(usage, "read", lambda *a, **k: dict(h))
+    start = ("log-route", "claude-subagent", "survey", "wide", "--outcome", "started")
+    assert m.run(*start, "--model", "haiku")[0] == 0
+    f = m.log()[-1]["followers"]
+    assert (f["max"], f["open"], f["free"]) == (1, 0, 1) and "held" not in f
+    assert m.run("log-route", "claude-self", "small fix", "no slot")[0] == 0
+    f = m.log()[-1]["followers"]
+    assert (f["max"], f["open"], f["free"]) == (1, 1, 0) and "every slot taken" in f["held"]
