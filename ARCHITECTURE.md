@@ -265,7 +265,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Room for Qwen | `mates/loadguard.py`, `mates/roomguard.py` | whether a load fits now, `--despite-load`, `--wait-room`, unloading the model |
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
-| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | the chats in `~/src`, who goes first |
+| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | the chats, who goes first |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
 | Diff flags | `mates/guard.py` | flags on a Qwen diff |
@@ -394,7 +394,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `feedback` | no | say where mates got in the way; the retro reads it, with every refusal of a lead command | `feedback.py:feedback_cmd` |
 | `retro` | yes | the daily retro | `retro.py:main` |
 | `chats` | yes | every chat running below `~/src`, its last words, what a message to it costs, what waits on Wai | `chats.py:chats` |
-| `open FOLDER` | yes | start a project's chat in a new tmux window | `chats.py:open_` |
+| `open FOLDER` | yes | start a project's chat in a new tmux window, and wait until it takes messages | `chats.py:open_` |
 | `priority` | yes | show who goes first and who uses what, or save a new ladder and pie | `priority.py:priority` |
 | `own "WHAT"` | no | say that this chat turns to work it chose itself (`--event`: a step of the ladder); `--done`: no longer | `ownwork.py:own` |
 | `wake FOLDER "LINE" --from NAME` | scripts only | type one line into the idle chat of a folder; exit 1: not now | `leadwake.py:command` |
@@ -416,9 +416,11 @@ there (`ceo.py:refuse`).
   `SOX-2 (Offers): ...`, so Wai can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
   pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, long
-  silent turns, own work that should give way and room for more are gathered for 10 minutes. An
-  item that only got or changed its number is not new (`chats.py:unnumbered`). What was reported is
-  in `~/.claude/mates/ceo-seen.json`. It ends with the claude that started it.
+  silent turns, an idle chat that has only waited in a sleep loop for over 30 minutes
+  (`jobs.py:wait_loop`, from `/proc`), own work that should give way and room for more are
+  gathered for 10 minutes. An item that only got or changed its number is not new
+  (`chats.py:unnumbered`). What was reported is in `~/.claude/mates/ceo-seen.json`. It ends with
+  the claude that started it.
 - **Who goes first** (`pie.py`; owner rules, 2026-12-26): what Wai asks for, in any project; then
   the ladder, a strict list of steps for people who use a product now; then the pie, slices by
   weight. `~/.config/mates/priorities` holds the ladder, the pie and the projects that do only what

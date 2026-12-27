@@ -2,18 +2,20 @@
 2026-12-24: the CEO monitors the other agents' output). It reads files only, so the chats are never
 asked, and the CEO spends nothing while there is nothing to say.
 
-News: a chat finished a turn (with the start of what it said), a new item waits on the owner, a chat
-has worked a long time without a word, work a chat chose itself is over its share of the pie, may
-not go on or claims a step of the ladder (pie.py), a chat ended, a chat waits for the owner in its
-pane, there is room for work from the pie while she is away (room.py). A chat that ended or waits
-ends the wait at once; the rest are gathered for `--every` minutes, so a busy hour is a few wakes
-and not one per reply. What was reported is saved, so nothing is lost between two waits."""
+News: a chat finished a turn (with the start of what it said), a new item waits on the owner, a
+chat has worked a long time without a word or only waits in a loop that may never end (jobs.py),
+work a chat chose itself is over its share of the pie, may not go on or claims a step of the
+ladder (pie.py), a chat ended, a chat waits for the owner in its pane, there is room for work
+from the pie while she is away (room.py). A chat that ended or waits ends the wait at once; the
+rest are gathered for `--every` minutes, so a busy hour is a few wakes and not one per reply.
+What was reported is saved, so nothing is lost between two waits."""
 import json
 import os
 import time
 
 import chats
 import cli
+import jobs
 import ownwork
 import pie
 import room
@@ -23,6 +25,7 @@ POLL_S = 10
 SETTLE_S = 30        # a finished turn counts once the chat has been idle this long
 WAITING_S = 60       # a question on screen counts once the owner has not answered it for this long
 QUIET_S = 45 * 60    # working with nothing written for this long: perhaps stuck
+LOOPS_S = 300        # how often the background jobs of an idle chat are looked at
 SHARES_S = 600       # how often the shares of the usage are worked out (it takes a second)
 OVER_AGAIN_S = 3 * 3600  # own work that still goes on so is named again after this long
 ROOM_AGAIN_S = 3600   # room that nobody took is named again after this long
@@ -50,13 +53,13 @@ def _save_seen(seen):
 
 def _look(rec, now, cache):
     """What there is to know of one chat: {name, folder, pid, waiting, said, text, quiet,
-    items}. The transcript is read only when it has grown since the last look, and never for a
+    items, loop}. The transcript is read only when it has grown since the last look, and never for a
     private folder."""
     since = now - rec.get("statusUpdatedAt", 0) / 1000
     status, sid = rec.get("status"), rec.get("sessionId")
     out = {"name": chats._line(str(rec.get("name") or "(no name)"), 60), "folder": rec["cwd"],
            "pid": rec["pid"], "said": None, "text": None, "quiet": None, "items": [],
-           "waiting": None}
+           "waiting": None, "loop": None}
     if status == "waiting" and since >= WAITING_S:
         out["waiting"] = rec.get("statusUpdatedAt")
     if chats.private(rec["cwd"]):
@@ -70,6 +73,10 @@ def _look(rec, now, cache):
         if cache.get(sid, (None,))[0] != st.st_size:
             cache[sid] = (st.st_size, chats.last_message(sid))
         out["said"], out["text"] = cache[sid][1] or (None, None)
+    if status == "shell" and since >= jobs.LOOP_S:
+        if now - cache.get(("loop", sid), (0,))[0] >= LOOPS_S:
+            cache["loop", sid] = (now, jobs.wait_loop(rec["pid"], sid))
+        out["loop"] = cache["loop", sid][1]
     if status == "busy" and now - st.st_mtime >= QUIET_S:
         out["quiet"] = int(st.st_mtime)
     return out
@@ -116,6 +123,10 @@ def news(seen, snap, now, over=()):
         if c["quiet"] and c["quiet"] != old.get("quiet"):
             out.append((False, f"{who} has worked {chats._ago(now - c['quiet'])} without writing "
                                "anything: perhaps stuck"))
+        if c["loop"] and c["loop"]["pid"] != (old.get("loop") or {}).get("pid"):
+            out.append((False, f"{who} has only waited in a sleep loop (process "
+                               f"{c['loop']['pid']}) for {chats._ago(c['loop']['s'])} and nothing "
+                               "it started is at work: perhaps what it waits for never comes"))
     return out + [(True, f"{seen[s]['name']} (was pid {seen[s]['pid']}) has ended") for s in over]
 
 
@@ -128,6 +139,7 @@ def _merged(seen, snap, keep=()):
         out[sid] = {k: v for k, v in c.items() if k != "text"}
         out[sid]["said"] = c["said"] or old.get("said")
         out[sid]["quiet"] = c["quiet"] or old.get("quiet")
+        out[sid]["loop"] = c["loop"] or old.get("loop")
     return out
 
 

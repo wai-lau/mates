@@ -35,8 +35,9 @@ start the watch.
   - It waits on Wai: first see whether the answer is obvious (under Route). If it is hers to give,
     tell her now, with the item's number, what it asks and what a yes does, so that she can answer
     here.
-  - It looks stuck, repeats itself, drifts from what she asked, or spends much on something
-    small in the pie: message it once, with what you saw and what you want instead.
+  - It looks stuck, only waits in a loop (look first at what the loop waits for), repeats itself,
+    drifts from what she asked, or spends much on something small in the pie: message it once, with
+    what you saw and what you want instead.
   - Two chats collide (the same file, port, test machine or model): settle who goes first.
   - It finished: check the claim where you can, then send it the next thing Wai has already asked
     for. Never invent work: with nothing of hers left, there is the pie (below).
