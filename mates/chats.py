@@ -13,12 +13,14 @@ from pathlib import Path
 
 import cli
 import layout
+import leadprice
 import openitems
 import session
 
 SHOWN = 240        # characters of a chat's last message
 ITEM_SHOWN = 160   # characters of an open item
 TAIL = 1 << 20     # how much of a transcript's end is read: some are hundreds of MB
+WAKE_SHOWN = 0.10  # dollars: below this, what a message costs is not worth a line
 OPEN_WAIT_S = 90   # claude updates itself before it starts
 # The claude() wrapper in ~/.zshrc: mates in a repo, the owner's own launcher for some folders.
 CHAT_CMD = "exec zsh -ic claude"
@@ -94,18 +96,36 @@ def transcript(session_id):
     return next(iter(session.PROJECTS_DIR.glob(f"*/{session_id}.jsonl")), None)
 
 
-def last_message(session_id):
-    """(id, start) of the last thing the chat said, or None."""
+def _end(session_id):
+    """The last lines of the chat's transcript."""
     path = transcript(session_id)
     if path is None:
-        return None
+        return []
     try:
         with open(path, "rb") as f:
             f.seek(max(0, path.stat().st_size - TAIL))
-            lines = f.read().decode("utf-8", "replace").splitlines()
+            return f.read().decode("utf-8", "replace").splitlines()
     except OSError:
-        return None
-    for raw in reversed(lines):
+        return []
+
+
+def _wake_line(rec, now):
+    """What a message to this idle chat costs, or nothing while it works (it is awake then)."""
+    cost = None if rec.get("status") == "busy" else leadprice.next_message(
+        _end(rec.get("sessionId")), now)
+    if not cost or cost["cold"] < WAKE_SHOWN:
+        return ""
+    size = f"{cost['tokens'] // 1000}k tokens"
+    if now >= cost["until"]:
+        return f"  a message costs ${cost['cold']:.2f}: it sends all {size} again\n"
+    until = time.strftime("%H:%M", time.localtime(cost["until"]))
+    return (f"  a message costs ${cost['warm']:.2f} until {until}, "
+            f"then ${cost['cold']:.2f} ({size})\n")
+
+
+def last_message(session_id):
+    """(id, start) of the last thing the chat said, or None."""
+    for raw in reversed(_end(session_id)):
         if '"assistant"' not in raw:
             continue
         try:
@@ -205,6 +225,7 @@ def chats(args):
         said = last_message(r.get("sessionId"))
         if said:
             print(f"  last said: {said[1]}")
+        print(_wake_line(r, now), end="")
         print("".join(x + "\n" for x in _items_lines(r["cwd"], seen, pages)), end="")
     shut = closed({r["cwd"] for r in recs})
     if shut:

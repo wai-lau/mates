@@ -392,7 +392,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `followers` | yes | whether Claude subagents may run now | `launch.py:followers` |
 | `feedback` | no | say where mates got in the way; the retro reads it, with every refusal of a lead command | `feedback.py:feedback_cmd` |
 | `retro` | yes | the daily retro | `retro.py:main` |
-| `chats` | yes | every chat running below `~/src`, its last words, what waits on Wai | `chats.py:chats` |
+| `chats` | yes | every chat running below `~/src`, its last words, what a message to it costs, what waits on Wai | `chats.py:chats` |
 | `open FOLDER` | yes | start a project's chat in a new tmux window | `chats.py:open_` |
 | `priority` | yes | show who goes first and who uses what, or save a new ladder and pie | `priority.py:priority` |
 | `own "WHAT"` | no | say that this chat turns to work it chose itself (`--event`: a step of the ladder); `--done`: no longer | `ownwork.py:own` |
@@ -448,6 +448,12 @@ there (`ceo.py:refuse`).
   the last 30 minutes, past the pace line, and for a chat that is in a turn on her work.
 - **A chat's own turns, CPU, memory, long runs**: by message only: the CEO asks
   a chat to use less; it never blocks, stops or slows another chat.
+- **What a message costs**: a chat's conversation stays cached for an hour after its last reply.
+  After that, any message makes it send everything again at twice the input price. `mates chats`
+  names both prices for an idle chat (`leadprice.py:next_message`, from the size of its last
+  reply's request), so that the CEO sends what can wait together with the next task. Over 3 days
+  (2026-12-24 to 26) such restarts were $118 of $721 at list price; $40 of it came from other
+  chats' messages.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
   show their state only and read none of their transcripts or docs. The token shares
   still count the usage figures in those transcripts.

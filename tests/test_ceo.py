@@ -62,6 +62,39 @@ def test_a_private_folder_shows_its_state_and_nothing_it_holds(w, capsys):
     assert "SECRETWORD" not in json.dumps(snap)
 
 
+def _reply(ago, model="claude-opus-5-6", **kw):
+    """One reply of 200k tokens, `ago` seconds old."""
+    at = time.strftime("%Y-%m-%dT%H:%M:%S.123Z", time.gmtime(time.time() - ago))
+    usage = {"input_tokens": 2, "cache_read_input_tokens": 189_998,
+             "cache_creation_input_tokens": 8000, "output_tokens": 2000}
+    return {"type": "assistant", "timestamp": at, **kw,
+            "message": {"model": model, "usage": usage,
+                        "content": [{"type": "text", "text": "Ok."}]}}
+
+
+def _with(w, folder, *rows, **kw):
+    w.chat(folder, said="", **kw)
+    w.say(folder).write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def test_an_idle_chat_shows_what_a_message_to_it_costs(w, capsys):
+    _with(w, "cold", _reply(3700))
+    _with(w, "warm", _reply(600))
+    _with(w, "awake", _reply(3700), status="busy")
+    _with(w, "small", _reply(3700, model="claude-haiku-5-5"))
+    _with(w, "unknown", _reply(3700, model="<synthetic>"), {"type": "user"})
+    _with(w, "helper", _reply(3700), _reply(60, isSidechain=True))  # a subagent keeps nothing warm
+    w.config("private", str(w.src / "secret"))
+    _with(w, "secret", _reply(3700))
+    _, out, _ = _run(capsys, "chats")
+    part = {p.split()[0]: p for p in out.split("\n\n")[1:]}
+    cold = "a message costs $1.60: it sends all 200k tokens again"
+    assert cold in part["cold"] and cold in part["helper"]
+    until = time.strftime("%H:%M", time.localtime(time.time() + 3000))
+    assert f"a message costs $0.04 until {until}, then $1.60 (200k tokens)" in part["warm"]
+    assert not [n for n in ("awake", "small", "unknown", "secret") if "costs" in part[n]]
+
+
 def test_a_chats_words_reach_the_terminal_as_one_plain_line(w, capsys):
     w.chat("alpha", "one\x1b[2J\x07\ntwo " + "x" * 500)
     w.say("alpha", "a subagent's words", isSidechain=True)

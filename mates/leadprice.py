@@ -23,6 +23,7 @@ PRICES = {
     "claude-sonnet-5-5": (2.0, 10.0, 0.10), "claude-sonnet-5": (2.0, 10.0, 0.20),
     "claude-sonnet-4-6": (3.0, 15.0, 0.30), "claude-haiku-5-5": (0.10, 0.50, 0.01),
 }
+CACHE_S = 3600  # how long a chat's conversation stays cached after its last reply
 
 
 def lead_model(transcript):
@@ -74,6 +75,28 @@ def line_cost(raw, seen, since, until=math.inf):
     return (n("input_tokens") * price["input"] + n("output_tokens") * price["output"]
             + n("cache_read_input_tokens") * price["cache_read"]
             + n("cache_creation_input_tokens") * price["input"] * 2) / 1e6  # one-hour cache writes
+
+
+def next_message(lines, now):
+    """What a message to this chat costs before it does anything, from the end of its transcript:
+    {tokens, warm, cold, until}. Up to `until` its conversation is still cached and read at `warm`
+    dollars; after that all of it is sent again, at `cold`. None when no reply shows its size."""
+    import logrec
+    for raw in reversed(lines):
+        try:
+            d = json.loads(raw)
+            msg, u = d["message"], d["message"]["usage"]
+            at = logrec.epoch(re.sub(r"\.\d+Z$", "Z", d["timestamp"]))
+        except (ValueError, KeyError, TypeError):
+            continue
+        price = price_for(msg.get("model"))
+        if at is None or price is None or d.get("isSidechain"):
+            continue
+        n = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens",
+                                        "cache_creation_input_tokens", "output_tokens"))
+        return {"tokens": n, "until": at + CACHE_S, "warm": n * price["cache_read"] / 1e6,
+                "cold": n * price["input"] * 2 / 1e6}
+    return None
 
 
 def stamp(folder, root):

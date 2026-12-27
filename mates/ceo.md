@@ -103,6 +103,10 @@ start the watch.
   (marked as hers, with the `wai_said.py` command that checks them: it also tells mates that the
   work is hers), the goal, what you know that the chat does not, and what to send back when it is
   done. Do not design the solution: the chat knows its project and its rules.
+- A message wakes its chat, and a chat idle for over an hour then sends its whole conversation
+  again, often over $1.50 of usage: `mates chats` shows the price. So never send a message that
+  asks for nothing (thanks, "noted", news it need not act on). What can wait goes along with the
+  next task, and everything for one chat goes in one message.
 - The watch tells you when it is done. Never poll, and never send "are you done?".
 - A chat in the middle of something gets the message at its next step. Say when it can wait.
 - No chat running for that folder: `mates open <folder>` starts it (its last conversation comes
