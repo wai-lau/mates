@@ -80,13 +80,19 @@ def line_cost(raw, seen, since, until=math.inf):
 def next_message(lines, now):
     """What a message to this chat costs before it does anything, from the end of its transcript:
     {tokens, warm, cold, until}. Up to `until` its conversation is still cached and read at `warm`
-    dollars; after that all of it is sent again, at `cold`. None when no reply shows its size."""
+    dollars; after that all of it is sent again, at `cold`. None when no reply shows its size. A
+    chat that was shortened (/compact) and has not replied since is as long as its summary, which
+    no cache holds."""
     import logrec
+    short = None
     for raw in reversed(lines):
         try:
             d = json.loads(raw)
-            msg, u = d["message"], d["message"]["usage"]
             at = logrec.epoch(re.sub(r"\.\d+Z$", "Z", d["timestamp"]))
+            if d.get("subtype") == "compact_boundary":
+                short = short or (d["compactMetadata"]["postTokens"], at)
+                continue
+            msg, u = d["message"], d["message"]["usage"]
         except (ValueError, KeyError, TypeError):
             continue
         price = price_for(msg.get("model"))
@@ -94,7 +100,8 @@ def next_message(lines, now):
             continue
         n = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens",
                                         "cache_creation_input_tokens", "output_tokens"))
-        return {"tokens": n, "until": at + CACHE_S, "warm": n * price["cache_read"] / 1e6,
+        n, until = short or (n, at + CACHE_S)
+        return {"tokens": n, "until": until, "warm": n * price["cache_read"] / 1e6,
                 "cold": n * price["input"] * 2 / 1e6}
     return None
 
