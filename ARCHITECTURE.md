@@ -416,8 +416,9 @@ there (`ceo.py:refuse`).
   `SOX-2 (Offers): ...`, so Wai can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
   pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, long
-  silent turns, an idle chat that has only waited in a sleep loop for over 30 minutes
-  (`jobs.py:wait_loop`, from `/proc`), own work that should give way and room for more are
+  silent turns, an idle chat that has only waited in a sleep loop for over an hour (with the
+  loop's text; none when it has a time limit, counts, or watches a live job;
+  `jobs.py:wait_loop`, from `/proc`), own work that should give way and room for more are
   gathered for 10 minutes. An item that only got or changed its number is not new
   (`chats.py:unnumbered`). What was reported is in `~/.claude/mates/ceo-seen.json`. It ends with
   the claude that started it.

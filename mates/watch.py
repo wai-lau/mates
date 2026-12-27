@@ -124,9 +124,10 @@ def news(seen, snap, now, over=()):
             out.append((False, f"{who} has worked {chats._ago(now - c['quiet'])} without writing "
                                "anything: perhaps stuck"))
         if c["loop"] and c["loop"]["pid"] != (old.get("loop") or {}).get("pid"):
-            out.append((False, f"{who} has only waited in a sleep loop (process "
-                               f"{c['loop']['pid']}) for {chats._ago(c['loop']['s'])} and nothing "
-                               "it started is at work: perhaps what it waits for never comes"))
+            out.append((False, f"{who} has only waited in a sleep loop without a time limit "
+                               f"(process {c['loop']['pid']}) for {chats._ago(c['loop']['s'])} and "
+                               "nothing it started is at work: perhaps what it waits for never "
+                               f"comes. It runs: {chats._line(c['loop']['cmd'], 200)}"))
     return out + [(True, f"{seen[s]['name']} (was pid {seen[s]['pid']}) has ended") for s in over]
 
 
