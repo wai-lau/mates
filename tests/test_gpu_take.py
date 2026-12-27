@@ -1,8 +1,11 @@
 """The 5070 Ti fits Charlie or Qwen: a Qwen chat request takes it from Charlie.
 
-bin/qwen-gpu-take drops Charlie (flag off, hosaka-server restarted) only when Charlie is
-loaded; qwen-relay out --take runs it before each chat request and never before other calls."""
+bin/qwen-gpu-take drops Charlie only when Charlie is loaded: the running hosaka-server is asked to
+drop it in place, and is restarted only when it cannot be asked. The charlie flag goes off either
+way. qwen-relay out --take runs it before each chat request and never before other calls."""
 import contextlib
+import http.server
+import json
 import os
 import pathlib
 import socket
@@ -71,6 +74,106 @@ def test_the_running_servers_own_env_wins_over_the_flag(tmp_path, charlie_env, r
         srv.kill()
         srv.wait()
     assert _restarted(tmp_path) is restarts
+
+
+class _Hosaka(http.server.BaseHTTPRequestHandler):
+    """The voice server's switch: GET /charlie and POST /charlie/off, for the right token."""
+
+    def _answer(self):
+        self.server.calls.append(f"{self.command} {self.path}")
+        ok = self.headers.get("Authorization") == "Bearer s3cret"
+        if self.command == "POST" and ok and not self.server.stuck:
+            self.server.charlie = "off"
+        body = json.dumps({"charlie": self.server.charlie} if ok else {"detail": "no"}).encode()
+        self.send_response(200 if ok and not (self.server.stuck and self.command == "POST")
+                           else 500 if ok else 401)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    do_GET = do_POST = _answer  # the names http.server calls
+
+    def log_message(self, *a):
+        pass
+
+
+@pytest.fixture
+def hosaka(tmp_path):
+    """A running voice server and an env in which qwen-gpu-take finds it and its token."""
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Hosaka)
+    srv.calls, srv.charlie, srv.stuck = [], "on", False
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    conf = tmp_path / ".config" / "hosaka"
+    conf.mkdir(parents=True)
+    srv.token = conf / "gpu-mode.env"
+    srv.token.write_text("OTHER=1\nGPU_MODE_TOKEN=s3cret\n")
+    srv.take = lambda **kw: subprocess.run(
+        [str(TAKE)], capture_output=True, text=True, check=True,
+        env={**_env(tmp_path, **kw), "HOSAKA_URL": f"http://127.0.0.1:{srv.server_address[1]}"})
+    srv.flag = lambda: (tmp_path / "hosaka" / "charlie").read_text().strip()
+    yield srv
+    srv.shutdown()
+    srv.server_close()
+
+
+@pytest.mark.parametrize("state", ["on", "loading"])
+def test_a_loaded_charlie_is_dropped_in_the_running_server(hosaka, tmp_path, state):
+    _flag(tmp_path, "off")  # loaded in place since: only the server knows
+    hosaka.charlie = state
+    r = hosaka.take()
+    assert hosaka.calls[-1] == "POST /charlie/off" and hosaka.charlie == "off"
+    assert not _restarted(tmp_path) and "dropped Charlie" in r.stderr and "s3cret" not in r.stderr
+    hosaka.calls.clear()
+    hosaka.take()  # the next chat request finds it gone
+    assert hosaka.calls == ["GET /charlie"]
+
+
+def test_the_flag_goes_off_so_a_later_restart_stays_without_charlie(hosaka, tmp_path):
+    _flag(tmp_path, "on")
+    hosaka.take()
+    assert hosaka.flag() == "off"
+
+
+def test_a_dropped_charlie_is_left_alone_whatever_the_flag_says(hosaka, tmp_path):
+    _flag(tmp_path, "on")
+    hosaka.charlie = "off"
+    hosaka.take()
+    assert hosaka.calls == ["GET /charlie"] and not _restarted(tmp_path)
+
+
+def test_a_server_that_cannot_drop_it_is_restarted(hosaka, tmp_path):
+    _flag(tmp_path, "on")
+    hosaka.stuck = True
+    r = hosaka.take()
+    assert _restarted(tmp_path) and hosaka.flag() == "off" and "restarted" in r.stderr
+
+
+def test_without_the_right_token_the_flag_decides_and_a_restart_drops_it(hosaka, tmp_path):
+    _flag(tmp_path, "on")
+    hosaka.token.write_text("GPU_MODE_TOKEN=old\n")
+    hosaka.take()
+    assert _restarted(tmp_path) and hosaka.charlie == "on"
+
+
+def test_an_answer_that_names_no_state_is_no_answer(hosaka, tmp_path):
+    _flag(tmp_path, "on")
+    hosaka.token.write_text("GPU_MODE_TOKEN=s3cret\n")
+    stub = tmp_path / "stub"
+    stub.mkdir(exist_ok=True)
+    (stub / "curl").write_text("#!/bin/sh\nexit 0\n")
+    (stub / "curl").chmod(0o755)
+    hosaka.take()
+    assert _restarted(tmp_path) and hosaka.calls == []
+
+
+def test_the_token_never_shows_in_a_process_list(hosaka, tmp_path):
+    seen = tmp_path / "argv"
+    stub = tmp_path / "stub"
+    stub.mkdir(exist_ok=True)
+    (stub / "curl").write_text(f'#!/bin/sh\necho "$*" >> {seen}\nexec /usr/bin/curl "$@"\n')
+    (stub / "curl").chmod(0o755)
+    hosaka.take()
+    assert "charlie/off" in seen.read_text() and "s3cret" not in seen.read_text()
 
 
 class _Ok(socketserver.BaseRequestHandler):

@@ -20,6 +20,7 @@ stub claude 'exit 1'
 stub pbcopy "cat > '$T/pbcopy.out'"
 printf '#!/bin/sh\nsleep 2\n' > "$T/opencode"; chmod +x "$T/opencode"
 export PATH="$T/stub:$PATH" XDG_STATE_HOME=$T/state XDG_CONFIG_HOME=$T/config QWEN_OPENCODE=$T/opencode
+export HOSAKA_URL=http://127.0.0.1:9  # never the real voice server, whose token is in the real home
 export MATES_SESSIONS=$T/sessions  # a hand launch records entry 0 there (mates/hand.py), not in the real home
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 unset QWEN_GIT_RO QWEN_RUNTIME

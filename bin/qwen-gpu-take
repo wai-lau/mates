@@ -6,18 +6,35 @@
 # and the server start runs it once, so a Qwen prompt drops Charlie. hosaka's `homo` is the
 # switch back: it unloads Qwen's model (the server and its sessions stay up).
 #
-# Charlie is loaded when hosaka-server is up and its process was started with HOSAKA_CHARLIE=1
-# (or without the variable, with its charlie flag on). Dropping it writes the flag off, so
-# hosaka comes back nicole-only and stays so until `homo`, then restarts hosaka-server
-# (nicole blips for the restart). Under a flock: relays of several panes run it at once.
-# A no-op costs one systemctl call. Never fails the request: errors only go to stderr.
+# The running hosaka-server loads and drops Charlie in place, so it is asked first (GET /charlie)
+# and told to drop it (POST /charlie/off): nicole never stops, and a Charlie stream already playing
+# ends first (owner decision, 2026-12-27; about 0.4 GB stays on the card until hosaka restarts).
+# When it cannot be asked (no token, no answer), its start env and the charlie flag say whether
+# Charlie is loaded, and a restart drops it. The flag goes off first either way, so that any later
+# restart comes up nicole-only until `homo`. Under a flock: relays of several panes run it at once.
+# A no-op costs one systemctl call and one request. Never fails the request: errors go to stderr.
 set -uo pipefail
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}
 HOSAKA_STATE=$STATE/hosaka
+URL=${HOSAKA_URL:-http://127.0.0.1:8123}
+
+# hosaka <max-seconds> <curl args...>: call the running server. Its token goes on stdin, never argv,
+# where any process listing would show it. Fails without a token.
+hosaka() {
+  local m=$1 tok; shift
+  tok=$(sed -n 's/^GPU_MODE_TOKEN=//p' "$HOME/.config/hosaka/gpu-mode.env" 2>/dev/null | head -n 1)
+  [ -n "$tok" ] || return 1
+  printf 'Authorization: Bearer %s\n' "$tok" | curl -fsS -m "$m" -H @- "$@" 2>/dev/null
+}
 
 charlie_loaded() {
   [ "$(systemctl --user is-active hosaka-server 2>/dev/null)" = active ] || return 1
-  local pid env
+  local pid env live
+  # "loading" counts as loaded: the drop waits for the load to end.
+  if live=$(hosaka 3 "$URL/charlie") && [[ $live == *'"charlie"'* ]]; then
+    [[ $live == *'"on"'* || $live == *'"loading"'* ]]
+    return
+  fi
   pid=$(systemctl --user show -p MainPID --value hosaka-server 2>/dev/null)
   env=$(tr '\0' '\n' < "/proc/${pid:-0}/environ" 2>/dev/null | sed -n 's/^HOSAKA_CHARLIE=//p')
   case $env in 0) return 1 ;; 1) return 0 ;; esac
@@ -30,7 +47,11 @@ exec {lk}>> "$STATE/qwen/gpu-take.lock"
 flock -w 120 "$lk" || { echo "qwen-gpu-take: lock busy, going on" >&2; exit 0; }
 charlie_loaded || exit 0  # another relay switched while this one waited
 mkdir -p "$HOSAKA_STATE" && echo off > "$HOSAKA_STATE/charlie"
-systemctl --user restart hosaka-server 2>/dev/null \
-  && echo "qwen: hosaka TTS restarted nicole-only (Charlie gives the 5070 Ti to Qwen;" \
+# A load takes up to 80 s and a stream has to finish: hence the long limit.
+if [[ $(hosaka 300 -X POST "$URL/charlie/off") == *'"off"'* ]]; then
+  echo "qwen: hosaka dropped Charlie (the 5070 Ti goes to Qwen; 'homo' switches back)" >&2
+elif systemctl --user restart hosaka-server 2>/dev/null; then
+  echo "qwen: hosaka TTS restarted nicole-only (Charlie gives the 5070 Ti to Qwen;" \
     "'homo' switches back)" >&2
+fi
 exit 0

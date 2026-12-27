@@ -424,7 +424,7 @@ hosaka_case() {  # charlie flag -> runs qwen warm with hosaka "active"
 }
 stub systemctl "echo \"\$*\" >> '$T/systemctl.log'; case \"\$*\" in *is-active*) echo active ;; esac; exit 0"
 hosaka_case on
-check "Charlie loaded: starting Qwen restarts hosaka (comes up nicole-only), never stops it" \
+check "Charlie loaded, hosaka cannot be asked: Qwen restarts it nicole-only, never stops it" \
   'grep -qx -- "--user restart hosaka-server" "$T/systemctl.log" && ! grep -q "stop hosaka-server" "$T/systemctl.log"'
 check "the server holds a GPU lock while it lives" 'grep -lx ollama-server "$T"/state/qwen/locks/* >/dev/null 2>&1'
 check "the start's own temporary lock is gone" '[ "$(ls "$T/state/qwen/locks" | wc -l)" = 1 ]'

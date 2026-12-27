@@ -548,10 +548,12 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   OpenCode run hold a lock (`~/.local/state/qwen/locks/<pid>`). The 5070 Ti fits
   Qwen's model or Charlie; the most recently used stays (owner decision, 2026-12-11).
   `bin/qwen-gpu-take` runs at server start and, from the model relay (`--take`), before
-  every chat request: when Charlie is loaded it sets hosaka's charlie flag off and
-  restarts hosaka nicole-only (nicole fits on the GTX 1660 beside Qwen, tested
-  2026-11-27). hosaka's `homo` unloads Qwen's model (server and sessions stay up) and
-  loads Charlie. `qwen stop` restarts hosaka with Charlie when homo was asked.
+  every chat request: when Charlie is loaded it sets hosaka's charlie flag off and asks the
+  running voice server to drop Charlie (`POST /charlie/off`), so nicole, on the GTX 1660,
+  never stops. The server keeps about 0.4 GB of the 5070 Ti until its next restart (owner
+  decision, 2026-12-27). Only when the server cannot be asked does it restart hosaka.
+  hosaka's `homo` unloads Qwen's model (server and sessions stay up) and loads Charlie.
+  `qwen stop` restarts hosaka with Charlie when homo was asked.
 - OpenCode runs with every tool allowed, since the sandbox is the limit. Web
   fetch and search are off (web fetch is on in a hand launch), and every rule that would stop to ask is `deny`, so
   no prompt waits on Wai (the `cfg` block; its comment quotes owner rule: Qwen asks Claude, not her).
