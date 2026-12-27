@@ -13,6 +13,8 @@ import session
 RULE = re.compile(r"^─{3,}")  # the rules around the input box (the top one may carry a name)
 PROMPT = "\u276f>\u00a0 "  # the prompt mark and the spaces after it, in an empty box
 LINE_MAX = 300
+SUGGESTED = re.compile(r"\x1b\[2m.*?(?:\x1b\[(?:0|22)m|$)")  # dim: a prompt it proposes
+ESCAPE = re.compile(r"\x1b\][^\x1b\x07]*(?:\x1b\\|\x07)|\x1b\[[0-9;:?]*[A-Za-z]")
 BUSY = re.compile(r"esc to\b")  # "esc to interrupt" (cut at the pane's width) while it works
 
 
@@ -29,15 +31,29 @@ def idle_and_empty(lines):
     return not any(BUSY.search(line) for line in lines[bottom:])
 
 
+def plain(screen):
+    """The lines of a screen captured with its colours, as text. A prompt that Claude Code proposes
+    in the empty box is dim, and left out: nobody typed it, and typing replaces it."""
+    return [ESCAPE.sub("", SUGGESTED.sub("", line)) for line in screen.rstrip("\n").splitlines()]
+
+
 def wake(root, text):
     """Type `text` and Enter into the lead pane of `root` when it is idle with an empty box.
     Returns whether it was typed."""
     try:
         pane = session.find_lead(root)
-        if not pane:
+    except (RuntimeError, OSError):
+        return False
+    return bool(pane) and type_into(pane, text)
+
+
+def type_into(pane, text):
+    """wake() for a pane. One that is scrolled back (tmux's copy mode) would take the keys as
+    commands of its own, so it counts as in use."""
+    try:
+        if cli._tmux_out("display-message", "-p", "-t", pane, "#{pane_in_mode}").strip() != "0":
             return False
-        lines = cli._tmux_out("capture-pane", "-p", "-t", pane).rstrip("\n").splitlines()
-        if not idle_and_empty(lines):
+        if not idle_and_empty(plain(cli._tmux_out("capture-pane", "-e", "-p", "-t", pane))):
             return False
         cli._tmux_out("send-keys", "-t", pane, "-l", text)
         cli._tmux_out("send-keys", "-t", pane, "Enter")

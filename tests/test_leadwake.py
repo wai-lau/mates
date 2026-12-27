@@ -32,10 +32,12 @@ def test_only_an_idle_lead_with_an_empty_box_is_woken():
     assert not leadwake.idle_and_empty([])
 
 
-def _tmux(monkeypatch, screen):
+def _tmux(monkeypatch, screen, mode="0"):
     sent = []
 
     def out(*args):
+        if args[0] == "display-message":
+            return mode + "\n"
         if args[0] == "capture-pane":
             return "\n".join(screen) + "\n"
         sent.append(args)
@@ -73,6 +75,21 @@ def test_the_retro_wakes_the_lead_only_when_the_doc_changed(tmp_path, monkeypatc
     # owner rule, 2026-12-24: offers are built unasked, but for the ones that could backfire
     assert "check each one's evidence" in rt.woken[0] and "could backfire" in rt.woken[0]
     assert "\n" not in rt.woken[0]  # typed as one line: a newline would send half of it
+
+
+def test_a_prompt_that_claude_code_proposes_is_no_typing(monkeypatch):
+    dim = "\x1b[39m" + MARK + "\u00a0\x1b[2myes to all, use the\x1b[0m \x1b[2mfor the marks\x1b[0m"
+    typed = "\x1b[39m" + MARK + "\u00a0yes to \x1b[2mall\x1b[0m"
+    rule = "\x1b[38;5;147m" + RULE
+    sent = _tmux(monkeypatch, ["Done.", rule, dim, rule, "\x1b]8;id=1;https://x\x1b\\4093 CEO"])
+    assert leadwake.wake("/r", "hello") is True and len(sent) == 2
+    sent = _tmux(monkeypatch, ["Done.", rule, typed, rule, "4093"])
+    assert leadwake.wake("/r", "hello") is False and sent == []
+
+
+def test_a_pane_scrolled_back_gets_no_keys(monkeypatch):
+    sent = _tmux(monkeypatch, IDLE, mode="1")
+    assert leadwake.wake("/r", "hello") is False and sent == []
 
 
 def _wake(w, monkeypatch, capsys, screen, *args):
