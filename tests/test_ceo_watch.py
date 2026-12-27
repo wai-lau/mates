@@ -105,7 +105,9 @@ def waiting(w, monkeypatch):
     monkeypatch.setenv("MATES_CEO", "1")
     monkeypatch.setattr(cli, "_claude_pid", lambda: 42)
 
-    def sleep(_):
+    def sleep(seconds):
+        if seconds < watch.POLL_S:  # subprocess waiting for a command that the watch runs
+            return
         clock[0] += 60
         assert steps, "the watch did not end"
         steps.pop(0)()

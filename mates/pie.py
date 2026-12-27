@@ -104,7 +104,8 @@ def project(folder, folders):
     return max((f for f in folders if inside(folder, f)), key=len, default=own)
 
 
-def _home(folder, p):
+def home(folder, p):
+    """The project of the plan that `folder` is in, else the folder itself."""
     return project(folder, [s.folder for s in p.slices] + list(p.asked))
 
 
@@ -120,18 +121,18 @@ def line():
 def pick(folder, p, kind=None, event=None):
     """(Slice, None) for work a chat in `folder` chose, or (None, why it has no place). With an
     event it is a step of the ladder, else a slice of the pie."""
-    home = _home(folder, p)
-    mine = [s for s in (p.ladder if event else p.pie) if s.folder == home]
+    at = home(folder, p)
+    mine = [s for s in (p.ladder if event else p.pie) if s.folder == at]
     if kind:
         mine = [s for s in mine if kind in (s.kind, label(s))]
     if len(mine) == 1:
         return mine[0], None
     if mine:
         return None, "say which it is: --slice " + " or --slice ".join(s.kind for s in mine)
-    if home in p.asked:
-        return None, f"in {name(home)} Wai wants only what she asks for"
+    if at in p.asked:
+        return None, f"in {name(at)} Wai wants only what she asks for"
     where = "step on the ladder" if event else "slice of the pie"
-    return None, f"{name(home)} has no {where}" + (f" called {kind}" if kind else "")
+    return None, f"{name(at)} has no {where}" + (f" called {kind}" if kind else "")
 
 
 def place(work, folder, now=None):
@@ -218,9 +219,9 @@ def kept_for(root, mine, open_repos):
     slice `mine`: a chat is in a turn there with no follower open (none of `open_repos` is theirs),
     and its work is Wai's, on the ladder before mine, or a slice further under its share."""
     p, first = plan(), {}
-    home, taken = _home(root, p), {_home(o, p) for o in open_repos}
-    chatting = [(_home(r["cwd"], p), work, s) for r, work, s, stop in at_work(("busy",))
-                if not stop and _home(r["cwd"], p) not in {home, *taken}]
+    mine_at, taken = home(root, p), {home(o, p) for o in open_repos}
+    chatting = [(home(r["cwd"], p), work, s) for r, work, s, stop in at_work(("busy",))
+                if not stop and home(r["cwd"], p) not in {mine_at, *taken}]
     slices = {s for _, _, s in chatting if s in p.pie}
     turn = by_turn(standing({mine, *slices})) if mine in p.pie and slices else []
     order = [*p.ladder, *turn]

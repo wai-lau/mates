@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-26 | While the owner is away, the CEO is told when nothing runs that the chats chose themselves, or when the machine sits idle, and hands out work from the pie. | The hardware and the spare usage should be as busy as possible, with the right priorities. |
 | 2026-12-26 | Who goes first: what the owner asks for, then a strict ladder for people who use the products now, then a pie of weighted slices for work the chats choose themselves. It replaces the strict order of projects. | One order for whole projects could not say that one project holds both urgent and spare-time work. |
 | 2026-12-26 | A step of the ladder starts only from something outside the chats, such as a log line, an alert or the owner's message, and the chat names it. | A chat could otherwise call its own idea urgent. |
 | 2026-12-26 | Work the chats choose themselves goes on only while usage is under the followers' pace line. Some projects do only what the owner asks for. | Spare usage is what is under that line. |

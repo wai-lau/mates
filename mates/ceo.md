@@ -29,8 +29,8 @@ start the watch.
 - Whenever you stop, one `mates watch` runs in the background (Bash with `run_in_background`; never
   a second one). It costs nothing while it waits, and ends when there is news: a chat finished a
   turn, has a new item for Wai, seems stuck, does work of its own that should give way, claims a
-  step of the ladder, ended, or waits for her in its pane. Handle the news, then start it again.
-  `--every 30` gathers for longer when usage is tight.
+  step of the ladder, ended, or waits for her in its pane; or there is room for more work. Handle
+  the news, then start it again. `--every 30` gathers for longer when usage is tight.
 - Read each piece of news against what Wai asked that chat for and who goes first (below):
   - It waits on Wai: tell her now, with the item's number, what it asks and what a yes does, so
     that she can answer here.
@@ -61,9 +61,14 @@ start the watch.
   names the event (`--event "<log line, alert or report>"`). `mates chats` shows both; without it,
   take the work as hers. Check each event that the watch reports: it is real, users feel it now, and
   the chat fixes that and no more. If not, tell the chat it is work for the pie.
-- When a chat runs out of work while she is away, you may hand it work from the pie: name its slice,
-  say that it is work of its own and that `mates own "<what>"` comes first, and let it choose from
-  its own list. Such work stays small and safe: what tests hold and she would not notice.
+- While she is away, keep the machine and the spare usage busy with the pie: when a chat runs out
+  of her work, and when the watch says that there is room or that the machine sits idle. It names
+  whose turn it is. Ask that chat to take the next thing from its own list, name its slice, and say
+  that it is work of its own, so that `mates own "<what>"` comes first. For an idle CPU or graphics
+  card, ask for work that uses it: simulations, model fits, long test runs, Qwen tasks. A chat with
+  nothing worth doing says so, and the next in turn gets it; when none has any, leave the room
+  unused.
+- Such work stays small and safe: what tests hold and she would not notice.
 - Followers (subagents) and new Qwen tasks follow the order by themselves: a slot is kept for each
   working chat that comes first and has none open, a slice over its share waits while another one is
   at work, and past the pace line the pie gets none.

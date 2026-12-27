@@ -80,11 +80,11 @@ def _write(path, st):
     os.replace(tmp, path)
 
 
-def _from_her(raw):
-    """Whether this transcript line is a message the owner typed in the chat, or the CEO's with her
-    words in it. mates types too ("[mates retro] ..."), and the CEO also writes for itself."""
+def _message(raw):
+    """({kind, name, ...} of who sent it, the text) of a transcript line with a message to the chat,
+    else ({}, "")."""
     if b'"origin"' not in raw:
-        return False
+        return {}, ""
     try:
         d = json.loads(raw)
         att = d.get("attachment") or {}
@@ -92,15 +92,27 @@ def _from_her(raw):
         said = att.get("prompt") if att else (d.get("message") or {}).get("content")
         if isinstance(said, list):
             said = "\n".join(p.get("text") or "" for p in said)
-        kind = origin.get("kind")
+        return dict(origin), str(said)
     except (ValueError, AttributeError, TypeError):
-        return False
-    if kind == "human":
-        return not str(said).lstrip().startswith("[mates")
-    return kind == "peer" and origin.get("name") == "CEO" and "wai_said.py" in str(said)
+        return {}, ""
 
 
-def _when(raw):
+def typed(raw):
+    """Whether this transcript line is a message the owner typed. mates types too ("[mates retro]
+    ...")."""
+    origin, said = _message(raw)
+    return origin.get("kind") == "human" and not said.lstrip().startswith("[mates")
+
+
+def _from_her(raw):
+    """Whether she typed it in the chat, or it is the CEO's with her words in it: the CEO also
+    writes for itself."""
+    origin, said = _message(raw)
+    return typed(raw) or (origin.get("kind") == "peer" and origin.get("name") == "CEO"
+                          and "wai_said.py" in said)
+
+
+def when(raw):
     """When a transcript line was written, or None."""
     with contextlib.suppress(ValueError, KeyError, TypeError):
         return logrec.epoch(re.sub(r"\.\d+Z$", "Z", json.loads(raw)["timestamp"]))
@@ -132,7 +144,7 @@ def chosen(sid, cwd):
                     if new:
                         _write(path, {**st, "at": at + len(new)})
                     return st
-                end = _when(hers)
+                end = when(hers)
         done(sid, end)
     except (OSError, ValueError, KeyError, TypeError):
         pass  # unreadable: hers

@@ -265,7 +265,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Room for Qwen | `mates/loadguard.py`, `mates/roomguard.py` | whether a load fits now, `--despite-load`, `--wait-room`, unloading the model |
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
-| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `priority.py`, `pie.py`, `ownwork.py`; `ceo.md` | the chats below `~/src`, their news, who goes first |
+| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | the chats in `~/src`, who goes first |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
 | Diff flags | `mates/guard.py` | flags on a Qwen diff |
@@ -414,9 +414,9 @@ there (`ceo.py:refuse`).
   `SOX-2 (Offers): ...`, so Wai can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
   pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, long
-  silent turns and own work that should give way are gathered for 10 minutes. An item that only got
-  or changed its number is not new (`chats.py:unnumbered`). What was reported is in
-  `~/.claude/mates/ceo-seen.json`. It ends with the claude that started it.
+  silent turns, own work that should give way and room for more are gathered for 10 minutes. An
+  item that only got or changed its number is not new (`chats.py:unnumbered`). What was reported is
+  in `~/.claude/mates/ceo-seen.json`. It ends with the claude that started it.
 - **Who goes first** (`pie.py`; owner rules, 2026-12-26): what Wai asks for, in any project; then
   the ladder, a strict list of steps for people who use a product now; then the pie, slices by
   weight. `~/.config/mates/priorities` holds the ladder, the pie and the projects that do only what
@@ -440,6 +440,11 @@ there (`ceo.py:refuse`).
   chat in a turn with no follower open that comes first: on her work, before it on the ladder, or
   further under its share (`pie.py:kept_for`). A slice over its share gets none while another one is
   at work (`pie.py:held`), nor a new Qwen task while another repo has one open.
+- **Room for more** (`room.py`): the watch says so when no chat is on work of its own (again after
+  an hour), or when some is and the machine sits idle (again after 3 hours), and names whose turn
+  in the pie it is. Idle means under 50% of the cores in use over the last 10 minutes or so, or the
+  display card at 10% or less with 4 GB free. It stays silent while Wai has typed in any chat in
+  the last 30 minutes, past the pace line, and for a chat that is in a turn on her work.
 - **A chat's own turns, CPU, memory, long runs**: by message only: the CEO asks
   a chat to use less; it never blocks, stops or slows another chat.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`

@@ -5,9 +5,9 @@ asked, and the CEO spends nothing while there is nothing to say.
 News: a chat finished a turn (with the start of what it said), a new item waits on the owner, a chat
 has worked a long time without a word, work a chat chose itself is over its share of the pie, may
 not go on or claims a step of the ladder (pie.py), a chat ended, a chat waits for the owner in its
-pane. The last two end the wait at once; the rest are gathered for `--every` minutes, so a busy hour
-is a few wakes and not one per reply. What was reported is saved, so nothing is lost between two
-waits."""
+pane, there is room for work from the pie while she is away (room.py). A chat that ended or waits
+ends the wait at once; the rest are gathered for `--every` minutes, so a busy hour is a few wakes
+and not one per reply. What was reported is saved, so nothing is lost between two waits."""
 import json
 import os
 import time
@@ -16,6 +16,7 @@ import chats
 import cli
 import ownwork
 import pie
+import room
 import session
 
 POLL_S = 10
@@ -24,6 +25,7 @@ WAITING_S = 60       # a question on screen counts once the owner has not answer
 QUIET_S = 45 * 60    # working with nothing written for this long: perhaps stuck
 SHARES_S = 600       # how often the shares of the usage are worked out (it takes a second)
 OVER_AGAIN_S = 3 * 3600  # own work that still goes on so is named again after this long
+ROOM_AGAIN_S = 3600   # room that nobody took is named again after this long
 GONE_S = 120         # a chat has ended once it is away this long: /restart brings it back sooner
 
 
@@ -131,8 +133,8 @@ def _merged(seen, snap, keep=()):
 
 def _own_work(now):
     """{what was told: news line} on the work the chats chose themselves, each told once in a while:
-    what may not go on, a slice over its share, and a step of the ladder that a chat has claimed (it
-    is not held back by the pace line, so the CEO checks its event)."""
+    what may not go on, a slice over its share, a step of the ladder that a chat has claimed (it is
+    not held back by the pace line, so the CEO checks its event), and room for more (room.py)."""
     told, out = chats._read_json(_file("ceo-over.json")), {}
     for r, work, mine, stop in pie.at_work():
         if not work:
@@ -148,8 +150,14 @@ def _own_work(now):
                 f"{event}")
         elif mine and (over := pie.held(mine, now)):
             out[f"over {pie.label(mine)}"] = f"{who} is over its share: {over}. {doing}"
-    return {k: v for k, v in out.items() if now - told.get(k, 0) >= OVER_AGAIN_S
-            and not (k.startswith("step ") and k in told)}
+    out = {k: v for k, v in out.items() if now - told.get(k, 0) >= OVER_AGAIN_S
+           and not (k.startswith("step ") and k in told)}
+    recent = {k for k, s in (("room", ROOM_AGAIN_S), ("idle", OVER_AGAIN_S))
+              if now - told.get(k, 0) < s}
+    try:
+        return out | room.news(now, recent)
+    except OSError:  # a chat's files changed under us: the next look sees them
+        return out
 
 
 def mark_seen():

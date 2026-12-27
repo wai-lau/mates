@@ -65,17 +65,20 @@ def private(folder):
     return any(Path(folder).resolve().is_relative_to(p) for p in listed)
 
 
-def live():
-    """The records of the interactive chats now running in a folder below ~/src, by folder."""
-    top, out = src(), []
+def running():
+    """The records of the interactive chats now running, in any folder."""
+    out = []
     for f in (_claude() / "sessions").glob("*.json"):
         rec = _read_json(f)
-        if rec.get("kind") != "interactive" or not rec.get("cwd") or not _alive(rec):
-            continue
-        cwd = Path(rec["cwd"]).resolve()
-        if cwd != top and cwd.is_relative_to(top):
-            out.append({**rec, "cwd": str(cwd)})
+        if rec.get("kind") == "interactive" and rec.get("cwd") and _alive(rec):
+            out.append({**rec, "cwd": str(Path(rec["cwd"]).resolve())})
     return sorted(out, key=lambda r: r["cwd"])
+
+
+def live():
+    """Those of the `running` chats that are in a folder below ~/src."""
+    top = src()
+    return [r for r in running() if Path(r["cwd"]) != top and Path(r["cwd"]).is_relative_to(top)]
 
 
 def _line(text, limit):
