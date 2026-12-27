@@ -53,20 +53,26 @@ def _warn_unchecked(a):
               'with --checked "<the check you ran>"', file=sys.stderr)
 
 
-def warn_claude_first(a, root):
-    """`--why claude-first` on new work while Claude does not come first: the retro cannot tell a
-    fair route from a habit (3 follower starts on 2026-12-23). A close keeps its start's reason, and
-    with no usage data nothing is known, so neither warns."""
+def refuse_claude_first(a, root, mine, reasons):
+    """`--why claude-first` on new work while Claude does not come first is refused, nothing
+    logged: the retro cannot tell a fair route from a habit (3 follower starts on 2026-12-23, 4 rows
+    on 2026-12-26, all past a warning). A close keeps its start's reason, and with no usage data
+    nothing is known, so both pass. So does a row for work that is done when Claude came first at
+    this repo's row before it (`mine`): the switch may have turned while the work ran."""
     import chat  # imported here: chat imports cli, which imports this through panes
+    import cli
     import usage
-    if a.why != "claude-first" or (a.for_task and a.outcome != "started"):
+    started = a.outcome == "started"
+    if a.why != "claude-first" or (a.for_task and not started):
         return
     h = usage.read()
     if "why" in h or chat.claude_first(root, h):
         return
-    print("mates: --why claude-first, but Claude does not come first here now (mates followers "
-          "says when it does); give the reason that fits: the row is logged as given",
-          file=sys.stderr)
+    if not started and mine and (mine[-1].get("followers") or {}).get("claude_first"):
+        return
+    cli.die("--why claude-first, but Claude does not come first here now (mates followers says "
+            "when it does); nothing logged. Give the reason that fits: "
+            f"{', '.join(r for r in reasons if r != 'claude-first')}")
 
 
 def _warn_back_to_back(lead_tokens):

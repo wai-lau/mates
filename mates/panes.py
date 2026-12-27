@@ -445,7 +445,7 @@ def log_route(args):
               "--worker-tokens; not logged", file=sys.stderr)
     if a.why:
         rec["why"] = a.why
-        logwarn.warn_claude_first(a, root)
+        logwarn.refuse_claude_first(a, root, mine, WHY)
     elif a.route in ("claude-self", "claude-subagent"):
         print(f"mates: add --why <{'|'.join(WHY)}> to name the routing reason", file=sys.stderr)
     if mine and mine[-1].get("summary") == a.summary:

@@ -1271,12 +1271,13 @@ previous row's warns; a `claude-self` or `claude-subagent` row without `--why` g
 the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`, `few-line`, `design`,
 `claude-first` (the Claude-first rule while Claude usage is plentiful) and is recorded as `why`;
 the free-text reason stays. `claude-first` on new work while Claude does not come first in that
-repo warns (`logwarn.py:warn_claude_first`). `mates log` ends with one line listing the follower
-`started` rows of every repo that no later row closes, each as its repo and id ("warrz
-6710e3362ea9"), with no age limit (only `mates followers` keeps the 24 hour window), so a lead can
-close a dropped one. A row logged under 30 s after the previous one warns to log each task when it
-ends; when its lead tokens come out 0 or unmeasured, the warning says the previous row took the
-whole window. `mates log` skips lines that are not JSON objects.
+repo is refused, with the reasons that fit (`logwarn.py:refuse_claude_first`); a row for finished
+work passes when Claude came first at the row before it. `mates log` ends with one line listing
+the follower `started` rows of every repo that no later row closes, each as its repo and id
+("warrz 6710e3362ea9"), with no age limit (only `mates followers` keeps the 24 hour window), so a
+lead can close a dropped one. A row logged under 30 s after the previous one warns to log each
+task when it ends; when its lead tokens come out 0 or unmeasured, the warning says the previous
+row took the whole window. `mates log` skips lines that are not JSON objects.
 
 A lead that writes a lot and logs nothing is reminded: `launch` puts a `UserPromptSubmit` hook in
 the `--settings` of every lead it starts (`logremind.py:settings`; not of the CEO or a chat that ran
