@@ -41,6 +41,7 @@
 - Chat work with an idle pane is a task: settle what proves it done before the first message, log its route and reason, and close it with one result per finished piece (a chapter, a file): what passed, what was redone and why, before opening the next. 143 messages in two days left none.
 - Treat each finding in a Qwen read-through as a claim: ask for the exact quote and line, drop any whose quote is not in the text, and judge the rest yourself before sending fixes. Only about half of 127 findings held up, and some quoted lines that did not exist.
 - Name the check you ran on your own rows too, as you do for a follower's close; an accepted self row that gives only a routing reason does not show what was tested. Ten of eleven self rows in one day left that field empty.
+- Before closing work on a list of findings, count every item as fixed, rejected or still open against that list, and put the counts in the row. One close said the confirmed mismatches were fixed; two were still open and needed a correction row later.
 
 ### Running the panes
 
@@ -51,6 +52,7 @@
 - When a command refuses, fix the cause its message names and confirm it is fixed before running the command again. One message to a pane that was too narrow was refused five times in under four minutes, though the refusal named the command that widens it.
 - When memory is short and the owner wants Qwen, wait in the background for lasting room rather than forcing the load at each retry; five forced loads in 48 seconds, at 3.4 to 4.0 GB free, went out while one send was retried past other refusals.
 - Keep timed CPU measurements and Qwen tasks apart: Qwen runs partly on the CPU, so each can slow the other and blur the timings. One small Qwen edit took three hours while followers ran timed comparisons for part of that time.
+- Give every background wait a time limit and an end for failure as well as success, and see its end pattern match a real line of output before leaving it. One wait looped for 2.5 hours after its job had finished, because its pattern could never match.
 
 ### Claude followers
 
@@ -64,3 +66,8 @@
 - Before launching a follower to speed something up, compare that part's share of the run time with the gain you require: a part that takes 8% can never save 10%. Two runs on such parts used 267k tokens and merged nothing.
 - Settle the measuring tool and its noise level before sending followers after speed gains, and measure each gain on the final version of the tool before accepting it; a 13% gain was accepted, then shrank to 3%, within noise, once the tool was fixed.
 - After reworking a change on review findings, resume the same reviewer on the new commit rather than starting a fresh one, and log it as a resumed run. Two such re-reviews took 12k and 23k tokens, against 86k and 120k for the first passes, and each still found a gap.
+- When followers check long docs against the code, split them by section, ask for the code line behind each mismatch, and decide for each which side is wrong; of 24 mismatches in one page, 2 were faults in the code. Two readers gave 55 points on one long doc, nearly all used.
+
+### Look and layout work
+
+- When the owner is tuning a look, render two or three variants side by side to pick from before putting one live, and ask what else should change in the same round. One session of 28 live changes moved a sound output and back and changed one font three times.
