@@ -56,8 +56,6 @@ qwen exec -- <cmd>   # run a command in the sandbox (no server, no model), retur
 qwen shell           # a bash inside the sandbox, to look around
 qwen server          # start or find the private server, print its address
 qwen warm            # the same, and load the model in the background
-qwen serve           # OpenCode's server, sandboxed, on 127.0.0.1:4096
-qwen attach          # the TUI as a client of that server
 qwen stop            # stop the private server (Charlie back if homo was asked)
 qwen sandbox-test    # print what the sandbox can and cannot reach
 qwen --help          # the full rules

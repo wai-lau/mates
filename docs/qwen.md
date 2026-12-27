@@ -26,12 +26,7 @@ qwen stop            # stop it; Charlie back if homo was asked
 qwen opencode-dir    # print this repo's OpenCode state folder
 qwen sandbox-test    # show what the sandbox can and cannot reach
 qwen shell           # a bash inside the sandbox (no agent), to look around
-qwen serve           # OpenCode's server, sandboxed, on 127.0.0.1:4096 (--port N for another)
-qwen attach          # the TUI attached to that server
 ```
-
-`qwen serve` asks for a password when `~/.config/qwen/serve.env` (mode 600) holds
-`OPENCODE_SERVER_PASSWORD=...`.
 
 `qwen exec` is what `mates check` uses to run a Qwen worktree's tests: the same
 mounts as an agent run, but no Ollama server, no relay (not even the clipboard

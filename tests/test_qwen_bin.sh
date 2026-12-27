@@ -430,6 +430,9 @@ check "the server holds a GPU lock while it lives" 'grep -lx ollama-server "$T"/
 check "the start's own temporary lock is gone" '[ "$(ls "$T/state/qwen/locks" | wc -l)" = 1 ]'
 hosaka_case off
 check "nicole-only hosaka is left running untouched" '! grep -qE "(restart|stop) hosaka-server" "$T/systemctl.log"'
+( cd "$T/repo" && "$QWEN" serve ) > "$T/gone.out" 2>&1; rc=$?
+check "qwen serve is gone, and OpenCode's own does not start instead" \
+  '[ "$rc" = 1 ] && grep -q "is gone" "$T/gone.out"'
 pkill -f "$T/stub/ollama" 2>/dev/null; sleep 0.2; rm -rf "$T/state/qwen/locks" "$T/state/hosaka"
 stub systemctl "echo \"\$*\" >> '$T/systemctl.log'; exit 0"
 

@@ -552,9 +552,6 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   restarts hosaka nicole-only (nicole fits on the GTX 1660 beside Qwen, tested
   2026-11-27). hosaka's `homo` unloads Qwen's model (server and sessions stay up) and
   loads Charlie. `qwen stop` restarts hosaka with Charlie when homo was asked.
-- `qwen serve` / `qwen attach` (`bin/qwen-serve.sh`): OpenCode's server in the same
-  sandbox, relayed to host 127.0.0.1:4096 (`qwen-relay expose` inside, `in` outside,
-  connecting without following links), and the TUI as its client.
 - OpenCode runs with every tool allowed, since the sandbox is the limit. Web
   fetch and search are off (web fetch is on in a hand launch), and every rule that would stop to ask is `deny`, so
   no prompt waits on Wai (the `cfg` block; its comment quotes owner rule: Qwen asks Claude, not her).
@@ -610,17 +607,15 @@ ends (2026-12-22), and `launch` treats it like any other repo.
 
 ### The relays
 
-`bin/qwen-relay` has five modes. The unix sockets it creates are mode 600.
+`bin/qwen-relay` has four modes. The unix sockets it creates are mode 600.
 
 | Mode | Runs | Listens on | Passes |
 |---|---|---|---|
 | `in` | inside a sandbox | TCP `127.0.0.1:11434` (Qwen) or `127.0.0.1:3128` (a build, or a hand launch's web) | bytes to the unix socket |
-| `in` | outside, for `qwen serve` | the host port | bytes to `oc.sock` |
 | `out` | outside, one per Qwen run | `ollama.sock` | the four model routes, one request per connection |
 | `clip` | outside, one per Qwen run, if `pbcopy` exists | `clip.sock` | cleaned text to `pbcopy`; nothing comes back |
 | `egress` | outside, one per runtime build | `egress.sock` | HTTPS `CONNECT` to the registry list, public addresses only |
 | `egress --web` | outside, one per hand launch | `web.sock` | HTTPS `CONNECT` to any public address |
-| `expose` | inside `qwen serve` | `oc.sock` | bytes to OpenCode's port |
 
 `qwen exec`, which runs checks, starts no relay at all.
 
