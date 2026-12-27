@@ -452,7 +452,7 @@ there (`ceo.py:refuse`).
   After that, any message makes it send everything again at twice the input price. `mates chats`
   names both prices for an idle chat (`leadprice.py:next_message`, from the size of its last
   reply's request), so that the CEO sends what can wait together with the next task. Over 3 days
-  (2026-12-24 to 26) such restarts were $118 of $721 at list price; $40 of it came from other
+  (2026-12-24 to 26) such restarts were $131 of $721 at list price; $40 of it came from other
   chats' messages.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
   show their state only and read none of their transcripts or docs. The token shares
