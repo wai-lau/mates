@@ -3,13 +3,16 @@ step (the Open Items page of OPEN-QUESTIONS.md) can change with no lead turn to 
 nightly retro writes it at 04:30. The lead's prompt hook then names the call that updates the
 page (owner rule, 2026-12-23: the page is kept up to date by rule). Typed only into an idle lead
 whose input box is empty, so it never mixes with Wai's typing or cuts into a reply."""
+import os
 import re
 
+import chats
 import cli
 import session
 
 RULE = re.compile(r"^─{3,}")  # the rules around the input box (the top one may carry a name)
 PROMPT = "\u276f>\u00a0 "  # the prompt mark and the spaces after it, in an empty box
+LINE_MAX = 300
 BUSY = re.compile(r"esc to\b")  # "esc to interrupt" (cut at the pane's width) while it works
 
 
@@ -41,3 +44,29 @@ def wake(root, text):
     except (RuntimeError, OSError):
         return False
     return True
+
+
+def command(args):
+    """`mates wake`: a script (a timer, a log watcher) sends an idle lead to what it found. Exit
+    0: typed; 1: not now, try again later. Claude Code records a typed line as the owner's, so it
+    starts with "[mates wake from NAME]": then no chat takes it for her words, nor does
+    ownwork.typed. The CEO's chat is refused, as her answers are looked up there."""
+    p = cli._parser("wake", 'mates wake <folder in ~/src> "<line>" --from NAME')
+    p.add_argument("folder")
+    p.add_argument("line")
+    p.add_argument("--from", dest="sender", required=True, help="the script's name: lag-watch")
+    a = p.parse_args(args)
+    if os.environ.get("CLAUDECODE") == "1":
+        cli.die("mates wake is for scripts: a chat writes to another one with SendMessage")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,30}", a.sender):
+        cli.die("--from is the script's name: letters, digits, spaces and _.- only")
+    line = f"[mates wake from {a.sender}] {chats._line(a.line, LINE_MAX + 1)}"
+    if not a.line.strip() or len(" ".join(a.line.split())) > LINE_MAX:
+        cli.die(f"the line has 1 to {LINE_MAX} characters: put the details in a file and name it")
+    root = chats._resolve(a.folder)
+    if wake(root, line):
+        print(f"mates: woke the chat of {root}")
+        return 0
+    why = "is busy or has text in its input box" if session.find_lead(root) else "is not open"
+    print(f"mates: not now, the chat of {root} {why}; try again later")
+    return 1

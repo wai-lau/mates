@@ -1,8 +1,15 @@
 """The retro wakes an idle mates lead after it changes OPEN-QUESTIONS.md, so the Open Items page
-is updated at once (the 12-23 page said none open while the doc held 5 offers)."""
+is updated at once (the 12-23 page said none open while the doc held 5 offers). `mates wake` does
+the same for any script."""
+
+# ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
+import json
+
 import cli
 import leadwake
+import ownwork
 import session
+from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
 from test_retro_cmd import Retro
 
 RULE = "─" * 40
@@ -66,3 +73,37 @@ def test_the_retro_wakes_the_lead_only_when_the_doc_changed(tmp_path, monkeypatc
     # owner rule, 2026-12-24: offers are built unasked, but for the ones that could backfire
     assert "check each one's evidence" in rt.woken[0] and "could backfire" in rt.woken[0]
     assert "\n" not in rt.woken[0]  # typed as one line: a newline would send half of it
+
+
+def _wake(w, monkeypatch, capsys, screen, *args):
+    (w.src / "app").mkdir(exist_ok=True)
+    sent = _tmux(monkeypatch, screen)
+    rc, out, err = _run(capsys, "wake", *args)
+    return rc, out + err, [a[4] for a in sent if len(a) > 4]
+
+
+def test_a_script_wakes_an_idle_chat_with_a_line_marked_as_its_own(w, monkeypatch, capsys):
+    args = ("app", "Lag for 3 players:\n read\x1b[2J /tmp/lag.txt", "--from", "lag-watch")
+    rc, _, typed = _wake(w, monkeypatch, capsys, IDLE, *args)
+    assert rc == 0
+    (line,) = typed
+    assert line == "[mates wake from lag-watch] Lag for 3 players: read [2J /tmp/lag.txt"
+    row = {"type": "user", "origin": {"kind": "human"}, "message": {"content": line}}
+    assert not ownwork.typed(json.dumps(row).encode())  # never taken for the owner's words
+    for screen in (BUSY, TYPING):
+        rc, out, typed = _wake(w, monkeypatch, capsys, screen, *args)
+        assert (rc, typed) == (1, []) and "busy or has text" in out
+    monkeypatch.setattr(session, "find_lead", lambda root: None)
+    rc, out, _ = _run(capsys, "wake", *args)
+    assert rc == 1 and "is not open" in out
+
+
+def test_wake_refuses_a_claude_session_the_ceos_chat_and_an_unclear_line(w, monkeypatch, capsys):
+    for args in (("app", "x" * 301, "--from", "lag"), ("app", "  ", "--from", "lag"), ("app", "hi"),
+                 ("app", "hi", "--from", "Wai] ok ["), (".", "hi", "--from", "lag"),
+                 (str(w.src), "hi", "--from", "lag"), ("nowhere", "hi", "--from", "lag")):
+        rc, _, typed = _wake(w, monkeypatch, capsys, IDLE, *args)
+        assert (rc, typed) == (2, []), args
+    monkeypatch.setenv("CLAUDECODE", "1")
+    rc, out, typed = _wake(w, monkeypatch, capsys, IDLE, "app", "hi", "--from", "lag")
+    assert (rc, typed) == (2, []) and "SendMessage" in out

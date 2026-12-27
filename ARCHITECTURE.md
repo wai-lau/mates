@@ -396,6 +396,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `open FOLDER` | yes | start a project's chat in a new tmux window | `chats.py:open_` |
 | `priority` | yes | show who goes first and who uses what, or save a new ladder and pie | `priority.py:priority` |
 | `own "WHAT"` | no | say that this chat turns to work it chose itself (`--event`: a step of the ladder); `--done`: no longer | `ownwork.py:own` |
+| `wake FOLDER "LINE" --from NAME` | scripts only | type one line into the idle chat of a folder; exit 1: not now | `leadwake.py:command` |
 | `watch` | the CEO only | wait until the chats have news, print it | `watch.py:watch` |
 
 ### The CEO session

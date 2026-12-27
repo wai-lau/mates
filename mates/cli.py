@@ -38,6 +38,7 @@ import panectl
 import panes
 import priority
 import leadrequests
+import leadwake
 import reaper
 import restarts
 import roomguard
@@ -60,7 +61,7 @@ LEAD_PROMPT = (HERE / "lead.md", HERE / "lead-lessons.md")
 QWEN_LIVE = "@mates-qwen-live"  # set on a Qwen pane while its qwen runs (qwen_cmd)
 # the rest run only from a lead (see _is_lead)
 OPEN_COMMANDS = {"launch", "list", "log", "retro", "followers", "chats", "open",
-                 "watch", "priority"}
+                 "watch", "priority", "wake"}
 
 
 def die(msg, code=2):
@@ -440,7 +441,8 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "followers": followers, "interrupt": panectl.interrupt,
             "new": _reopening_panels(panectl.new), "feedback": feedback.feedback_cmd,
             "chats": chats.chats, "open": chats.open_,
-            "watch": watch.watch, "priority": priority.priority, "own": ownwork.own}
+            "watch": watch.watch, "priority": priority.priority, "own": ownwork.own,
+            "wake": leadwake.command}
 
 
 def main(argv=None):
