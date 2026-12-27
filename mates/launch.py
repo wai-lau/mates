@@ -354,7 +354,7 @@ def followers(args):
     import usage
     cli._parser("followers", "mates followers").parse_args(args)
     root = os.environ.get("MATES_ROOT")
-    h = panes.follower_slots(usage.read(cwd=root), root=root)
+    h = panes.follower_slots(usage.read(), root=root)
     print(usage.report(h) + usage.whose(h))
     return 0 if h["on"] and h.get("followers", 0) > 0 else 1
 

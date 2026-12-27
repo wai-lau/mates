@@ -13,7 +13,6 @@ import panes
 import pie
 import priority
 import roomguard
-import usage
 from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
 from test_ceo_priority import _slots
 
@@ -133,18 +132,6 @@ def test_work_that_is_going_on_stops_at_the_pace_line(four, monkeypatch, capsys)
     assert rc == 1 and "may not go on now" in out and "keep working" not in out
     four.usage(used=45, days=0.5)  # day 1 of a week has no followers, so no such work either
     assert "day 1" in _slots(monkeypatch, four.src / "tools", 9)["stop"]
-
-
-def test_the_pace_line_holds_own_work_where_it_is_lifted_for_her_requests(four, monkeypatch):
-    usage.uncap_path().write_text(json.dumps({str(four.src / "game"): "2099-01-01"}))
-    four.usage(used=60)
-    four.at("game", monkeypatch)
-    root = str(four.src / "game")
-    monkeypatch.chdir(root)  # as the chat there runs it
-    assert panes.follower_slots(usage.read(cwd=root), root=root)["stop"] is None
-    four.own("game", "new idea", "new")
-    s = panes.follower_slots(usage.read(cwd=root), root=root)
-    assert s["max"] > 0 and s["followers"] == 0 and "pace line" in usage.closed_why(s)
 
 
 def test_an_event_is_named_again_after_some_hours(four, monkeypatch):

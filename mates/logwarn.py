@@ -61,7 +61,7 @@ def warn_claude_first(a, root):
     import usage
     if a.why != "claude-first" or (a.for_task and a.outcome != "started"):
         return
-    h = usage.read(cwd=root)
+    h = usage.read()
     if "why" in h or chat.claude_first(root, h):
         return
     print("mates: --why claude-first, but Claude does not come first here now (mates followers "

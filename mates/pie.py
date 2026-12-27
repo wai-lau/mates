@@ -113,7 +113,7 @@ def home(folder, p):
 
 def line():
     """Why the pie is closed now, or None while usage is under the followers' pace line."""
-    h = usage.read(uncap=False)
+    h = usage.read()
     return None if h.get("on") else (
         f"no work of a chat's own while Claude followers are off ({usage.closed_why(h)})")
 

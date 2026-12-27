@@ -432,7 +432,7 @@ there (`ceo.py:refuse`).
   that event (`--event`), which `mates chats` shows and the watch reports once, for the CEO to
   check. It holds for 4 hours, then the event is named again. The pace line does not hold it back.
 - **The pace line and the pie**: a chat's own work starts and goes on only while Claude followers
-  are on, also in a project whose followers are uncapped. Past that, `mates own` refuses, and
+  are on. Past that, `mates own` refuses, and
   `mates followers`, a new Qwen task (`roomguard.py`) and the watch say to stop.
 - **Shares** count what the slices themselves used of the last day's Claude tokens, subagents
   included, priced so that models compare (`pie.py:spent`): `ownwork.py` keeps the times a chat did
@@ -1409,14 +1409,10 @@ drops "spend what is left at will", which read as leave to start one.
 [the audit log](#the-audit-log)); when open starts hold every slot, the refusal names
 those over 3 hours old as probably finished and says how to close them.
 
-A project can be uncapped until a date (`~/.claude/cache/followers-uncap.json`, repo path to
-ISO date; `usage.py:_uncapped`): the pace line and the day-1 rule are lifted there, the
-5-hour window is not, and `mates followers` says so instead of naming day 1. Every command
-reads the switch for the lead's repo (`usage.read(cwd=root)`), so a start, a send and a chat
-of one lead always see the same one. When Wai has snoozed the pace cap (`pace-snooze`), the line
-opens by saying so: the lead works on through the paced limits, and Claude followers still
-follow the switch. A follower row records what lifted a rule as
-`uncapped_until` or `snoozed_until` (`followerlog.py:switch_now`).
+The switch is the same for every project (owner rule, 2026-12-26). When Wai has snoozed the pace
+cap (`pace-snooze`), the line opens by saying so: the lead works on through the paced limits,
+and Claude followers still follow the switch. A follower row records the snooze as
+`snoozed_until` (`followerlog.py:switch_now`).
 
 (Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window, 90 % since
 2026-12-08; the linear line and the dial since 2026-12-01.)

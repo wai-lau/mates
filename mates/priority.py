@@ -167,7 +167,7 @@ def _show():
               f"{n} followers open")
     other = 100 * cost.get(OTHER, 0) / total
     print(f"  other projects: {other:.0f}% of the last day's Claude usage")
-    h, (pressure, _) = usage.read(uncap=False), loadguard._cpu_reading()
+    h, (pressure, _) = usage.read(), loadguard._cpu_reading()
     print(f"Claude usage: no reading ({h['why']})" if "why" in h else
           f"Claude usage: {h['used']:.0f}% of the week's, the pace line is at {h['allowed']:.0f}%; "
           f"{h['five_hour']:.0f}% of the 5-hour window's")

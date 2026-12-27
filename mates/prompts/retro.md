@@ -36,10 +36,11 @@ their answers.
 
 Fields:
 
-- `followers`, on a follower's row or the lead's own (`claude-self`): the `mates followers` switch
-  and the usage day when it was logged. A `max` of 99 means no limit (full room). `uncapped_until`
-  means the owner lifted the pace and day-1 rules for that project, so followers on day 1 or over
-  the pace line are allowed there; `snoozed_until` means the owner had snoozed the pace cap.
+- `followers`, on a follower's row or the lead's own (`claude-self`): the `mates followers`
+  switch and the usage day when it was logged. A `max` of 99 means no limit (full room).
+  `uncapped_until` (only in rows up to 2026-12-26) means the owner had lifted the pace and day-1
+  rules for that project then, so its followers on day 1 or over the pace line were allowed;
+  `snoozed_until` means the owner had snoozed the pace cap.
 - `tokens_why`, on a follower's close: why it has no token count.
 - `long_window`: true when the row's lead tokens cover over an hour, so they may include other work.
 - `back_to_back`: the row's lead tokens are in the row just before it.

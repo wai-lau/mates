@@ -19,9 +19,9 @@ COMMON = {"the", "and", "for", "with", "from", "opus", "sonnet", "haiku", "fable
 def switch_now(root):
     """The `mates followers` switch as a follower or self row records it: on, off or endgame, the
     day (1-7) of the usage week (the retro for 11-18 could not tell whether two followers were
-    allowed), and what lifted a rule: a project's uncap or a pace snooze (the retro for
-    2026-12-23 read rows of an uncapped project as the switch contradicting itself)."""
-    h = usage.read(cwd=root)
+    allowed), and a pace snooze when one is on (the retro for 2026-12-23 read rows
+    written under a lifted rule as the switch contradicting itself)."""
+    h = usage.read()
     rec = {"state": "endgame" if h.get("endgame") else "on" if h.get("on") else "off",
            "day": h.get("day")}
     if h.get("followers") is not None:
@@ -31,8 +31,6 @@ def switch_now(root):
         rec["claude_first"] = h["claude_first"]
     if isinstance(h.get("left"), (int, float)):
         rec["under_pace"] = round(h["left"], 1)  # % of the week's usage under the pace line
-    if h.get("uncapped_until"):
-        rec["uncapped_until"] = h["uncapped_until"]
     if h.get("snoozed_until"):
         rec["snoozed_until"] = time.strftime("%Y-%m-%dT%H:%M:%SZ",
                                              time.gmtime(h["snoozed_until"]))

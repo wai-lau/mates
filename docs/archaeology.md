@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-26 | One follower line for every project. The exemption that one project had until 2027 has ended. | It was given only because usage was doubled over the holidays. |
 | 2026-12-26 | While the owner is away, the CEO is told when nothing runs that the chats chose themselves, or when the machine sits idle, and hands out work from the pie. | The hardware and the spare usage should be as busy as possible, with the right priorities. |
 | 2026-12-26 | Who goes first: what the owner asks for, then a strict ladder for people who use the products now, then a pie of weighted slices for work the chats choose themselves. It replaces the strict order of projects. | One order for whole projects could not say that one project holds both urgent and spare-time work. |
 | 2026-12-26 | A step of the ladder starts only from something outside the chats, such as a log line, an alert or the owner's message, and the chat names it. | A chat could otherwise call its own idea urgent. |
