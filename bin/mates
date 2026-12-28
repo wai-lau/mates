@@ -12,7 +12,7 @@
 #   mates start           make this Claude session (started as plain claude, in tmux) the lead
 #   In ~/src itself (the folder of repos, not a repo): the CEO, one Claude that manages the chats
 #   of the folders in it (mates/ceo.md), with no Qwen pane.
-#   mates chats           every chat running in ~/src, what each last said, what waits on Wai
+#   mates chats [NAME]    every chat running in ~/src, what each last said, what waits on Wai
 #   mates open <folder>   start the chat of a folder in ~/src in a new tmux window
 #
 # env: MATES_CLAUDE (default claude), MATES_QWEN (default the qwen next to this script)

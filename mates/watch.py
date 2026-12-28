@@ -178,9 +178,20 @@ def _own_work(now):
         return out
 
 
-def mark_seen():
-    """The CEO has just read `mates chats`: everything in it is old news."""
-    _save_seen(_merged(_load_seen(), snapshot(time.time(), {})))
+def mark_seen(read, everything):
+    """The CEO has just read `mates chats`: what it said of the chats `read` (their ids) is old
+    news; `everything` when it listed all of them. A new item for the owner, or a chat that waits
+    for her in its pane, stays news until the watch itself has told it: such a question once waited
+    44 minutes, marked as read in a listing that the CEO had searched for another chat."""
+    seen, snap = _load_seen(), snapshot(time.time(), {})
+    now = _merged(seen, {sid: c for sid, c in snap.items() if sid in read})
+    for sid, c in now.items():
+        old = seen.get(sid)
+        c["waiting"] = c["waiting"] and (old or {}).get("waiting")
+        if old:
+            known = {chats.unnumbered(i) for i in old.get("items", [])}
+            c["items"] = [i for i in c["items"] if chats.unnumbered(i) in known]
+    _save_seen(now if everything else seen | now)
 
 
 def watch(args):

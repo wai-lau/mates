@@ -174,6 +174,56 @@ def test_the_overview_counts_as_read_for_the_ceo_only(w, monkeypatch, capsys):
     assert len(watch._load_seen()) == 1
 
 
+def _overview(capsys, *names):
+    assert _run(capsys, "chats", *names)[0] == 0
+
+
+def test_the_overview_leaves_what_waits_on_her_to_the_watch(w, monkeypatch, capsys):
+    monkeypatch.setenv("MATES_CEO", "1")
+    w.chat("alpha", "First.")
+    w.chat("beta", "First.")
+    w.doc("alpha", "## Open\n\n**SOX-1. Old one?**\n")
+    _overview(capsys)
+    w.say("alpha", "Second.")
+    w.doc("alpha", "## Open\n\n**SOX-1. Old one?**\n\n**SOX-2. New one?**\n")
+    w.chat("beta", None, "waiting", since=90)
+    for _ in range(2):  # however often she is shown them
+        _overview(capsys)
+        lines = [x for _, x in _news(w, watch._load_seen())]
+        assert len(lines) == 2 and "SOX-2 (Open): New one?" in lines[0]
+        assert "WAITING FOR WAI" in lines[1]
+    watch._save_seen(_seen(w))  # the watch told them
+    _overview(capsys)
+    assert _news(w, watch._load_seen()) == []
+
+
+def test_a_chat_first_met_in_the_overview_still_waits_for_her(w, monkeypatch, capsys):
+    monkeypatch.setenv("MATES_CEO", "1")
+    w.chat("alpha", None, "waiting", since=90)
+    _overview(capsys)
+    ((urgent, line),) = _news(w, watch._load_seen())
+    assert urgent and "WAITING FOR WAI" in line
+
+
+def test_the_overview_of_one_chat_reads_only_that_one(w, monkeypatch, capsys):
+    monkeypatch.setenv("MATES_CEO", "1")
+    w.chat("alpha", "First.", name="Sound Box")
+    w.chat("deep/beta", "First.")
+    _overview(capsys)
+    w.say("alpha", "Second.")
+    w.say("deep/beta", "Second.")
+    for name in ("sound", "ALPHA"):
+        out = _run(capsys, "chats", name)[1]
+        assert "1 of the chats" in out and "Sound Box" in out and "beta" not in out
+    (line,) = [x for _, x in _news(w, watch._load_seen())]
+    assert line.startswith("beta ")
+    w.chat("alpha2", "First.", name="Sound")
+    assert "Sound Box" not in _run(capsys, "chats", "sound")[1]  # a whole name goes first
+    w.end("alpha2")
+    rc, _, err = _run(capsys, "chats", "gamma")
+    assert rc == 2 and "no chat in" in err and "'gamma'" in err
+
+
 def test_no_watch_outlives_its_claude_or_a_newer_watch(w, waiting, monkeypatch, capsys):
     w.chat("alpha")
     waiting.append(lambda: watch._file("ceo-watch.pid").write_text("1"))

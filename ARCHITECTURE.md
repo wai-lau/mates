@@ -430,7 +430,10 @@ there (`ceo.py:refuse`).
   an hour (with the loop's text; none when it has a time limit, counts, or watches a live job;
   `jobs.py:wait_loop`, from `/proc`), own work that should give way and room for more are gathered
   for 10 minutes. An item that only got or changed its number is not new (`chats.py:unnumbered`).
-  What was reported is in `~/.claude/mates/ceo-seen.json`. It ends with the claude that started it.
+  What was reported is in `~/.claude/mates/ceo-seen.json`. `mates chats` from the CEO counts as read
+  there too: all chats, or only the ones named (`mates chats SoX`). A new item for Wai and a chat
+  that waits for her stay news until the watch has told them. It ends with the claude that started
+  it.
 - **Who goes first** (`pie.py`; owner rules, 2026-12-26): what Wai asks for, in any project; then
   the ladder, a strict list of steps for people who use a product now; then the pie, slices by
   weight. `~/.config/mates/priorities` holds the ladder, the pie and the projects that do only what
