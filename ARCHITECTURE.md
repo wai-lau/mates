@@ -1502,6 +1502,8 @@ For each day, `retro.py:_prompt` builds the prompt from:
 - the stretches of over 4 hours in which a lead logged nothing though it worked, each with its
   active minutes, the tokens it wrote and when it was reminded to log (`retrogaps.py:gap_lines`;
   under 5,000 tokens is left out, and so is the CEO chat, which only routes);
+- the cloud boxes started that day (`cloud.py:day_lines`), so that it can judge the rule on heavy
+  work: `mates cloud start` notes them itself, no lead has to say where a run went;
 - where mates got in the leads' way that day: `mates feedback` lines and every refusal of a lead
   command (`feedback.py:day_rows`);
 - the briefs and answers the leads sent to Qwen that day in each logged repo,

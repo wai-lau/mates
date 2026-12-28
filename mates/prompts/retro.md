@@ -71,6 +71,9 @@ hours: a few minutes of work in a long stretch is no lapse.
 "reminded to log at" says when the lead was told to log its work (once per 100,000 tokens, counted
 from the first prompt after its chat started): a long stretch with a reminder in it was ignored.
 
+A section "Cloud boxes started" may follow: the runs that leads sent to a cloud machine that day,
+from `mates cloud start` itself. A later job sent to the same box by message is not in it.
+
 `qwen_share` (when a task ends): the share, 0-100, of the task Qwen completed, each
 part weighed by difficulty (merge logs 100). Judge Qwen by it, not by the outcome alone.
 

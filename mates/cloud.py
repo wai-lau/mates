@@ -45,6 +45,7 @@ suites, builds. The box is free; only what its agent reads and writes counts as 
 - Use it again: ListAgents shows it as `cloud`, idle or busy. An idle one takes the same job on a
   newer commit by SendMessage, under its name; it may refuse any other from a chat, so start a new
   box for that. Several jobs at once: several boxes.
+- Only this command reaches a box: the Agent tool with isolation "remote" ran on this machine.
 - First job of a kind: run a small case in both places and compare before you mix results.
 - A run stops after 2 hours at the latest, and an idle box can lose its files: cut the work into
   parts, save each, and let the runner skip what is done.
@@ -93,6 +94,14 @@ def boxes(root=None, now=None, chat=None):
         except (ValueError, KeyError, TypeError):
             continue
     return out[::-1]
+
+
+def day_lines(day):
+    """One line per box started on `day` (UTC), for the retro: whose repo, and its brief's start."""
+    return [f"{time.strftime('%H:%M', time.gmtime(r['at']))} {Path(r['root']).name}: "
+            f"{chats._line(r['what'], 200)}{'' if r.get('id') else ' (no box named yet)'}"
+            for r in reversed(boxes())
+            if time.strftime("%Y-%m-%d", time.gmtime(r["at"])) == day]
 
 
 def _hub(root):

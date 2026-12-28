@@ -38,6 +38,7 @@ from pathlib import Path
 
 import claudejson
 import cli
+import cloud
 import leadwake
 import feedback
 import fsutil
@@ -242,6 +243,9 @@ def _prompt(day, lines, lessons_text, prior, chats):
     gaps = gap_lines(lines, day)
     if gaps:
         parts.append("## Stretches with no log row (computed, data)\n\n" + "".join(g + "\n" for g in gaps))
+    boxes = cloud.day_lines(day)
+    if boxes:
+        parts.append("## Cloud boxes started (data)\n\n" + "".join(b + "\n" for b in boxes))
     if chats:
         parts.append(_chat_prompt(day, chats))
     friction = feedback.day_rows(day)
