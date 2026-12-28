@@ -213,6 +213,17 @@ def test_an_unfinished_or_foreign_runtime_is_not_used(tmp_path, monkeypatch):
 
 # --- what the lead is told before a merge, and which files are flagged ---
 
+@pytest.mark.parametrize("full", [False, True])
+def test_the_repo_s_own_hooks_folder_is_flagged(m, full):
+    git(m.root, "config", "core.hooksPath", str(m.root / "tools/hooks") if full else "tools/hooks")
+    m.send()
+    (m.wt / "tools/hooks").mkdir(parents=True)
+    (m.wt / "tools/hooks/pre-push").write_text("echo hi\n")
+    assert m.run("check", 1, "--", "true")[0] == 0
+    code, out, err = m.run("diff", 1)
+    assert code == 0 and "hook-path:tools/hooks/pre-push" in out, err
+
+
 @pytest.mark.parametrize("hooks", [".", "", "../shared/hooks"])
 def test_a_hooks_path_that_is_no_folder_in_the_repo_adds_none(hooks):
     assert guard._hook_dirs(hooks) == list(guard.HOOK_DIRS)

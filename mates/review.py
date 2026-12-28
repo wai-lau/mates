@@ -206,6 +206,15 @@ def _binary_paths(numstat):
     return [rec.split("\t", 2)[2] for rec in numstat.split("\0") if rec.startswith("-\t-\t")]
 
 
+def _hooks_path(root):
+    """The repo's own core.hooksPath, or None. Every git call of mates carries
+    `-c core.hooksPath=/dev/null`, which a plain `git config` answers: its scope is "command"."""
+    out = git_lead(root, "config", "--type=path", "--show-scope", "--get-all", "core.hooksPath",
+                   check=False).stdout
+    own = [v for scope, _, v in (x.partition("\t") for x in out.splitlines()) if scope != "command"]
+    return own[-1] if own else None
+
+
 def _snapshot_diff(root, n, task):
     """(tree, full diff, stat, numstat, guard flags) for Qwen worktree n's snapshot against the
     task's base (with the files sent with --include). Raises GitError."""
@@ -216,7 +225,7 @@ def _snapshot_diff(root, n, task):
     stat_ = git_safe(root, n, "diff", "--no-color", "--no-renames", "--stat", base, tree, attrs=base).stdout
     numstat = git_safe(root, n, "diff", "--no-color", "--no-renames", "--numstat", "-z", base, tree,
                        attrs=base).stdout
-    hooks = git_lead(root, "config", "core.hooksPath", check=False).stdout.strip() or None
+    hooks = _hooks_path(root)
     if hooks and os.path.isabs(hooks) and Path(hooks).resolve().is_relative_to(Path(root)):
         hooks = str(Path(hooks).resolve().relative_to(Path(root)))  # an absolute path inside the repo
     flags = guard.guard_flags(full, task["files"], hooks_path=hooks,
