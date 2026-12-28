@@ -424,13 +424,13 @@ there (`ceo.py:refuse`).
   doc. No chat is asked, so it costs them nothing. An open item is shown with its number first,
   `SOX-2 (Offers): ...`, so Wai can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
-  pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, long
-  silent turns, an idle chat that has only waited in a sleep loop for over an hour (with the
-  loop's text; none when it has a time limit, counts, or watches a live job;
-  `jobs.py:wait_loop`, from `/proc`), own work that should give way and room for more are
-  gathered for 10 minutes. An item that only got or changed its number is not new
-  (`chats.py:unnumbered`). What was reported is in `~/.claude/mates/ceo-seen.json`. It ends with
-  the claude that started it.
+  pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, a local
+  command that Wai ran after a chat's last reply (`chats.py:last_local`: it starts no turn, so the
+  chat would wait on), long silent turns, an idle chat that has only waited in a sleep loop for over
+  an hour (with the loop's text; none when it has a time limit, counts, or watches a live job;
+  `jobs.py:wait_loop`, from `/proc`), own work that should give way and room for more are gathered
+  for 10 minutes. An item that only got or changed its number is not new (`chats.py:unnumbered`).
+  What was reported is in `~/.claude/mates/ceo-seen.json`. It ends with the claude that started it.
 - **Who goes first** (`pie.py`; owner rules, 2026-12-26): what Wai asks for, in any project; then
   the ladder, a strict list of steps for people who use a product now; then the pie, slices by
   weight. `~/.config/mates/priorities` holds the ladder, the pie and the projects that do only what

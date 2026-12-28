@@ -53,13 +53,13 @@ def _save_seen(seen):
 
 def _look(rec, now, cache):
     """What there is to know of one chat: {name, folder, pid, waiting, said, text, quiet,
-    items, loop}. The transcript is read only when it has grown since the last look, and never for a
-    private folder."""
+    items, loop, local}. The transcript is read only when it has grown since the last look, and
+    never for a private folder."""
     since = now - rec.get("statusUpdatedAt", 0) / 1000
     status, sid = rec.get("status"), rec.get("sessionId")
     out = {"name": chats._line(str(rec.get("name") or "(no name)"), 60), "folder": rec["cwd"],
            "pid": rec["pid"], "said": None, "text": None, "quiet": None, "items": [],
-           "waiting": None, "loop": None}
+           "waiting": None, "loop": None, "local": None}
     if status == "waiting" and since >= WAITING_S:
         out["waiting"] = rec.get("statusUpdatedAt")
     if chats.private(rec["cwd"]):
@@ -71,8 +71,9 @@ def _look(rec, now, cache):
     st = path.stat()
     if status in ("idle", "shell") and since >= SETTLE_S:
         if cache.get(sid, (None,))[0] != st.st_size:
-            cache[sid] = (st.st_size, chats.last_message(sid))
+            cache[sid] = (st.st_size, chats.last_message(sid), chats.last_local(sid))
         out["said"], out["text"] = cache[sid][1] or (None, None)
+        out["local"] = cache[sid][2]
     if status == "shell" and since >= jobs.LOOP_S:
         if now - cache.get(("loop", sid), (0,))[0] >= LOOPS_S:
             cache["loop", sid] = (now, jobs.wait_loop(rec["pid"], sid))
@@ -117,6 +118,9 @@ def news(seen, snap, now, over=()):
             continue
         if c["said"] and c["said"] != old.get("said"):
             out.append((False, f"{who} finished a turn: {c['text']}"))
+        if c["local"] and c["local"][0] != (old.get("local") or [None])[0]:
+            out.append((False, f"Wai ran {c['local'][1]} in {who} after its last reply, which "
+                               f"starts no turn: {chats.GO_ON}"))
         known = {chats.unnumbered(i) for i in old.get("items", [])}
         out += [(False, f"{who} has a new item for Wai: {i}")
                 for i in c["items"] if chats.unnumbered(i) not in known]
@@ -139,6 +143,7 @@ def _merged(seen, snap, keep=()):
         old = seen.get(sid) or {}
         out[sid] = {k: v for k, v in c.items() if k != "text"}
         out[sid]["said"] = c["said"] or old.get("said")
+        out[sid]["local"] = c["local"] or old.get("local")
         out[sid]["quiet"] = c["quiet"] or old.get("quiet")
         out[sid]["loop"] = c["loop"] or old.get("loop")
     return out

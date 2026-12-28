@@ -14,11 +14,15 @@ from pathlib import Path
 import cli
 import layout
 import leadprice
+import logrec
 import openitems
 import session
 
 SHOWN = 240        # characters of a chat's last message
 ITEM_SHOWN = 160   # characters of an open item
+COMMAND = re.compile(r"\s*(?:<command-message>[^<]*</command-message>\s*)?"
+                     r"<command-name>(/[\w:-]{1,40})</command-name>")
+GO_ON = "if it waited for that, tell it to go on"
 TAIL = 1 << 20     # how much of a transcript's end is read: some are hundreds of MB
 WAKE_SHOWN = 0.10  # dollars: below this, what a message costs is not worth a line
 OPEN_WAIT_S = 90   # claude updates itself before it starts
@@ -141,6 +145,25 @@ def last_message(session_id):
     return None
 
 
+def last_local(session_id):
+    """(id, name, epoch) of the last command the owner ran in the chat after its last reply, such as
+    /add-dir, or None. It starts no turn, so nothing else shows that the step was done (one chat was
+    called waiting for 4 hours on 2026-12-27). No chat waits for a /compact, and mates types that
+    one itself."""
+    for raw in reversed(_end(session_id)):
+        try:
+            d = json.loads(raw)
+            if d["type"] == "assistant" and not d.get("isSidechain"):
+                return None
+            said = d["content"] if d["type"] == "system" else d["message"]["content"]
+            m = COMMAND.match(said)
+            if m and m[1] != "/compact":
+                return d["uuid"], m[1], logrec.epoch(d["timestamp"][:19] + "Z")
+        except (ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
 def waiting_items(folder):
     """(the open-items doc's repo, what waits on the owner in it), looking up from `folder`. Each
     item is `SOX-2 (Offers): text`: the number first, so that she can answer with it."""
@@ -226,6 +249,9 @@ def chats(args):
         said = last_message(r.get("sessionId"))
         if said:
             print(f"  last said: {said[1]}")
+        ran = last_local(r.get("sessionId")) if r.get("status") in ("idle", "shell") else None
+        if ran:
+            print(f"  Wai ran {ran[1]} in it {_ago(now - ran[2])} ago, after that: {GO_ON}")
         print(_wake_line(r, now), end="")
         print("".join(x + "\n" for x in _items_lines(r["cwd"], seen, pages)), end="")
     shut = closed({r["cwd"] for r in recs})

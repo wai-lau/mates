@@ -1,8 +1,10 @@
 """The CEO's one wait for news from the chats (mates watch)."""
 
 # ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
+import json
 import os
 import time
+import uuid
 
 import pytest
 
@@ -181,3 +183,37 @@ def test_no_watch_outlives_its_claude_or_a_newer_watch(w, waiting, monkeypatch, 
     assert _run(capsys, "watch")[0] == 1
     monkeypatch.delenv("MATES_CEO")
     assert _run(capsys, "watch")[0] == 2
+
+
+def _ran(w, folder, name, args="", kind="user"):
+    """A local command typed in the chat, as Claude Code writes it: it starts no turn."""
+    said = (f"<command-name>{name}</command-name>\n            <command-message>{name[1:]}"
+            f"</command-message>\n            <command-args>{args}</command-args>")
+    row = {"type": kind, "uuid": str(uuid.uuid4()), "timestamp": "2026-12-27T01:03:24.240Z"}
+    row |= {"content": said} if kind == "system" else {"message": {"content": said}}
+    out = {**row, "uuid": str(uuid.uuid4()),
+           "message": {"content": "<local-command-stdout>Added</local-command-stdout>"}}
+    with open(w.say(folder), "a") as f:
+        f.write(json.dumps(row) + "\n" + json.dumps(out) + "\n")
+
+
+@pytest.mark.parametrize("kind", ["user", "system"])
+def test_a_local_command_she_ran_after_the_last_reply_is_news_once(w, capsys, kind):
+    w.chat("alpha", "Please add the folder.")
+    seen = _seen(w)
+    _ran(w, "alpha", "/add-dir", "~/secret-place", kind)
+    ((urgent, line),) = _news(w, seen)
+    assert not urgent and line.startswith("Wai ran /add-dir in alpha")
+    assert "tell it to go on" in line
+    assert _news(w, _seen(w)) == []
+    out = _run(capsys, "chats")[1]
+    assert "Wai ran /add-dir in it" in out and "secret-place" not in out
+    w.say("alpha", "Thanks, going on.")
+    assert "Wai ran" not in _run(capsys, "chats")[1]
+
+
+def test_no_chat_waits_for_a_compact(w):
+    w.chat("alpha", "Done.")
+    seen = _seen(w)
+    _ran(w, "alpha", "/compact", "[mates, idle for 50 minutes] Keep: each open task")
+    assert _news(w, seen) == []
