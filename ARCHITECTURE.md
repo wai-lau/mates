@@ -1303,8 +1303,9 @@ a `claude-self` row within 60 s of a merge that says neither `--for <id>` nor `-
 more stderr checks, neither of which refuses the row: a row whose summary equals this repo's
 previous row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint listing
 the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`, `few-line`, `design`,
-`claude-first` (the Claude-first rule while Claude usage is plentiful) and is recorded as `why`;
-the free-text reason stays. `claude-first` on new work while Claude does not come first in that
+`claude-first` (the Claude-first rule while Claude usage is plentiful), `owner-rule` (Wai allows no
+Qwen for that repo or work) and is recorded as `why`; the free-text reason stays.
+`claude-first` on new work while Claude does not come first in that
 repo is refused, with the reasons that fit (`logwarn.py:refuse_claude_first`); a row for finished
 work passes when Claude came first at the row before it. `mates log` ends with one line listing
 the follower `started` rows of every repo that no later row closes, each as its repo and id

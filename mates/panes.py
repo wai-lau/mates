@@ -328,7 +328,8 @@ from logwarn import (  # noqa: E402 (moved)
     _warn_unchecked,
 )
 
-WHY = ("visual", "no-check", "look-only", "load", "few-line", "design", "claude-first")
+WHY = ("visual", "no-check", "look-only", "load", "few-line", "design", "claude-first",
+       "owner-rule")
 LONG_WINDOW_S = 3600  # a self row measuring more than this likely holds other, unlogged work
 
 
@@ -371,7 +372,7 @@ def log_route(args):
                                       '[--for TASK_ID [--share P]] '
                                       '[--resumes ID] '
                                       '[--checked "<the check you ran>"] '
-                                      '[--why visual|no-check|look-only|load|few-line|design|claude-first]')
+                                      f"[--why {'|'.join(WHY)}]")
     p.add_argument("route", choices=sorted(logrec.ROUTES - {"qwen", "runtime", "pane"}))  # those come from their commands
     p.add_argument("summary")
     p.add_argument("reason")
@@ -389,8 +390,9 @@ def log_route(args):
                    help="with --outcome started: the start row of the follower run this resumes")
     p.add_argument("--checked", type=str.strip, help="the check you ran yourself before this "
                    "row, on a follower's work (its own report is a claim) or your own")
-    p.add_argument("--why", choices=WHY, help="the routing reason, from a short list (claude-first: the "
-                   "Claude-first rule while Claude usage is plentiful)")
+    p.add_argument("--why", choices=WHY, help="the routing reason, from a short list "
+                   "(claude-first: the Claude-first rule while Claude usage is plentiful; "
+                   "owner-rule: the owner allows no Qwen for this repo or this work)")
     a = p.parse_args(args)
     task_id = uuid.uuid4().hex[:12]
     root = cli._lead_root()

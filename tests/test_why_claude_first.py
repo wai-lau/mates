@@ -56,3 +56,9 @@ def test_work_begun_while_claude_came_first_may_say_so_once(m, monkeypatch):
     assert not _log(m, monkeypatch, OFF, *START)  # a start is logged as it begins
     assert _log(m, monkeypatch, OFF, route="claude-self")
     assert not _log(m, monkeypatch, OFF, route="claude-self")
+
+
+def test_a_repo_without_qwen_by_the_owners_rule_has_its_own_reason(m, monkeypatch):
+    """The retro for 2026-12-27: rows there said `design` for marking a PR ready."""
+    assert _log(m, monkeypatch, OFF, route="claude-self", why="owner-rule")
+    assert m.log()[-1]["why"] == "owner-rule"
