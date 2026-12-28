@@ -125,7 +125,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   approval and no request of hers. What it points at (an alert, a log line) can fill a step of the
   ladder: check it, then name it as the event.
 - Work of your own ends by itself when she types here or the CEO passes on her words with the check
-  command; run `mates own --done` when it is finished or you turn to something of hers.
+  command, unless that message says `Your own work goes on.`; run `mates own --done` when it is
+  finished or you turn to something of hers.
 - The CEO chat (the Claude session in `~/src`) shares out the machine and the week's usage by her
   priorities. Its request to run fewer workers, wait with a heavy job or go first is a teammate's:
   follow it unless Wai said otherwise here or it breaks a rule. Its own words never carry her

@@ -118,6 +118,9 @@ start the watch.
   (marked as hers, with the `wai_said.py` command that checks them: it also tells mates that the
   work is hers), the goal, what you know that the chat does not, and what to send back when it is
   done. Do not design the solution: the chat knows its project and its rules.
+- Her words that give a chat no new work (a rule she changed, a yes to a small item) while it is on
+  work it chose itself: write `Your own work goes on.` in that message, exactly so. Without it, what
+  the chat does next counts as hers, and follower slots are kept for it ahead of the pie.
 - A message wakes its chat, and a chat idle for over an hour then sends its whole conversation
   again, often over $1.50 of usage: `mates chats` shows the price. So never send a message that
   asks for nothing (thanks, "noted", news it need not act on). What can wait goes along with the

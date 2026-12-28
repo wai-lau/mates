@@ -443,7 +443,9 @@ there (`ceo.py:refuse`).
   idea of its own, so the chat says it: `mates own "<what>"` (`ownwork.py`). Without that, its work
   counts as hers. It does again once she types in that chat, a CEO message carries the command that
   checks her words, or at `mates own --done`; what mates itself types ("[mates retro] ...") does not
-  count.
+  count, nor a CEO message with `Your own work goes on.` in it. On 2026-12-28 the CEO told the
+  chats of a rule she had changed: two on work of their own then counted as on hers, and each had a
+  follower slot kept for it.
 - **A step of the ladder** is empty until something outside the chats fills it, so its claim names
   that event (`--event`), which `mates chats` shows and the watch reports once, for the CEO to
   check. It holds for 4 hours, then the event is named again. The pace line does not hold it back.

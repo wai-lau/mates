@@ -21,6 +21,7 @@ MAX_READ = 64 << 20  # more than this in the transcript since the last look: unk
 KEEP_S = 30 * 86400
 WHAT_MAX = 120
 EVENT_MIN = 12    # characters: a word such as "crash" says nothing that can be checked
+GOES_ON = "Your own work goes on."  # as ceo.md has it
 SPANS = "spans.list"
 SPANS_S = 3 * 86400
 
@@ -106,10 +107,10 @@ def typed(raw):
 
 def _from_her(raw):
     """Whether she typed it in the chat, or it is the CEO's with her words in it: the CEO also
-    writes for itself."""
+    writes for itself, and says GOES_ON when her words are a rule or a yes and no new work."""
     origin, said = _message(raw)
     return typed(raw) or (origin.get("kind") == "peer" and origin.get("name") == "CEO"
-                          and "wai_said.py" in said)
+                          and "wai_said.py" in said and GOES_ON not in said)
 
 
 def when(raw):

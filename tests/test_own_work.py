@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-import cli  # noqa: F401  (first: the command modules import it back)
+import cli  # first: the command modules import it back
 import ownwork
 import panes
 import pie
@@ -69,6 +69,8 @@ def test_self_chosen_work_follows_the_shares(two, monkeypatch, capsys):
     ("please fix the door", HUMAN, True),
     (RELAY, CEO, True),
     ("Please pause your own work for now.", CEO, False),
+    (f"{RELAY} It is a rule, no task. {ownwork.GOES_ON}", CEO, False),
+    (f"Fix the door. {ownwork.GOES_ON}", HUMAN, True),
     (RELAY, {"kind": "peer", "name": "SoX"}, False),
     ("[mates retro] OPEN-QUESTIONS.md changed.", HUMAN, False),
     ("<task-notification> done", {"kind": "task-notification"}, False),
@@ -81,6 +83,11 @@ def test_only_her_own_message_ends_it(two, monkeypatch, capsys, queued, text, or
     assert _low(two, monkeypatch)["followers"] == (4 if hers else 0)
     two.say("low", "Working on.")
     assert _low(two, monkeypatch)["followers"] == (4 if hers else 0)  # and it stays so
+
+
+def test_the_ceo_is_told_the_words_that_let_it_go_on():
+    for name in ("ceo.md", "lead.md"):
+        assert f"`{ownwork.GOES_ON}`" in (cli.HERE / name).read_text()
 
 
 def test_done_ends_it(two, monkeypatch, capsys):
