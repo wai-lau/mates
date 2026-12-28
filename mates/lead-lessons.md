@@ -20,6 +20,7 @@
 - Make a check run the repo's whole lint script, as its CI would, not one tool from it; a check that ran one linter passed a change the full lint then failed, and the lead finished it by hand.
 - Make a check fail when a tool it calls is missing, and see it fail on a pane that lacks the tool; a lint wrapper printed zero warnings when its linter was absent, so a prose task merged on the grep half of its check alone.
 - When reading one piece of a repeated series shows a fault its check missed, add that fault to the check for every piece still to come. Run-on sentences got past one prose check; with sentence length added, 1 of the next 12 tasks was sent back, against 3 of the 4 before.
+- When the deliverable is tests, the check is a list of guards to break: write it yourself, and require each break to turn a test red. With it, test writing can go to Qwen or a cheaper follower; five such jobs in one day were kept as having no check, though all were judged that way.
 
 ### Writing briefs
 
@@ -67,7 +68,13 @@
 - Settle the measuring tool and its noise level before sending followers after speed gains, and measure each gain on the final version of the tool before accepting it; a 13% gain was accepted, then shrank to 3%, within noise, once the tool was fixed.
 - After reworking a change on review findings, resume the same reviewer on the new commit rather than starting a fresh one, and log it as a resumed run. Two such re-reviews took 12k and 23k tokens, against 86k and 120k for the first passes, and each still found a gap.
 - When followers check long docs against the code, split them by section, ask for the code line behind each mismatch, and decide for each which side is wrong; of 24 mismatches in one page, 2 were faults in the code. Two readers gave 55 points on one long doc, nearly all used.
+- Have an agent meant for another machine report its host name and working folder first, and give it the job only once they are not this machine's. One sent to a cloud machine ran here in a local worktree and used 60k tokens before it was stopped.
 
 ### Look and layout work
 
 - When the owner is tuning a look, render two or three variants side by side to pick from before putting one live, and ask what else should change in the same round. One session of 28 live changes moved a sound output and back and changed one font three times.
+- Use a layout fix in a browser as people will (mouse, keyboard, scrolling, sorting, narrow and short windows) and keep a test for each case before marking it ready. One fix already marked ready then needed keyboard and toolbar overlap fixes and six review rounds.
+
+### Waiting on the owner
+
+- Before telling the owner again that something waits on them, look at the thing itself to see whether it is already done, not only at a chat's status. The owner was told for 4 hours that a chat waited on a step they had done 2 minutes after it was asked.
