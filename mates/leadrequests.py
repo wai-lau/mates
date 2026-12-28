@@ -9,6 +9,7 @@ from pathlib import Path
 
 import chat
 import cli
+import feedback
 
 SHOW_MAX = 4000  # characters of the newest requests the lead is shown
 
@@ -43,7 +44,10 @@ def notice(root):
 
 def remind(wanted):
     """After a lead command: a line on stderr while requests wait, and one for each chat that an
-    idle close ended without a result (never fails the command)."""
+    idle close ended without a result (never fails the command). Outside a repo there is nothing
+    to say: `cli._lead_root` would print and log a refusal of a command that worked."""
+    if not (os.environ.get("MATES_ROOT") or feedback._repo()):
+        return
     for look in (notice, chat.unclosed_notice) if wanted else ():
         try:
             note = look(cli._lead_root())

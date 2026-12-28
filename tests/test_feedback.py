@@ -13,6 +13,7 @@ import retro
 def fb(tmp_path, monkeypatch):
     """The feedback log (next to cli.LOG, which the autouse fixture moves) and a lead session."""
     monkeypatch.setenv("MATES_LEAD", "1")
+    monkeypatch.delenv("MATES_ROOT", raising=False)  # set in a lead's own shell
     monkeypatch.chdir(tmp_path)
     return tmp_path / "feedback.jsonl"
 
@@ -56,7 +57,8 @@ def test_feedback_command_writes_a_lead_row(fb, capsys):
     [row] = _rows(fb)
     assert (row["kind"], row["cmd"], row["text"], row["fix"]) == ("lead", "feedback", "x", "y")
     assert row["ts"] and "repo" in row
-    assert len(capsys.readouterr().out.strip().splitlines()) == 1
+    said = capsys.readouterr()  # and no refusal: this one ran outside a repo, and worked
+    assert len(said.out.strip().splitlines()) == 1 and said.err == ""
 
 
 def _prompt(day):
