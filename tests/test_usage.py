@@ -144,7 +144,8 @@ def test_a_snoozed_pace_cap_means_work_through_it_but_followers_still_follow_the
 
 @pytest.mark.parametrize("used,hours,five,first", [
     (20, 80, 10, True),     # 43 under the line: far more than a day
-    (80, 30, 10, False),    # 11.6 under: less than a day, Qwen is still the default
+    (70, 30, 10, False),    # 8 under: less than a day, Qwen is still the default
+    (80, 30, 10, False),    # over the line: followers off
     (20, 80, 92, False),    # 5-hour window full: followers off, so Qwen covers
     (0, 150, 10, False),    # day 1: no Claude followers
 ])
