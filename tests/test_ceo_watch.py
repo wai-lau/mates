@@ -9,6 +9,7 @@ import uuid
 import pytest
 
 import cli
+import ownwork
 import pie
 import usage
 import watch
@@ -141,18 +142,16 @@ def test_own_work_that_should_give_way_is_news_once_in_a_while(w, waiting, monke
     monkeypatch.setattr(pie, "spent", lambda now=None: {
         pie.Slice(str(w.src / "top")): 3, pie.Slice(str(w.src / "low")): 7})
     monkeypatch.setattr(usage, "STALE_S", 1e9)  # the clock here runs ahead of the usage file's
-    assert watch._own_work(watch.time.time()) == {}  # what Wai asked for may go over
-    w.own("top")
     w.own("low", "tidy the docs")
+    ownwork.asks(w.sid("top"))
+    assert watch._own_work(watch.time.time()) == {}  # over its share, but it may go on
+    w.usage(used=60)  # past the pace line
     waiting += [lambda: None] * 11
     rc, out, _ = _run(capsys, "watch")
-    assert rc == 0 and "is over its share: low used 70%" in out
+    assert rc == 0 and "low (pid" in out and "should stop" in out and "top (pid" not in out
     assert "It chose this itself: tidy the docs" in out
     now = watch.time.time()
     assert watch._own_work(now) == {} and len(watch._own_work(now + watch.OVER_AGAIN_S)) == 1
-    w.usage(used=60)
-    (one, two) = watch._own_work(now).values()  # both go on past the pace line
-    assert "should stop" in one and "should stop" in two
 
 
 def test_a_claimed_step_of_the_ladder_is_news_once_with_its_event(w, waiting, capsys):

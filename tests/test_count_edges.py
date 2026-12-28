@@ -9,6 +9,7 @@ import pytest
 import cli
 import logrec
 import openitems
+import ownwork
 import panes
 import pie
 import priority
@@ -32,9 +33,7 @@ def test_why_no_follower_may_start_names_the_first_reason():
     assert "every slot taken" in usage.closed_why({**full, "kept": ["GAM"]})
     assert "no slot for this work" in usage.closed_why({**full, "open": {}, "kept": ["GAM"]})
     assert "every slot taken" in usage.closed_why({**full, "open": {}})
-    assert usage.closed_why({**full, "stop": "past the line", "over_share": "over"}) \
-        == "past the line"
-    assert usage.closed_why({**full, "over_share": "over"}) == "over"
+    assert usage.closed_why({**full, "stop": "past the line"}) == "past the line"
 
 
 def test_a_second_follower_may_start_while_one_is_open(m, four):
@@ -120,10 +119,15 @@ def test_a_chat_that_should_stop_holds_no_one_back(w, monkeypatch):
     w.plan(pie=[("one", 1), ("two", 1)])
     mine, other = (pie.Slice(str(w.src / f), "") for f in ("one", "two"))
     monkeypatch.setattr(pie, "spent", lambda now=None: {mine: 9, other: 1})
-    assert "two comes first" in pie.held(mine)
-    working = [(r, work, s, "past the line") for r, work, s, _ in pie.at_work()]
-    monkeypatch.setattr(pie, "at_work", lambda: working)
-    assert pie.held(mine) is None
+    monkeypatch.setattr(pie, "_qwen_at", lambda: [other.folder])
+    ownwork.asks(w.sid("two"))
+    w.at("one", monkeypatch)
+    assert "two comes first" in pie.refusal(mine.folder)
+    assert pie.kept_for(mine.folder, mine, []) == ["two"]
+    working = [(r, work, s, "past the line" if s == other else None)
+               for r, work, s, _ in pie.at_work()]
+    monkeypatch.setattr(pie, "at_work", lambda states=(): working)
+    assert pie.refusal(mine.folder) is None and pie.kept_for(mine.folder, mine, []) == []
 
 
 def test_sections_already_in_order_stay_as_they_are():

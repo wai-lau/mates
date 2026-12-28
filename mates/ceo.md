@@ -84,11 +84,16 @@ start the watch.
   notice). A major rework asks her first. As for any work, tests hold each change, and what is hers
   stays hers: what cannot be undone, money, data or access, other people, releases, force-pushes,
   permissions and her rules.
-- Followers (subagents) and new Qwen tasks follow the order by themselves: a slot is kept for each
-  working chat that comes first and has none open, a slice over its share waits while another one is
-  at work, and past the pace line the pie gets none.
-- A chat's own turns are not limited, so you settle them: when the watch says that one should stop
-  or is over its share, ask it to. When no other slice has work, being over a share is fine.
+- A share only settles who goes first when two slices want the same room; it never leaves room
+  unused (owner rule, 2026-12-28). So a slice may go over its share while no other one waits: never
+  ask it to stop or use less for that alone.
+- Followers (subagents) and new Qwen tasks follow the order by themselves, and past the pace line
+  the pie gets none. A slot is kept for each working chat on her work or on the ladder that has none
+  open, and for one on a slice further under its share once it asks for a follower
+  (`mates followers`): for 20 minutes, or until it starts one. A slice over its share gets no new
+  Qwen task while Qwen is on one of a slice further under.
+- A chat's own turns are not limited, so you settle them: when the watch says that one should stop,
+  ask it to.
 - CPU, memory and the graphics cards you settle by message. When the machine is short (CPU pressure
   over 60%, or RAM running out), first ask what can move to a cloud box. Then the pie gives way,
   the slice furthest over its share before the others, then the ladder from its lowest step: ask

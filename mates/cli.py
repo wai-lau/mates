@@ -327,19 +327,23 @@ PANE_STAGGER_S = 5  # a launch starts a repo's panes this far apart (OpenCode's 
 QWEN_TASK_CAP = 3  # at most this many open Qwen tasks machine-wide
 
 
-def _open_qwen_tasks():
-    """`<repo folder>:<n>` of every open lead task (not direct, pane not closed) in every
-    repo's saved state."""
+def _open_tasks():
+    """[(repo root, the pane's entry)] of every open lead task (not direct, pane not closed) in
+    every repo's saved state."""
     out = []
     for f in sorted(Path(session.STATE_DIR).glob("*.json")):
         try:
             st = json.loads(f.read_text())
-            name = Path(st["root"]).name
-            out += [f"{name}:{q['n']}" for q in st.get("qwens") or []
+            out += [(st["root"], q) for q in st.get("qwens") or []
                     if q.get("task") and not q["task"].get("direct") and not q.get("closed")]
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return out
+
+
+def _open_qwen_tasks():
+    """`<repo folder>:<n>` of every open lead task in every repo."""
+    return [f"{Path(root).name}:{q['n']}" for root, q in _open_tasks()]
 
 
 def _parser(name, usage):

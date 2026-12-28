@@ -6,8 +6,9 @@
    until something outside the chats fills it (a log line, an alert, a user's report), so the claim
    names that event. The pace line does not hold it back.
 3. The pie: slices, by weight, of what is left for work a chat thought of itself. It goes on only
-   while usage is under the followers' pace line. A slice with nobody at work leaves its part to the
-   others in proportion.
+   while usage is under the followers' pace line. A share only settles who goes first when two want
+   the same room, and never leaves room unused (owner rule, 2026-12-28): a slice may go over it
+   while no other one waits.
 
 A project in neither does only what Wai asks for. A share is counted on what the slices themselves
 used of the last day's Claude tokens (at list price, so models compare): her requests and the ladder
@@ -200,28 +201,18 @@ def by_turn(table):
     return sorted(table, key=lambda s: table[s][0] - table[s][1])
 
 
-def held(mine, now=None):
-    """Why slice `mine` starts nothing new now, or None: it is over its share of what the slices
-    now at work used, so one of those comes first."""
-    others = {s for _, _, s, stop in at_work() if s and not stop} - {mine}
-    if mine not in plan().pie or not others & set(plan().pie):
-        return None
-    table = standing({mine, *others}, now)
-    used, share = table[mine]
-    first = by_turn(table)[0]
-    return None if used <= share else (
-        f"{label(mine)} used {used:.0f}% of what the slices now at work used in the last day, "
-        f"against a share of {share:.0f}%; {label(first)} comes first")
-
-
 def kept_for(root, mine, open_repos):
     """The names of the projects a follower slot is kept for while `root` does work of its own in
-    slice `mine`: a chat is in a turn there with no follower open (none of `open_repos` is theirs),
-    and its work is Wai's, on the ladder before mine, or a slice further under its share."""
+    slice `mine`: a chat is in a turn there and has no follower open (none of `open_repos` is
+    theirs), on Wai's work or a step of the ladder before mine; or it is on a slice further under
+    its share and has asked for a follower that it did not get yet. That a chat of the pie is at
+    work does not say that it has work for one: on 2026-12-28 a slice was refused followers for
+    another one that only waited for a background job."""
     p, first = plan(), {}
     mine_at, taken = home(root, p), {home(o, p) for o in open_repos}
-    chatting = [(home(r["cwd"], p), work, s) for r, work, s, stop in at_work(("busy",))
-                if not stop and home(r["cwd"], p) not in {mine_at, *taken}]
+    chatting = [(at, work, s) for r, work, s, stop in at_work(("busy",))
+                if not stop and (at := home(r["cwd"], p)) != mine_at
+                and (ownwork.asked(r.get("sessionId")) if s in p.pie else at not in taken)]
     slices = {s for _, _, s in chatting if s in p.pie}
     turn = by_turn(standing({mine, *slices})) if mine in p.pie and slices else []
     order = [*p.ladder, *turn]
@@ -232,13 +223,26 @@ def kept_for(root, mine, open_repos):
     return [name(at) for at in sorted(first, key=first.get)]
 
 
+def _qwen_at():
+    """The repos where Qwen is on a task now: one that it has neither finished nor asked about."""
+    return [root for root, q in cli._open_tasks()
+            if not any((Path(q["worktree"]) / ".mates" / f).exists() for f in cli.PROTOCOL)]
+
+
 def refusal(root):
     """Why Qwen gets no new task from the chat of `root` now, or None: its own work may not go on,
-    or its slice is over its share while another repo's task shares the one model."""
+    or the one model is at a task of another slice, further under its share, and would slow down."""
     work = ownwork.mine(root)
     if not work:
         return None
     mine, stop = place(work, root)
-    busy = [t for t in cli._open_qwen_tasks() if t.rpartition(":")[0] != Path(root).name]
-    why = stop or (held(mine) if mine and busy else None)
+    why, p = stop, plan()
+    if not stop and mine in p.pie:
+        there = {home(r, p) for r in _qwen_at()}
+        table = standing({mine, *(s for _, _, s, halt in at_work()
+                                  if s in p.pie and s.folder in there and not halt)})
+        (used, share), first = table[mine], by_turn(table)[0]
+        if first != mine and used > share:
+            why = (f"{label(mine)} used {used:.0f}% of what it and the slices with a Qwen task did "
+                   f"in the last day, its share is {share:.0f}%; {label(first)} comes first")
     return why and f"this chat chose its work itself ({work['what']}): {why}"

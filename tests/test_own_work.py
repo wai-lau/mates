@@ -3,6 +3,7 @@ typed in the chat or passed on by the CEO with her words, is never held back."""
 
 # ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
 import json
+import time
 
 import pytest
 
@@ -51,17 +52,21 @@ def _low(w, monkeypatch, maximum=4, rows=()):
 
 def test_what_wai_asked_for_is_never_held_back(two, monkeypatch):
     s = _low(two, monkeypatch, 1)
-    assert (s["followers"], s["kept"], s["over_share"]) == (1, [], None)
+    assert (s["followers"], s["kept"]) == (1, [])
 
 
 def test_self_chosen_work_follows_the_shares(two, monkeypatch, capsys):
     rc, out, _ = _run(capsys, "own", "tidy the docs")
     assert rc == 0 and "tidy the docs" in out
+    s = _low(two, monkeypatch, 1)  # low is over its share: 70% used, 25% its part
+    assert (s["followers"], s["kept"]) == (1, [])  # top is at work and has asked for none
+    ownwork.asks(two.sid("top"))
     s = _low(two, monkeypatch, 1)
-    assert (s["followers"], s["kept"]) == (0, ["top"])
+    assert (s["followers"], s["kept"]) == (0, ["top"]) and "kept for top" in usage.closed_why(s)
     s = _low(two, monkeypatch, 4)
-    assert s["followers"] == 0 and "low used 70% of" in usage.closed_why(s)
-    assert "share of 25%; top comes first" in usage.closed_why(s)
+    assert (s["followers"], s["kept"]) == (3, ["top"])  # what top does not need is low's
+    two.at("top", monkeypatch)
+    assert _slots(monkeypatch, two.src / "top", 1)["followers"] == 1  # low's asking holds no one
 
 
 @pytest.mark.parametrize("queued", [False, True])
@@ -78,11 +83,12 @@ def test_self_chosen_work_follows_the_shares(two, monkeypatch, capsys):
 def test_only_her_own_message_ends_it(two, monkeypatch, capsys, queued, text, origin, hers):
     _get(two, "low", "an older request", HUMAN)
     _run(capsys, "own", "tidy the docs")
-    assert _low(two, monkeypatch)["followers"] == 0
+    ownwork.asks(two.sid("top"))
+    assert _low(two, monkeypatch)["followers"] == 3
     _get(two, "low", text, origin, queued)
-    assert _low(two, monkeypatch)["followers"] == (4 if hers else 0)
+    assert _low(two, monkeypatch)["followers"] == (4 if hers else 3)
     two.say("low", "Working on.")
-    assert _low(two, monkeypatch)["followers"] == (4 if hers else 0)  # and it stays so
+    assert _low(two, monkeypatch)["followers"] == (4 if hers else 3)  # and it stays so
 
 
 def test_the_ceo_is_told_the_words_that_let_it_go_on():
@@ -125,7 +131,7 @@ def test_followers_says_which_kind_of_work_its_number_is_for(two, monkeypatch, c
     assert rc == 0 and "mates own" in out
     _run(capsys, "own", "tidy the docs")
     rc, out, _ = _run(capsys, "followers")
-    assert rc == 1 and "chose itself: tidy the docs" in out
+    assert rc == 0 and "chose itself: tidy the docs" in out
 
 
 def test_the_overview_shows_self_chosen_work(two, monkeypatch, capsys):
@@ -162,3 +168,40 @@ def test_broken_or_missing_files_count_as_her_work(two, monkeypatch, capsys):
     _run(capsys, "own", "tidy the docs")
     two.say("low").unlink()
     assert _low(two, monkeypatch)["followers"] == 4
+
+
+# --- asking for a follower ------------------------------------------------------------------
+
+def _start(capsys):
+    return _run(capsys, "log-route", "claude-subagent", "tidy, haiku", "spare", "--why", "design",
+                "--outcome", "started", "--model", "haiku")
+
+
+def test_a_chat_asks_for_a_follower_until_it_starts_one(two, monkeypatch, capsys):
+    now, sid = time.time(), two.sid("top")
+    two.at("top", monkeypatch)
+    monkeypatch.setattr(cli, "_lead_root", lambda: str(two.src / "top"))
+    assert not ownwork.asked(sid)
+    assert _run(capsys, "followers")[0] == 0 and ownwork.asked(sid)
+    assert ownwork.asked(sid, now + ownwork.ASKED_S - 60)
+    assert not ownwork.asked(sid, now + ownwork.ASKED_S + 60)
+    assert _start(capsys)[0] == 0 and not ownwork.asked(sid)
+    monkeypatch.setattr(usage, "closed_why", lambda h: "every slot taken")
+    assert _start(capsys)[0] == 1 and ownwork.asked(sid)  # refused: it still wants one
+    _run(capsys, "own", "--done")
+    assert not ownwork.asked(sid)
+    _run(capsys, "followers")
+    assert not ownwork.asked(sid)  # her work needs no asking: its slot is kept anyway
+
+
+def test_a_slot_waits_for_a_chat_that_can_take_it_now(two, monkeypatch, capsys):
+    _run(capsys, "own", "tidy the docs")
+    ownwork.asks(two.sid("top"))
+    assert _low(two, monkeypatch, rows=[two.src / "top"])["kept"] == ["top"]  # it wants a second
+    two.chat("top", status="shell")  # its turn is over, only a background job runs
+    assert _low(two, monkeypatch)["kept"] == []
+
+
+def test_the_rules_name_how_long_a_slot_waits():
+    for name in ("ceo.md", "lead.md"):
+        assert f"for {ownwork.ASKED_S // 60} minutes" in (cli.HERE / name).read_text()

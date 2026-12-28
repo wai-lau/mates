@@ -454,11 +454,18 @@ there (`ceo.py:refuse`).
   `mates followers`, a new Qwen task (`roomguard.py`) and the watch say to stop.
 - **Shares** count what the slices themselves used of the last day's Claude tokens, subagents
   included, priced so that models compare (`pie.py:spent`): `ownwork.py` keeps the times a chat did
-  work of its own. A slice with nobody at work leaves its part to the others in proportion.
+  work of its own. A share only settles who goes first when two slices want the same room, and never
+  leaves room unused (owner rule, 2026-12-28): a slice may go over it while no other one waits.
 - **Claude followers**: for a chat on its own work, `panes.py:follower_slots` keeps a slot for each
-  chat in a turn with no follower open that comes first: on her work, before it on the ladder, or
-  further under its share (`pie.py:kept_for`). A slice over its share gets none while another one is
-  at work (`pie.py:held`), nor a new Qwen task while another repo has one open.
+  chat in a turn that comes first (`pie.py:kept_for`): one on her work or before it on the ladder
+  with no follower open, or one on a slice further under its share that has asked for a follower.
+  `mates followers` and a refused start are the ask (`ownwork.py:asks`, a file per chat); it counts
+  for 20 minutes or until that chat starts one. Being at work alone does not count: on 2026-12-28
+  one chat was refused followers for another that only waited for a background job. Half of the 197
+  followers logged so far were done in 19 minutes, so a refused chat mostly gets the next slot.
+- **Qwen**: a slice over its share gets no new Qwen task while Qwen is on one of a slice further
+  under (`pie.py:refusal`): one sent by a chat on work of its own, with neither `done.md` nor
+  `question.md` written, as the model is free then.
 - **Room for more** (`room.py`): the watch says so when no chat is on work of its own (again after
   an hour), or when some is and the machine sits idle (again after 3 hours), and names whose turn
   in the pie it is. Idle means under 50% of the cores in use over the last 10 minutes or so, or the
@@ -1274,8 +1281,8 @@ an accepted `claude-self` row without `--checked`, unless its `--why` is `look-o
 "none: <why>"` says nothing could be checked. A follower's start is refused, with nothing logged,
 when no slot is free (`panes.py:_refuse_follower_start`: `usage.py:closed_why` of
 `follower_slots`, so followers off, day 1, a full window, or every slot taken by open starts in
-any repo; for work the chat chose itself also a slot kept for a chat that comes first, or this
-project over its share of the usage: [the CEO session](#the-ceo-session)); the message names why
+any repo; for work the chat chose itself also a slot kept for a chat that comes first:
+[the CEO session](#the-ceo-session)); the message names why
 and says to give the work to Qwen or do it itself. Every log-route line adds the lead's cost
 fields counted over every assistant message since this repo's last log line that measured the
 lead's tokens (`logrec.py:last_ts`: `lead_tokens` is a number, 0 included), or since the session
@@ -1444,8 +1451,8 @@ at once; 2 open: warrz 1 (6710e3362ea9), spire 1 (754caf048160))"); it never goe
 `usage.py:headroom` stays a pure function of the usage data. `mates followers` exits 0 when at
 least one more may start, 1 otherwise. On 12-07, 8 followers were open across three repos against a
 max of 4, because each lead counted only its own. A chat on work it chose itself leaves a slot for
-each chat that comes first, and gets none while its slice of the pie is over its share; what Wai
-asked for is not limited so ([the CEO session](#the-ceo-session)).
+each chat that comes first; what Wai asked for is not limited so
+([the CEO session](#the-ceo-session)).
 
 When none may start, the line opens with "off" and why, never "on" or "endgame"
 (`usage.py:closed_why`): "off (every slot taken: <open list>)" when the switch

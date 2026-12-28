@@ -188,8 +188,8 @@ def closed_why(h):
         return h["why"]
     if h.get("followers"):
         return None
-    if h.get("stop") or h.get("over_share"):
-        return h.get("stop") or h["over_share"]
+    if h.get("stop"):
+        return h["stop"]
     if h.get("on"):
         if h.get("kept") and not any(h.get("open", {}).values()):
             return f"no slot for this work: {_kept(h)[2:]}"

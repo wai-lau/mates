@@ -22,6 +22,7 @@ KEEP_S = 30 * 86400
 WHAT_MAX = 120
 EVENT_MIN = 12    # characters: a word such as "crash" says nothing that can be checked
 GOES_ON = "Your own work goes on."  # as ceo.md has it
+ASKED_S = 20 * 60  # as ceo.md and lead.md have it; half of 197 followers were done in 19 minutes
 SPANS = "spans.list"
 SPANS_S = 3 * 86400
 
@@ -55,6 +56,24 @@ def done(sid, at=None):
         pass
     with contextlib.suppress(OSError):
         path.unlink(missing_ok=True)
+    asks(sid, False)
+
+
+def asks(sid, wants=True):
+    """Chat `sid` asks for a follower for its own work, or (`wants` False) has it now."""
+    f = folder() / f"{sid}.ask"
+    with contextlib.suppress(OSError):
+        if wants:
+            f.touch()
+        else:
+            f.unlink(missing_ok=True)
+
+
+def asked(sid, now=None):
+    """Whether chat `sid` asked for a follower in the last ASKED_S and has not started one since."""
+    with contextlib.suppress(OSError):
+        return (now or time.time()) - (folder() / f"{sid}.ask").stat().st_mtime < ASKED_S
+    return False
 
 
 def _rows():

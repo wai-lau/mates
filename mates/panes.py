@@ -270,8 +270,7 @@ def follower_slots(h, now=None, root=None):
     `followers` what is left of it, never below 0 (the retro for 12-07: 8 followers were open
     across three repos against a max of 4, as each lead counted only its own). For repo `root`,
     while its chat does work it chose itself (`own`, ownwork.py), `kept` names the projects a slot
-    is kept for, `over_share` says why it gets none when over its share, and `stop` why that work
-    may not go on at all (pie.py)."""
+    is kept for, and `stop` says why that work may not go on at all (pie.py)."""
     now = time.time() if now is None else now
     rows = logrec.open_followers(_records() or [], since=now - FOLLOWER_START_MAX_AGE_S)
     ids = {}
@@ -285,8 +284,7 @@ def follower_slots(h, now=None, root=None):
         mine, h["stop"] = pie.place(work, root) if work else (None, None)
         h["kept"] = pie.kept_for(root, mine, {r.get("repo") or "/" for r in rows}) if work else []
         h["followers"] = max(0, h["max"] - len(rows) - len(h["kept"]))
-        h["over_share"] = pie.held(mine) if work and not h["stop"] and h["followers"] else None
-        if h["stop"] or h["over_share"]:
+        if h["stop"]:
             h["followers"] = 0
     return h
 
@@ -299,6 +297,8 @@ def _refuse_follower_start(model, root):
                 "sonnet or opus); nothing logged")
     slots = follower_slots(usage.read(), root=root)
     why = usage.closed_why(slots)
+    if slots.get("own"):
+        ownwork.asks(os.environ.get("CLAUDE_CODE_SESSION_ID"), why is not None)
     if why is not None:
         # only when open starts hold the slots does closing a finished one help
         stale = followerlog.stale_starts(_records() or []) if slots.get("on") else ""

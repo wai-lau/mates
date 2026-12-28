@@ -159,6 +159,9 @@ def test_a_slot_is_kept_for_her_work_then_the_ladder_then_the_slice_whose_turn_i
     assert kept("app") == ["misc", "notes"]
     four.own("app", "small fixes", "bugs")
     four.own("game", "new idea", "new")
+    assert kept("tools") == ["misc", "notes"]  # nobody on the pie has asked
+    for f in ("app", "game", "tools"):
+        ownwork.asks(four.sid(f))
     assert kept("tools") == ["misc", "notes", "app", "game"]  # tools used most for its weight
     assert kept("app") == ["misc", "notes"]
     assert _slots(monkeypatch, four.src / "app", 9, [four.src / "misc"])["kept"] == ["notes"]
@@ -182,16 +185,9 @@ def test_an_unused_slice_goes_to_the_others_by_weight(four, monkeypatch):
     assert {pie.label(s): v for s, v in pie.standing().items()} == {
         "app:bugs": (0, 60), "tools": (75, 30), "game:new": (25, 10)}
     assert [pie.label(s) for s in pie.by_turn(pie.standing())] == ["app:bugs", "game:new", "tools"]
-    four.own("tools", "tidy")
-    four.own("game", "new idea", "new")
     tools, new = pie.Slice(str(four.src / "tools")), pie.Slice(str(four.src / "game"), "new")
-    # app:bugs has nobody at work: tools has 75% of the two and used 75%
-    assert pie.held(tools) is None and pie.held(new) is None
-    _spent(monkeypatch, four, tools=80, new=20)
-    assert "tools used 80%" in pie.held(tools) and "a share of 75%; game:new" in pie.held(tools)
-    assert pie.held(new) is None
-    ownwork.done(four.sid("game"))
-    assert pie.held(tools) is None  # alone it takes all
+    # app:bugs wants nothing: tools has 75% of the two and used 75%
+    assert pie.standing({tools, new}) == {tools: (75, 75), new: (25, 25)}
 
 
 def test_a_share_counts_only_what_the_slice_used_itself(four, monkeypatch, capsys):
@@ -239,16 +235,49 @@ def test_qwen_gets_no_new_task_for_work_that_should_wait(four, monkeypatch, caps
     _spent(monkeypatch, four, tools=9, new=1)
     four.own("game", "new idea", "new")
     four.own("tools", "tidy")
-    busy = ["game:1"]
-    monkeypatch.setattr(cli, "_open_qwen_tasks", lambda: busy)
+    note = four.src / "game" / "wt" / ".mates" / "done.md"
+    note.parent.mkdir(parents=True)
+    busy = [(str(four.src / "game"), {"n": 1, "worktree": str(note.parents[1])})]
+    monkeypatch.setattr(cli, "_open_tasks", lambda: busy)
     with pytest.raises(SystemExit):
         roomguard.load_guard(root, None, "send")
-    assert "tools used 90%" in capsys.readouterr().err
-    busy[:] = ["tools:1"]
+    err = capsys.readouterr().err
+    assert "tools used 90%" in err and "its share is 75%; game:new comes first" in err
+    for used in ({"tools": 75, "new": 25}, {"tools": 60, "new": 40}):
+        _spent(monkeypatch, four, **used)
+        roomguard.load_guard(root, None, "send")  # not over its share of the two
+    _spent(monkeypatch, four, tools=9, new=1)
+    for name in ("done.md", "question.md"):
+        note.with_name(name).write_text("x")
+        roomguard.load_guard(root, None, "send")  # Qwen is done there: the model is free
+        note.with_name(name).unlink()
+    busy[:] = [(root, busy[0][1])]
+    _spent(monkeypatch, four, tools=2.76)  # as a share of itself 100.00000000000001%
     roomguard.load_guard(root, None, "send")  # nobody else wants the model
+    busy[:] = [(str(four.src / "misc"), busy[0][1])]
+    _spent(monkeypatch, four, tools=9, new=1)
+    roomguard.load_guard(root, None, "send")  # game is at work, but not with Qwen
+    busy += [(str(four.src / f), busy[0][1]) for f in ("game", "app")]
+    four.own("app", "small fixes", "bugs")
+    _spent(monkeypatch, four, tools=29, new=20, bugs=51)
+    roomguard.load_guard(root, None, "send")  # under its share, though app:bugs is further under
+    _spent(monkeypatch, four, tools=9, new=1)
     four.usage(used=60)
+    capsys.readouterr()
     with pytest.raises(SystemExit):
         roomguard.load_guard(root, None, "add")
+    assert "pace line" in capsys.readouterr().err
     roomguard.load_guard(root, None, "answer")  # an open task gets its answer
     ownwork.done(four.sid("tools"))
     roomguard.load_guard(root, None, "send")
+
+
+def test_a_step_of_the_ladder_gets_qwen_whatever_the_shares(four, monkeypatch):
+    four.own("app", "fix the 502", "users", EVENT)
+    four.own("game", "new idea", "new")
+    four.at("app", monkeypatch)
+    monkeypatch.setattr(pie, "_qwen_at", lambda: [str(four.src / "game")])
+    _spent(monkeypatch, four, bugs=9, new=1)
+    assert pie.refusal(str(four.src / "app")) is None
+    monkeypatch.setattr(pie, "STEP_S", -1)
+    assert "name what you see of it now" in pie.refusal(str(four.src / "app"))

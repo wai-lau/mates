@@ -4,11 +4,11 @@ asked, and the CEO spends nothing while there is nothing to say.
 
 News: a chat finished a turn (with the start of what it said), a new item waits on the owner, a
 chat has worked a long time without a word or only waits in a loop that may never end (jobs.py),
-work a chat chose itself is over its share of the pie, may not go on or claims a step of the
-ladder (pie.py), a chat ended, a chat waits for the owner in its pane, there is room for work
-from the pie while she is away (room.py). A chat that ended or waits ends the wait at once; the
-rest are gathered for `--every` minutes, so a busy hour is a few wakes and not one per reply.
-What was reported is saved, so nothing is lost between two waits."""
+work a chat chose itself may not go on or claims a step of the ladder (pie.py), a chat ended, a
+chat waits for the owner in its pane, there is room for work from the pie while she is away
+(room.py). A chat that ended or waits ends the wait at once; the rest are gathered for `--every`
+minutes, so a busy hour is a few wakes and not one per reply. What was reported is saved, so
+nothing is lost between two waits."""
 import json
 import os
 import time
@@ -151,8 +151,8 @@ def _merged(seen, snap, keep=()):
 
 def _own_work(now):
     """{what was told: news line} on the work the chats chose themselves, each told once in a while:
-    what may not go on, a slice over its share, a step of the ladder that a chat has claimed (it is
-    not held back by the pace line, so the CEO checks its event), and room for more (room.py)."""
+    what may not go on, a step of the ladder that a chat has claimed (it is not held back by the
+    pace line, so the CEO checks its event), and room for more (room.py)."""
     told, out = chats._read_json(_file("ceo-over.json")), {}
     for r, work, mine, stop in pie.at_work():
         if not work:
@@ -166,8 +166,6 @@ def _own_work(now):
             out[f"step {r.get('sessionId')} {work['since']}"] = (
                 f"{who} is on {pie.label(mine)}, a step of the ladder. Its event, to check: "
                 f"{event}")
-        elif mine and (over := pie.held(mine, now)):
-            out[f"over {pie.label(mine)}"] = f"{who} is over its share: {over}. {doing}"
     out = {k: v for k, v in out.items() if now - told.get(k, 0) >= OVER_AGAIN_S
            and not (k.startswith("step ") and k in told)}
     recent = {k for k, s in (("room", ROOM_AGAIN_S), ("idle", OVER_AGAIN_S))

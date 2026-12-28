@@ -115,8 +115,11 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Such work goes on only while usage is under the followers' pace line, and by the weights of her
   pie (`mates priority`). When `mates followers` says it "may not go on now", finish the step,
   commit and stop: "keep working" below is for what she asked for. "Kept for <project>" means a
-  slot is held for a chat that comes first; "used N% ... against a share" that another slice comes
-  first: go on alone.
+  slot is held for a chat that comes first; "used N% ..., its share is M%" that Qwen is on the
+  task of a slice that comes first: go on alone. A share never leaves room unused (owner rule,
+  2026-12-28): over it you go on while no other slice waits. `mates followers` is how your own work
+  asks for a slot: run it when you have a piece for a follower. The slot is then kept for 20 minutes
+  from slices further over their share; told there is none, ask again at your next piece.
 - Trouble that people who use a product feel now, seen in something outside the chats (a log line,
   an alert, a user's report), goes before the pie and past the pace line, where her ladder has a
   step for it: `mates own "<what>" --event "<that line, alert or report>"`. Fix that and no more.

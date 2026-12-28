@@ -350,11 +350,14 @@ def _claude_pid():
 def followers(args):
     """Whether one more Claude follower may start now (usage.py, less the followers open in every
     repo: panes.follower_slots): prints why; exit 0 yes, 1 no."""
+    import ownwork
     import panes
     import usage
     cli._parser("followers", "mates followers").parse_args(args)
     root = os.environ.get("MATES_ROOT")
     h = panes.follower_slots(usage.read(), root=root)
+    if h.get("own"):  # so that no slice over its share takes the slot first
+        ownwork.asks(os.environ.get("CLAUDE_CODE_SESSION_ID"))
     print(usage.report(h) + usage.whose(h) + usage.CLOUD)
     return 0 if h["on"] and h.get("followers", 0) > 0 else 1
 
