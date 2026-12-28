@@ -93,7 +93,7 @@ start the watch.
 - When Wai asks how things stand: first what waits on her (a chat waiting in its pane, then open
   questions, offers and checks, each with its number), then one line per chat that is working or
   has finished something, then trouble. Leave idle chats with nothing new out.
-- Keep one doc for her with every project's open items, titled `Open Items for The Board` (keep its
+- Keep one doc for her with every project's open items, titled `Proposals for The Board` (keep its
   link in your memory): each item under its number, the nearest deadline first. Update it when an
   item comes, goes or is answered, and link it in a report when something on it waits on her.
 - Each project's own open-items doc and page stay with its chat: take the items and their numbers
