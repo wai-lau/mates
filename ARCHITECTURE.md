@@ -53,40 +53,48 @@ Everything mates does runs in one of four places.
 | Runtime build sandbox | `mates/runtime.py:_build` | `.mates/runtime.sh` | the script, the lockfiles it names (read from a commit), the runtime folder it fills, `/usr`, `uv` | the egress proxy |
 
 Each sandbox starts with `--unshare-all` (its own empty network, process and
-user namespaces), `--clearenv` (no environment) and an empty tmpfs `/home`.
+user namespaces), `--clearenv` (no environment) and an empty tmpfs `/home`. In the two
+charts below everything outside a box, but for the registries, runs as Wai. The Qwen sandbox:
 
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false},
   "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
 flowchart TD
-    subgraph wai["Runs as Wai, no sandbox"]
-        lead["Lead: Claude Code"]
-        cli["mates commands"]
-        repo[("Lead repo and its git")]
-        relayout["qwen-relay out"]
-        relayclip["qwen-relay clip"]
-        relayegress["qwen-relay egress"]
-        ollama["Private Ollama server"]
-    end
+    cli["mates commands"]
     subgraph qs["Qwen sandbox"]
         oc["OpenCode with Qwen"]
         wt[("Worktree, read-write")]
     end
+    relayout["qwen-relay out"]
+    relayclip["qwen-relay clip"]
+    ollama["Private Ollama server"]
+    clip["Clipboard"]
+    cli -- "paste through tmux" --> oc
+    oc --> wt
+    wt -- "snapshot, verified" --> cli
+    oc -- "chat API only" --> relayout --> ollama
+    oc -- "text, write-only" --> relayclip --> clip
+```
+
+The other two sandboxes hold no model. A check has no way out at all; a runtime build reaches only
+the package registries:
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false},
+  "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
+flowchart TD
+    cli["mates commands"]
+    repo[("Lead repo and its git")]
     subgraph cs["Check sandbox"]
         chk["Check command on a snapshot copy"]
     end
     subgraph bs["Runtime build sandbox"]
         build["runtime.sh and its lockfiles"]
     end
+    relayegress["qwen-relay egress"]
     reg(("Package registries"))
-    lead --> cli
-    cli -- "paste through tmux" --> oc
-    oc --> wt
-    oc -- "chat API only" --> relayout --> ollama
-    oc -- "text, write-only" --> relayclip
-    wt -- "snapshot, verified" --> cli
+    cli -- "merge" --> repo
     cli -- "unpacked snapshot" --> chk
-    cli --> repo
     repo -- "files from a commit" --> build
     build -- "HTTPS on port 443" --> relayegress --> reg
 ```
