@@ -1,4 +1,5 @@
 import os
+import pathlib
 import pwd
 import shlex
 import shutil
@@ -104,10 +105,15 @@ def test_build_runs_at_its_final_path(tmp_path, private_dir):
 def test_build_sees_no_home_and_no_lead_checkout(tmp_path, private_dir):
     home = pwd.getpwuid(os.getuid()).pw_dir
     r = tmp_path / "repo"
-    _, d = _built(tmp_path, private_dir, f'ls -A /home > "$MATES_RUNTIME/home"\n'
-                  f'for p in {shlex.quote(home)} {shlex.quote(str(r))}; do [ -e "$p" ] && echo "$p" >> "$MATES_RUNTIME/seen"; done; true\n')
-    assert (d / "home").read_text().split() == ["build"]
-    assert not (d / "seen").exists()
+    _, d = _built(tmp_path, private_dir, 'touch "$MATES_RUNTIME/seen"\n'
+                  f'timeout 5 find /home {shlex.quote(home)} {shlex.quote(str(r))} '
+                  '-path "$MATES_RUNTIME" -prune -o -print 2>/dev/null '
+                  '| head -50 > "$MATES_RUNTIME/seen"; true\n')
+    # The runtime's own folder can lie in the home folder (a machine without /run/user): then the
+    # empty folders that lead to it are there, and nothing else.
+    seen = {pathlib.Path(p) for p in (d / "seen").read_text().splitlines()}
+    assert pathlib.Path("/home/build") in seen
+    assert seen <= {pathlib.Path("/home"), pathlib.Path("/home/build"), *d.parents}
 
 def test_build_env_has_no_tokens(tmp_path, private_dir, monkeypatch):
     monkeypatch.setenv("GH_TOKEN", "sekrit-token")
