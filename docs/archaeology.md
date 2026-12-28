@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-28 | Work the chats choose themselves may be refactoring, docs, bug fixes and small improvements, also where the owner notices them; only a major rework asks first. It replaces the limit to changes nobody would notice. | Usage was well under the pace line while the chats found too little they were allowed to do. |
 | 2026-12-27 | Heavy work (simulations, fits, long test suites) runs on cloud machines by default, as much of it as can. What needs secrets, private data, the graphics cards or the live servers stays here. | The machines are free with the plan, and only their agents' tokens count as usage. |
 | 2026-12-27 | A chat of over 250,000 tokens is shortened to a summary after about 50 minutes idle, except while it works, asks something, or has words in its input box. One that only waits for a background job is shortened too. | After an hour idle its next message sends the whole conversation again, at up to $3; such restarts were 18% of three days of usage. |
 | 2026-12-27 | OpenCode's headless server, `qwen serve` and `qwen attach` are gone. Plain `qwen` stays. | The phone page they were built for was removed on 2026-12-26. |

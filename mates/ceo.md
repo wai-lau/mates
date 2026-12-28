@@ -77,10 +77,11 @@ start the watch.
   machine is short. A box stands idle: ask the chat it belongs to for its next heavy job, hers
   first, then by the pie. A heavy job runs here that could run there: ask its chat to move the next
   part. A box Wai uses herself is not yours to fill unless she says so.
-- Such work stays small and safe: what tests hold and she would not notice. Where she has allowed it
-  for a project, its small bug fixes may also ship unasked when people do notice them, if a ticket
-  names the bug and tests hold the fix; new features and changed behaviour still ask (owner rule,
-  2026-12-27).
+- Such work is anything short of a major rework: refactors, docs, bug fixes and small improvements,
+  also where she notices them (owner rule, 2026-12-28; it replaces the limit to what she would not
+  notice). A major rework asks her first. As for any work, tests hold each change, and what is hers
+  stays hers: what cannot be undone, money, data or access, other people, releases, force-pushes,
+  permissions and her rules.
 - Followers (subagents) and new Qwen tasks follow the order by themselves: a slot is kept for each
   working chat that comes first and has none open, a slice over its share waits while another one is
   at work, and past the pace line the pie gets none.

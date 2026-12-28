@@ -1399,8 +1399,8 @@ too: both leads sent Qwen nothing from 11-19 13:20 to 11-20 01:30.
 
 In the endgame, the last 3 hours before the weekly reset, `mates followers`
 says "endgame". There is no pace line then: what is left of the week is spent at
-will on low-risk, productive work the lead may propose itself (refactors the
-tests hold, documentation, file splits, tests), with model cost counted low,
+will on productive work the lead may choose itself (anything short of a major
+rework; owner rule, 2026-12-28), with model cost counted low,
 until the week reaches 99.5 % (`TOP`; the last half percent is kept for the
 auto-fixer) or the 5-hour window fills. Every task goes to Claude subagents then
 (`send` refuses: "turbo mode"). The lead runs that work in parallel

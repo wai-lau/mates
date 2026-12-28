@@ -108,6 +108,10 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   nobody asked for (spare usage, an idle wait, your own endgame ideas, what the CEO hands you from
   the pie) needs `mates own "<what>"` before you start; in doubt it is hers, so leave it out. When
   that command refuses, do not start the work.
+- Work of your own is anything short of a major rework: refactors, docs, bug fixes and small
+  improvements, also where Wai notices them (owner rule, 2026-12-28). A major rework asks her first.
+  As for any work, tests hold each change, and what is hers stays hers: what cannot be undone,
+  money, data or access, other people's repos, releases, force-pushes, permissions and her rules.
 - Such work goes on only while usage is under the followers' pace line, and by the weights of her
   pie (`mates priority`). When `mates followers` says it "may not go on now", finish the step,
   commit and stop: "keep working" below is for what she asked for. "Kept for <project>" means a
@@ -157,10 +161,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   So this is turbo mode: while followers are on, every task goes to Claude subagents,
   none to Qwen (`mates send` refuses), and open Qwen tasks are handed over: `mates
   discard N --share P`, then a subagent finishes from Qwen's diff. Real work only, and
-  you may propose it yourself without asking Wai, as long as it is low-risk and productive:
-  refactoring that tests hold, documentation brought up to date, files split under the
-  line limit, tests for untested code. Nothing that changes behaviour Wai would notice,
-  needs her decision, or reaches outside the repo. Run followers in parallel up to the
+  you may choose it yourself without asking Wai, within the limit for work of your own
+  above. Run followers in parallel up to the
   number `mates followers` gives, pick the model by
   quality and speed (sonnet or opus where they beat haiku). No make-work; when it says
   off (the week at 99.5%, the last half percent kept for the auto-fixer, or the 5-hour window
