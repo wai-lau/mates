@@ -20,6 +20,7 @@ EVERY = 100_000  # tokens written per reminder
 LIMIT_S = 2
 MAX_READ = 64 << 20  # more than this since the last prompt is skipped, not read
 LOG_TAIL = 256 << 10  # the repo's last entry is looked for in this much of the log
+TOLD = "told.jsonl"  # each reminder given, next to the counts
 KEEP_S = 30 * 86400  # the count of a conversation not used for this long goes
 
 
@@ -120,6 +121,8 @@ def remind(hook, root, log):
     _save(path, {**st, "at": at + len(chunk)})
     if not due:
         return None
+    with open(path.parent / TOLD, "a") as f:  # the retro tells a missed one from an ignored one
+        f.write(json.dumps({"at": time.time(), "repo": root, "tokens": st["tokens"]}) + "\n")
     return (f"[mates] You have written {st['tokens'] // 1000}k tokens since this project's last "
             'log entry. Log each piece of work that is done: `mates log-route claude-self "<what>" '
             '"<why it did not go to Qwen>" --why <choice>`. The nightly review sees only the log. '

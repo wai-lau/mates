@@ -68,6 +68,8 @@ Rows with route `pane` are events, not attempts:
 A section "Stretches with no log row" may follow: each line is a stretch in which a lead logged
 nothing, with the minutes it was active and the tokens it wrote. Judge it by those, not by the
 hours: a few minutes of work in a long stretch is no lapse.
+"reminded to log at" says when the lead was told to log its work (once per 100,000 tokens, counted
+from the first prompt after its chat started): a long stretch with a reminder in it was ignored.
 
 `qwen_share` (when a task ends): the share, 0-100, of the task Qwen completed, each
 part weighed by difficulty (merge logs 100). Judge Qwen by it, not by the outcome alone.

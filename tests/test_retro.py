@@ -9,6 +9,7 @@ import pytest
 
 import fsutil
 import retro
+import retrogaps
 import session
 from test_retro_cmd import Retro
 
@@ -356,6 +357,33 @@ def test_a_gap_with_a_restart_in_it_says_so(rt, tmp_path, monkeypatch):
     assert rt.run("--date", "2026-11-19")[0] == 0
     assert ("widget: no log rows 02:00-14:00 (12.0 h), in which the lead was active for 1 min and "
             "wrote 8k tokens; the machine restarted at 05:30") in rt.calls()[0]["stdin"]
+
+
+def test_a_gap_says_when_the_lead_was_reminded_to_log(rt, tmp_path, monkeypatch):
+    repo = "/home/x/src/widget"
+    rt.line("2026-11-19", repo=repo, ts="2026-11-19T02:00:00Z")
+    rt.line("2026-11-19", repo=repo, ts="2026-11-19T14:00:00Z")
+    monkeypatch.setattr(session, "STATE_DIR", tmp_path / "mates" / "states")
+    told = tmp_path / "mates" / "log-remind" / "told.jsonl"
+    told.parent.mkdir(parents=True)
+    rows = [(repo, "05:10"), (repo, "15:00"), ("/home/x/src/other", "06:00")]
+    told.write_text("broken\n" + "".join(json.dumps({
+        "at": retrogaps._stamp(f"2026-11-19T{hm}:00Z"), "repo": r, "tokens": 1}) + "\n"
+        for r, hm in rows))
+    _transcript(tmp_path, monkeypatch, repo, ["2026-11-19T05:00:00.000Z"], 8000)
+    assert rt.run("--date", "2026-11-19")[0] == 0
+    line = next(x for x in rt.calls()[0]["stdin"].splitlines() if "no log rows 02:00" in x)
+    assert line.endswith("wrote 8k tokens; reminded to log at 05:10")
+
+
+def test_the_ceo_chat_has_no_gap(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    top, app = Path.home() / "src", Path.home() / "src" / "app"
+    monkeypatch.setattr(retrogaps, "_lead_repos", lambda: {str(top): "sid", str(app): "sid"})
+    monkeypatch.setattr(retrogaps, "_lead_work", lambda *_: [
+        (retrogaps._stamp("2026-11-19T05:00:00Z"), 9000)])
+    (line,) = retrogaps.gap_lines([], "2026-11-19")
+    assert line.startswith("app: ")
 
 
 def test_an_open_session_that_did_next_to_nothing_is_no_gap(rt, tmp_path, monkeypatch):

@@ -171,3 +171,12 @@ def test_a_slow_read_ends_in_silence(lead, monkeypatch, capsys):
 
 def test_the_command_survives_a_path_with_a_space():
     assert shlex.split(logremind.command("/a b/logremind.py"))[1] == "/a b/logremind.py"
+
+
+def test_each_reminder_is_kept_for_the_retro(lead):
+    lead.write(101_000, T0)
+    assert "101k tokens" in lead.prompt() and lead.prompt() == ""
+    (row,) = (lead.log.parent / "log-remind" / logremind.TOLD).read_text().splitlines()
+    row = json.loads(row)
+    assert (row["repo"], row["tokens"]) == (lead.root, 101_000)
+    assert abs(row["at"] - time.time()) < 60

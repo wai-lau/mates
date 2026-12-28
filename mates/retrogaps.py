@@ -5,6 +5,7 @@ import json
 import time
 from pathlib import Path
 
+import logremind
 import session
 from logrec import AUTO_EVENTS
 
@@ -65,6 +66,23 @@ def _lead_repos():
     return roots
 
 
+def _reminders(repo, a, b):
+    """When the lead of `repo` was reminded to log its work (logremind.py) between `a` and `b`."""
+    out = []
+    try:
+        lines = (session.STATE_DIR.parent / "log-remind" / logremind.TOLD).read_text().splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            r = json.loads(line)
+            if r["repo"] == repo and a < r["at"] < b:
+                out.append(r["at"])
+        except (ValueError, KeyError, TypeError):
+            continue
+    return out
+
+
 def gap_lines(lines, day=None):
     """One line per stretch over GAP_HOURS between two log rows of a repo (same day) in which the
     repo's lead wrote at least IDLE_TOKENS: the lead worked and logged nothing. Each line says how
@@ -72,7 +90,8 @@ def gap_lines(lines, day=None):
     (UTC), the stretches from the day's start to the first row and from the last row to its end
     count too, and so does every repo with mates state but no row that day. Rows mates writes by
     itself (a restart, an idle close, an unload) are not the lead's work; a restart is the whole
-    machine's, whichever repo's row it is."""
+    machine's, whichever repo's row it is. The CEO chat has no lines: it routes and builds nothing,
+    so it has no work to log."""
     by_repo, boots = {}, set()
     for r in lines:
         t = _stamp(r.get("ts"))
@@ -85,7 +104,7 @@ def gap_lines(lines, day=None):
         start = datetime.datetime.fromisoformat(day).replace(tzinfo=datetime.UTC).timestamp()
         edges = [start, start + 86400]
         for repo, sid in _lead_repos().items():
-            if repo not in by_repo:
+            if repo not in by_repo and Path(repo) != Path.home() / "src":
                 by_repo[repo], only[repo] = [], sid
     out = []
     for repo, rows in sorted(by_repo.items()):
@@ -108,5 +127,7 @@ def gap_lines(lines, day=None):
                            f"({(b - a) / 3600:.1f} h), in which the lead was active for "
                            f"{minutes} min and wrote {tokens / 1000:.0f}k tokens"
                            + "".join(f"; the machine restarted at {hm(t)}"
-                                     for t in sorted(boots) if a < t < b))
+                                     for t in sorted(boots) if a < t < b)
+                           + "".join(f"; reminded to log at {hm(t)}"
+                                     for t in _reminders(repo, a, b)))
     return out

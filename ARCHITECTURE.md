@@ -1317,9 +1317,10 @@ row took the whole window. `mates log` skips lines that are not JSON objects.
 A lead that writes a lot and logs nothing is reminded: `launch` puts a `UserPromptSubmit` hook in
 the `--settings` of every lead it starts (`logremind.py:settings`; not of the CEO or a chat that ran
 `mates start`). After each 100,000 output tokens since the repo's last row, `mates`' own rows aside,
-the lead's next prompt carries one line that says so. The hook reads only what the transcript gained
-since the last prompt, stops after 2 s, and on any error says nothing and exits 0, since exit code 2
-would drop the prompt.
+the lead's next prompt carries one line that says so, and `log-remind/told.jsonl` keeps when, for
+the retro. A chat counts from its first prompt with the hook. The hook reads only what the
+transcript gained since the last prompt, stops after 2 s, and on any error says nothing and exits 0,
+since exit code 2 would drop the prompt.
 
 ### Retros and lessons
 
@@ -1499,8 +1500,8 @@ For each day, `retro.py:_prompt` builds the prompt from:
   output, which Qwen's code wrote), questions are cut to the answers, and flags
   to their kind, since the paths are Qwen's choice;
 - the stretches of over 4 hours in which a lead logged nothing though it worked, each with its
-  active minutes and the tokens it wrote (`retrogaps.py:gap_lines`; under 5,000 tokens is left
-  out);
+  active minutes, the tokens it wrote and when it was reminded to log (`retrogaps.py:gap_lines`;
+  under 5,000 tokens is left out, and so is the CEO chat, which only routes);
 - where mates got in the leads' way that day: `mates feedback` lines and every refusal of a lead
   command (`feedback.py:day_rows`);
 - the briefs and answers the leads sent to Qwen that day in each logged repo,
