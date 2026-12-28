@@ -191,6 +191,8 @@ def closed_why(h):
     if h.get("stop") or h.get("over_share"):
         return h.get("stop") or h["over_share"]
     if h.get("on"):
+        if h.get("kept") and not any(h.get("open", {}).values()):
+            return f"no slot for this work: {_kept(h)[2:]}"
         return f"every slot taken: {_opened(h)}{_kept(h)}"
     if h.get("day") == 1 and not h.get("endgame"):
         return "day 1 of the week has none"

@@ -182,3 +182,11 @@ def test_tokens_why_with_a_count_warns(m, four):
     err = m.run("log-route", "claude-subagent", "done", "r", "--for", tid, "--checked", "suite",
                 "--worker-tokens", "5", "--tokens-why", "x")[2]
     assert "--tokens-why goes with" in err and "tokens_why" not in m.log()[-1]
+
+
+def test_a_slot_that_is_only_kept_is_not_called_taken():
+    """The retro for 2026-12-27: "every slot taken: none open; kept for ..." contradicts itself."""
+    h = {"on": True, "followers": 0, "max": 1, "open": {}, "kept": ["WRZ"]}
+    assert usage.closed_why(h) == "no slot for this work: kept for WRZ, which Wai puts first"
+    h["open"] = {"app": ["t1"]}
+    assert usage.closed_why(h).startswith("every slot taken: 1 open: app 1 (t1); kept for WRZ")
