@@ -11,6 +11,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -23,12 +24,16 @@ import session
 from gitsafe import GitError, git_lead
 
 KEEP_S = 7 * 86400
-START_S = 150      # seconds the start may take
+START_S = 100      # seconds `start` waits for the box's name; a later answer is still read
+GIVE_UP_S = 1800   # claude itself is stopped then
 SHOWN = 90
+MATES = Path(__file__).resolve().parent.parent
 MODEL = "haiku"  # it runs a job and reports: the cheapest does that
 ESCAPES = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|[()][A-Z0-9]|[0-9A-Za-z<=>])|\r")
 STARTED = re.compile(r"reated cloud session: *(.+)")
 ID = re.compile(r"\bsession_\w+")
+UNTRUSTED = re.compile(r"rust this (?:folder|repository)")
+GITHUB = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 
 HOW = """\
 Heavy work goes to a cloud box by default when it can run there: simulations, fits, long test
@@ -36,8 +41,10 @@ suites, builds. The box is free; only what its agent reads and writes counts as 
 - Start one: mates cloud start "<brief>" from a pushed branch of the repo. The brief: what to
   install, the command, what to report. The box has 4 cores, 16 GB of memory, 30 GB of disk, Python,
   Node, Docker, and a fresh clone: no local files, no rules of Wai's.
-- Use it again: ListAgents shows it as `cloud`, idle or busy. An idle one takes the next job by
-  SendMessage, under its name. Several jobs at once: several boxes.
+- Someone else's public repo works too, from its checkout: the box clones it by itself.
+- Use it again: ListAgents shows it as `cloud`, idle or busy. An idle one takes the same job on a
+  newer commit by SendMessage, under its name; it may refuse any other from a chat, so start a new
+  box for that. Several jobs at once: several boxes.
 - First job of a kind: run a small case in both places and compare before you mix results.
 - A run stops after 2 hours at the latest, and an idle box can lose its files: cut the work into
   parts, save each, and let the runner skip what is done.
@@ -54,8 +61,24 @@ def _file():
     return session.STATE_DIR.parent / "cloud.jsonl"
 
 
-def boxes(root=None, now=None):
-    """The boxes started here in the last KEEP_S, newest first; of one repo when `root` is given."""
+def _said(log):
+    """What claude printed into `log` so far."""
+    try:
+        return ESCAPES.sub("", Path(log).read_text(errors="replace"))
+    except OSError:
+        return ""
+
+
+def _box(said):
+    """{name, id} of the box claude says it made, or None."""
+    name, sid = STARTED.search(said), ID.search(said)
+    return {"name": chats._line(name[1], 80), "id": sid[0]} if name and sid else None
+
+
+def boxes(root=None, now=None, chat=None):
+    """The boxes started here in the last KEEP_S, newest first; when `root` is given, those of that
+    repo or started by `chat`. One whose answer came late has its name and id by now; one still
+    without has neither."""
     out = []
     try:
         lines = _file().read_text().splitlines()
@@ -64,15 +87,27 @@ def boxes(root=None, now=None):
     for raw in lines:
         try:
             r = json.loads(raw)
-            if (now or time.time()) - r["at"] < KEEP_S and root in (None, r["root"]):
-                out.append(r)
+            mine = root in (None, r["root"]) or (chat and chat == r.get("chat"))
+            if (now or time.time()) - r["at"] < KEEP_S and mine:
+                out.append({**r, **(_box(_said(r["log"])) or {})} if r.get("log") else r)
         except (ValueError, KeyError, TypeError):
             continue
     return out[::-1]
 
 
+def _hub(root):
+    """{remote: owner/name} of the repo's remotes on GitHub."""
+    out = {}
+    for r in git_lead(root, "remote").stdout.split():
+        if m := GITHUB.search(git_lead(root, "remote", "get-url", r).stdout.strip()):
+            out[r] = m[1]
+    return out
+
+
 def _repo():
-    """(root, branch) of the repo this runs in, once everything in it may and can go to a box."""
+    """(root, branch, GitHub name of the clone to fetch the commit from or None) of the repo this
+    runs in, once everything in it may and can go to a box. A box starts from origin: a commit that
+    only another remote holds (the owner's fork) needs that clone."""
     try:
         root = Path(git_lead(".", "rev-parse", "--show-toplevel").stdout.strip()).resolve()
     except GitError:
@@ -81,26 +116,45 @@ def _repo():
         cli.die(f"this folder has no repo of its own: git would send {root}")
     if chats.private(root):
         cli.die("this is a private folder: nothing of it goes to a cloud box")
-    if "github.com" not in git_lead(root, "remote", "get-url", "origin").stdout:
+    hub = _hub(root)
+    if "origin" not in hub:
         cli.die("a cloud box clones from GitHub, and this repo's origin is elsewhere")
-    if not git_lead(root, "branch", "-r", "--contains", "HEAD").stdout.strip():
+    refs = git_lead(root, "branch", "-r", "--contains", "HEAD").stdout.split()
+    held = [r for r in hub if any(ref.startswith(f"{r}/") for ref in refs)]
+    if not held:
         cli.die("the box clones from GitHub, and this commit is not there yet: "
                 "push the branch first")
     branch = git_lead(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if branch == "HEAD":
         cli.die("no branch is checked out here, and the box starts from one")
-    return root, branch
+    return root, branch, None if "origin" in held else hub[held[0]]
+
+
+def _view(root, *repo):
+    """What GitHub says of `repo`, or of the one in `root`: who sees it, what the owner may do."""
+    r = subprocess.run(["gh", "repo", "view", *repo, "--json", "visibility,viewerPermission"],
+                       cwd=root, capture_output=True, text=True, timeout=30)
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        return {}
 
 
 def _may_push(root):
     """Whether the box may push its results: only to a private repo of the owner's own."""
-    r = subprocess.run(["gh", "repo", "view", "--json", "visibility,viewerPermission"], cwd=root,
-                       capture_output=True, text=True, timeout=30)
-    try:
-        d = json.loads(r.stdout)
-    except ValueError:
-        return False
+    d = _view(root)
     return d.get("visibility") == "PRIVATE" and d.get("viewerPermission") == "ADMIN"
+
+
+def _clone(root, name, why):
+    """The brief's first step on a box that starts in mates' own repo, which is public and trusted:
+    a clone of the public repo `name`, at the commit checked out in `root`."""
+    if _view(root, name).get("visibility") != "PUBLIC":
+        cli.die(f"{why}, and a box can clone {name} by itself only if it is public", 1)
+    commit = git_lead(root, "rev-parse", "HEAD").stdout.strip()
+    return ("The work is in another repo than the one this machine starts in. First run: git "
+            f"clone https://github.com/{name}.git ~/work && cd ~/work && git checkout {commit}. "
+            "If that fails, report the error and stop. Work only in ~/work.\n\n")
 
 
 def rules(push):
@@ -114,6 +168,35 @@ def rules(push):
             "what is not done.")
 
 
+def _launch(at, model, brief):
+    """Run `claude --cloud` in folder `at` until it names the box, ends, asks a question or START_S
+    is over: (its process, the file its words go to, those words). It wants a terminal: `script`
+    gives it one. A process still at work is left to go on, so a late answer is not lost."""
+    claude = shutil.which("claude") or cli.die("no claude on PATH")
+    logs = _file().with_suffix("")
+    logs.mkdir(parents=True, exist_ok=True)
+    for old in logs.iterdir():
+        if time.time() - old.stat().st_mtime > KEEP_S:
+            old.unlink()
+    log = logs / f"{time.time_ns()}.txt"
+    cmd = shlex.join([claude, "--model", model, "--cloud", brief])
+    with open(log, "wb") as out:
+        p = subprocess.Popen(["timeout", str(GIVE_UP_S), "script", "-qefc", cmd, "/dev/null"],
+                             cwd=at, stdin=subprocess.DEVNULL, stdout=out,
+                             stderr=subprocess.STDOUT, start_new_session=True)
+    end = time.time() + START_S
+    while time.time() < end and p.poll() is None:
+        said = _said(log)
+        if UNTRUSTED.search(said):  # the answer is the owner's to give
+            os.killpg(p.pid, signal.SIGTERM)
+            p.wait()
+            break
+        if _box(said):
+            end = min(end, time.time() + 5)  # what it says after that, and its end
+        time.sleep(0.2)
+    return p, log, _said(log)
+
+
 def _start(args):
     p = cli._parser("cloud start", 'mates cloud start [--model NAME] "<brief>"')
     p.add_argument("--model", default=MODEL)
@@ -122,37 +205,61 @@ def _start(args):
     brief = a.brief.strip()
     if not brief:
         cli.die("say what the box is to run")
-    root, branch = _repo()
+    root, branch, elsewhere = _repo()
     work = ownwork.mine(str(root))
-    stop = work and pie.place(work, str(root))[1]
+    stop = work and pie.place(work, work["folder"])[1]  # the chat's project, not the folder here
     if stop:
         cli.die(f"this chat chose its work itself ({work['what']}), and that may not go on: {stop}")
-    claude = shutil.which("claude") or cli.die("no claude on PATH")
-    cmd = [claude, "--model", a.model, "--cloud", f"{brief}\n\n{rules(_may_push(root))}"]
-    try:  # claude --cloud wants a terminal: script gives it one
-        r = subprocess.run(["script", "-qec", shlex.join(cmd), "/dev/null"], cwd=root, text=True,
-                           stdin=subprocess.DEVNULL, capture_output=True, timeout=START_S)
-        said = ESCAPES.sub("", r.stdout)
-    except subprocess.TimeoutExpired:
-        cli.die(f"claude --cloud has not answered in {START_S} s: see ListAgents before you try "
-                "again, as the box may be there", 1)
-    name, sid = STARTED.search(said), ID.search(said)
-    if not name or not sid:
-        if "rust this folder" in said:
-            cli.die(f"claude does not trust {root} yet: start it from the repo's main checkout", 1)
+    if not elsewhere:
+        at, text = root, f"{brief}\n\n{rules(_may_push(root))}"
+        run, log, said = _launch(at, a.model, text)
+    if elsewhere or (UNTRUSTED.search(said) and not _box(said)):
+        why = ("origin does not have this commit" if elsewhere else
+               f"claude does not trust {root} yet, which only Wai can change")
+        at, name = MATES, elsewhere or _hub(root)["origin"]
+        text = f"{_clone(root, name, why)}{brief}\n\n{rules(False)}"
+        print(f"mates: {why}: the box clones {name} itself")
+        run, log, said = _launch(at, a.model, text)
+    box = _box(said)
+    if not box and run.poll() is not None:
+        log.unlink()
+        if UNTRUSTED.search(said):
+            cli.die(f"no box was started: claude does not trust {at} yet", 1)
         cli.die(f"no box was started. claude said: {chats._line(said, 400)}", 1)
-    row = {"at": time.time(), "id": sid[0], "name": chats._line(name[1], 80), "root": str(root),
-           "branch": branch, "what": chats._line(brief, 200)}
-    _file().parent.mkdir(parents=True, exist_ok=True)
+    row = {"at": time.time(), **(box or {"log": str(log), "pid": run.pid}), "root": str(root),
+           "branch": branch, "what": chats._line(brief, 200),
+           "chat": os.environ.get("CLAUDE_CODE_SESSION_ID", "")}
     with open(_file(), "a") as f:
         f.write(json.dumps(row) + "\n")
+    if not box:
+        cli.die(f"claude has not named the box in {START_S} s, and goes on with it: `mates cloud` "
+                "lists it once it does. Start no second one before that. Its last words: "
+                f"{chats._line(said[-300:], 300) or 'none'}", 1)
+    log.unlink()
     print(f"mates: cloud box {row['name']!r} runs from {branch}: {row['id']}\n"
           f"  https://claude.ai/code/{row['id']}")
-    if "is not on GitHub" in said:
+    if at == root and "is not on GitHub" in said:
         print(f"mates: {branch} itself is not on GitHub: the box may start from another commit")
     if git_lead(root, "status", "--porcelain", "--untracked-files=no").stdout.strip():
         print("mates: your uncommitted changes may be missing there")
     return 0
+
+
+def _alive(pid):
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] != "Z"
+    except OSError:
+        return False
+
+
+def _shown(r):
+    """A box's name and id for the list, or how its start stands."""
+    if r.get("id"):
+        return r["name"], r["id"]
+    said = chats._line(_said(r["log"])[-300:], SHOWN) or "nothing"
+    if _alive(r["pid"]):
+        return "not named yet", f"claude is still at it, and said: {said}"
+    return "no box", f"claude ended without one, and said: {said}"
 
 
 def cloud(args):
@@ -165,10 +272,12 @@ def cloud(args):
     cli._parser("cloud", usage).parse_args(args)
     print(HOW)
     everywhere = os.environ.get("MATES_CEO") == "1" or not cli._is_lead()
-    rows, now = boxes(None if everywhere else cli._lead_root()), time.time()
+    chat, now = os.environ.get("CLAUDE_CODE_SESSION_ID"), time.time()
+    rows = boxes(None if everywhere else cli._lead_root(), now, chat)
     print("Boxes started with this command in the last 7 days (ListAgents: which are idle):"
           if rows else "No box was started with this command in the last 7 days.")
     for r in rows:
-        print(f"- {r['name']} ({Path(r['root']).name}, {chats._ago(now - r['at'])} ago) {r['id']}: "
+        name, sid = _shown(r)
+        print(f"- {name} ({Path(r['root']).name}, {chats._ago(now - r['at'])} ago) {sid}: "
               f"{chats._line(r['what'], SHOWN)}")
     return 0

@@ -15,6 +15,7 @@ from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
 
 SAID = ("\x1b7\x1b8Created cloud session: Long sims\r\n"
         "View: https://claude.ai/code/session_01Ab?from=cli")
+ASKS = "\x1b[2J Trust this repository?\r\n /x\r\n No, exit"
 MINE = {"visibility": "PRIVATE", "viewerPermission": "ADMIN"}
 
 
@@ -107,7 +108,7 @@ def test_a_chats_own_work_starts_none_past_the_pace_line(box, capsys):
 
 
 @pytest.mark.parametrize("said, why", [
-    ("\x1b[2JTrust this folder?\n/x", "does not trust"),
+    ("", "claude said"),
     ("Error: no \x1b[1mlogin\x1b[0m", "no login")])
 def test_a_start_that_fails_says_why_and_is_not_listed(box, capsys, said, why):
     box.script("claude", said, 1)
@@ -140,3 +141,97 @@ def test_only_a_claude_session_starts_one(box, capsys, monkeypatch):
     code, _, err = _run(capsys, "cloud", "start", "run it")
     assert code == 2 and "only from a Claude session" in err and not box.asked()
     assert _run(capsys, "cloud")[0] == 0
+
+
+def _claude(box, body):
+    """A `claude` that notes the folder and the brief of every call, then runs `body`."""
+    exe = box.root.parents[1] / "calls"
+    _claude.calls = lambda: [c.split("\0")[:2] for c in exe.read_text().split("\1")[:-1]]
+    path = next(p for p in os.environ["PATH"].split(":") if p.endswith("fakebin"))
+    with open(f"{path}/claude", "w") as f:
+        f.write(f'#!/bin/bash\nprintf "%s\\0%s\\0\\1" "$PWD" "$4" >> {exe}\n{body}\n')
+
+
+@pytest.fixture
+def public(box):
+    box.script("gh", json.dumps({"visibility": "PUBLIC", "viewerPermission": "READ"}))
+    return box
+
+
+def test_an_untrusted_public_repo_is_cloned_by_a_box_that_starts_in_mates(public, capsys):
+    _claude(public, f"[ $PWD = {cloud.MATES} ] && echo 'Created cloud session: X' && "
+                    f"echo session_7 && exit\nprintf '%b' {ASKS!r}; exec sleep 60")
+    t = time.time()
+    code, out, err = _run(capsys, "cloud", "start", "run it")
+    assert time.time() - t < 20, "the question is answered at once, not waited for"
+    assert code == 0 and "which only Wai can change: the box clones o/game itself" in out, err
+    (first, _), (at, brief) = _claude.calls()
+    assert first == str(public.root) and at == str(cloud.MATES)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=public.root, capture_output=True,
+                          text=True).stdout.strip()
+    assert f"git clone https://github.com/o/game.git ~/work && cd ~/work && git checkout {head}" \
+        in brief and "run it" in brief and "Push nothing" in brief
+    assert [r["root"] for r in cloud.boxes()] == [str(public.root)]
+
+
+def test_an_untrusted_private_repo_is_refused(box, capsys):
+    _claude(box, f"printf '%b' {ASKS!r}; exec sleep 60")
+    code, _, err = _run(capsys, "cloud", "start", "run it")
+    assert code == 1 and "does not trust" in err and "only if it is public" in err
+    assert len(_claude.calls()) == 1 and not cloud.boxes()
+
+
+def test_a_commit_that_only_the_fork_holds_is_cloned_from_the_fork(public, capsys):
+    _git(public.root, "commit", "-q", "--allow-empty", "-m", "b")
+    _git(public.root, "remote", "add", "fork", "git@github.com:wai/game.git")
+    _git(public.root, "update-ref", "refs/remotes/fork/main", "HEAD")
+    code, out, err = _run(capsys, "cloud", "start", "run it")
+    assert code == 0 and "clones wai/game itself" in out, err
+    assert public.got()[0] == str(cloud.MATES) and "github.com/wai/game.git" in public.got()[-1]
+
+
+def test_a_box_that_answers_late_is_listed_all_the_same(box, capsys, monkeypatch):
+    monkeypatch.setattr(cloud, "START_S", 1)
+    _claude(box, f"echo Uploading; while [ ! -e {box.home}/go ]; do sleep 0.1; done; "
+                 "echo 'Created cloud session: Late one'; echo session_9z; sleep 1")
+    code, _, err = _run(capsys, "cloud", "start", "run it")
+    assert code == 1 and "Start no second one" in err and "Uploading" in err
+    out = _run(capsys, "cloud")[1]
+    assert "not named yet" in out and "Uploading" in out
+    (box.home / "go").touch()
+    end = time.time() + 10
+    while "Late one (game" not in out and time.time() < end:
+        time.sleep(0.1)
+        out = _run(capsys, "cloud")[1]
+    assert "Late one (game" in out and "session_9z" in out
+
+
+def test_a_late_start_that_ends_without_a_box_is_named_as_that(box, capsys, monkeypatch):
+    monkeypatch.setattr(cloud, "START_S", 1)
+    _claude(box, "sleep 2; echo upload refused; exit 1")
+    assert _run(capsys, "cloud", "start", "run it")[0] == 1
+    end, out = time.time() + 10, ""
+    while "no box (game" not in out and time.time() < end:
+        time.sleep(0.2)
+        out = _run(capsys, "cloud")[1]
+    assert "claude ended without one, and said: upload refused" in out
+
+
+def test_a_chat_sees_the_box_it_started_from_another_repo(box, capsys, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "11111111-1111-4111-8111-111111111111")
+    assert _run(capsys, "cloud", "start", "run it")[0] == 0
+    monkeypatch.setattr(cli, "_lead_root", lambda: str(box.src / "app"))
+    assert "session_01Ab" in _run(capsys, "cloud")[1]
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "22222222-2222-4222-8222-222222222222")
+    assert "session_01Ab" not in _run(capsys, "cloud")[1]
+
+
+def test_own_work_is_placed_by_the_chats_project_not_by_the_folder_it_starts_from(
+        box, capsys, monkeypatch):
+    box.plan(pie=[("app", 1)])
+    box.usage(used=10)
+    box.own("app", "tidy")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", box.sid("app"))
+    box.chat("app")
+    code, _, err = _run(capsys, "cloud", "start", "run it")
+    assert code == 0, err
