@@ -289,7 +289,7 @@ def test_open_commands_are_exactly_these():
     change (tests review 2026-11-17: `merge` added to OPEN_COMMANDS went unnoticed)."""
     assert {"launch", "list", "log", "retro", "followers",
                                  "chats", "open", "watch", "priority",
-                                 "wake"} == cli.OPEN_COMMANDS
+                                 "wake", "cloud"} == cli.OPEN_COMMANDS
 
 
 @pytest.mark.parametrize("cmd", sorted(set(cli.COMMANDS) - cli.OPEN_COMMANDS))

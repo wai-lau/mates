@@ -63,6 +63,7 @@ qwen --help          # the full rules
 mates                # Claude as the lead of the current repo; later runs restore its chat
 mates chats          # every chat running in ~/src and what waits on you
 mates open <folder>  # start the chat of a folder in ~/src
+mates cloud          # how to run heavy work on a cloud machine, and the ones started here
 ```
 
 Checks:

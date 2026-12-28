@@ -166,6 +166,10 @@ def _kept(h):
     return f"; kept for {', '.join(h['kept'])}, which Wai puts first" if h.get("kept") else ""
 
 
+# Here because every lead reads this line before it starts work, also one started before the rule.
+CLOUD = " Heavy runs (simulations, long test suites) go to a cloud box, free: `mates cloud`."
+
+
 def whose(h):
     """Which kind of work the number is for (ownwork.py)."""
     if "own" not in h or h.get("stop"):

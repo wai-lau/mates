@@ -273,6 +273,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Room for Qwen | `mates/loadguard.py`, `mates/roomguard.py` | whether a load fits now, `--despite-load`, `--wait-room`, unloading the model |
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
+| Cloud boxes | `mates/cloud.py` | `mates cloud`: starts and lists them |
 | CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `shrink.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
@@ -458,6 +459,15 @@ there (`ceo.py:refuse`).
   in the pie it is. Idle means under 50% of the cores in use over the last 10 minutes or so, or the
   display card at 10% or less with 4 GB free. It stays silent while Wai has typed in any chat in
   the last 30 minutes, past the pace line, and for a chat that is in a turn on her work.
+- **Cloud boxes** (`cloud.py`; owner rule, 2026-12-27): as much heavy work as possible runs on
+  Anthropic's cloud machines. `mates cloud` prints how and lists the boxes started here (kept in
+  `~/.claude/mates/cloud.jsonl` for a week); `mates cloud start "<brief>"` runs
+  `claude --cloud` on haiku and adds fixed rules to the brief. It refuses a private folder, a folder
+  whose repo is the home folder's, a commit that is not on GitHub, and a chat's own work past the
+  pace line. The box may push its results only to a private repo of Wai's own; elsewhere it puts
+  them in its last message. No file says whether a box is idle: Claude's ListAgents tool does. The
+  rule is in `lead.md`, and `mates followers` names the command, so that chats started earlier hear
+  of it too. Measured 2026-12-27: mates' own suite took 68 s there.
 - **A chat's own turns, CPU, memory, long runs**: by message only: the CEO asks
   a chat to use less; it never blocks, stops or slows another chat.
 - **What a message costs**: a chat's conversation stays cached for an hour after its last reply.

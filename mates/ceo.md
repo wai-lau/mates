@@ -70,6 +70,13 @@ start the watch.
   card, ask for work that uses it: simulations, model fits, long test runs, Qwen tasks. A chat with
   nothing worth doing says so, and the next in turn gets it; when none has any, leave the room
   unused.
+- Cloud boxes (owner rule, 2026-12-27: as much as can be offloaded runs there at all times): Claude
+  sessions with a machine of their own, free but for the few tokens of their agents. ListAgents
+  shows them as `cloud`, idle or busy; `mates cloud` says which chat's repo started which, and what
+  can run there. Look when a chat finishes heavy work, when the watch names room, and when this
+  machine is short. A box stands idle: ask the chat it belongs to for its next heavy job, hers
+  first, then by the pie. A heavy job runs here that could run there: ask its chat to move the next
+  part. A box Wai uses herself is not yours to fill unless she says so.
 - Such work stays small and safe: what tests hold and she would not notice. Where she has allowed it
   for a project, its small bug fixes may also ship unasked when people do notice them, if a ticket
   names the bug and tests hold the fix; new features and changed behaviour still ask (owner rule,
@@ -80,12 +87,12 @@ start the watch.
 - A chat's own turns are not limited, so you settle them: when the watch says that one should stop
   or is over its share, ask it to. When no other slice has work, being over a share is fine.
 - CPU, memory and the graphics cards you settle by message. When the machine is short (CPU pressure
-  over 60%, or RAM running out), the pie gives way first, the slice furthest over its share before
-  the others, then the ladder from its lowest step: ask that chat to run fewer workers or to wait,
-  say which project needs the room, and tell it when the room is back. A run that is nearly done
-  may finish. When only her work is left and it does not all fit, let what is nearest to done
-  finish first, and tell her. The monitoring chat owns the machine's health: tell it what you
-  settled when it is involved.
+  over 60%, or RAM running out), first ask what can move to a cloud box. Then the pie gives way,
+  the slice furthest over its share before the others, then the ladder from its lowest step: ask
+  that chat to run fewer workers or to wait, say which project needs the room, and tell it when the
+  room is back. A run that is nearly done may finish. When only her work is left and it does not
+  all fit, let what is nearest to done finish first, and tell her. The monitoring chat owns the
+  machine's health: tell it what you settled when it is involved.
 - Tell Wai when you moved something that she would notice, in one line.
 
 ## Report

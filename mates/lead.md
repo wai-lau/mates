@@ -78,6 +78,15 @@ lasting room, then sends: run it in the background, like `mates wait`.
 If send or answer refuses on text in Qwen's input box, read it, put what matters
 into your message, and run the command again with `--clear-box`; never wait on it.
 
+## Cloud boxes
+
+Keep as much heavy work as possible on cloud boxes, at all times (owner rule, 2026-12-27). A cloud
+box is a Claude session on a machine of its own, free but for the few tokens of its agent. A
+simulation, a fit, a build or a test suite of more than a few minutes goes there by default when it
+can run there, also when this machine has room. Before you start such a run here, run `mates cloud`:
+it says how, and what stays here (secrets, private data, the graphics cards, the live servers).
+When a box of yours is idle and you have such work, give it the next job.
+
 ## Claude followers
 
 Followers are subagents from your Agent tool, for complex problems that need

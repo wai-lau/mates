@@ -19,7 +19,8 @@ TITLE = "CEO"
 FIRST = ("[mates] You have just been started. Run `mates chats` and `mates priority`, tell Wai "
          "what waits on her and what is going on, then start `mates watch` in the background.")
 # the rest work on a repo
-COMMANDS = {"launch", "chats", "open", "watch", "priority", "followers", "feedback"}
+COMMANDS = {"launch", "chats", "open", "watch", "priority", "followers", "feedback",
+            "cloud"}
 
 
 def is_root(folder):

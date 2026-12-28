@@ -92,4 +92,5 @@ def news(now, told=()):
     machine = f"{' and '.join(free) or 'nothing much'} idle, {ram:.0f} GB of RAM available"
     what = (f"The machine has more to give while {', '.join(own)} does work of its own" if own else
             "There is room for work from the pie and no chat is on any")
-    return {key: f"{what}: {machine}. Whose turn it is: {', then '.join(turn[:3])}"}
+    return {key: f"{what}: {machine}. Whose turn it is: {', then '.join(turn[:3])}. Cloud boxes: "
+                 "ListAgents shows which are idle"}
