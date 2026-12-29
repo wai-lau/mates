@@ -47,6 +47,7 @@ import review
 import screen
 import session
 import tasklog
+import wall
 import watch
 from gitsafe import GitError, git_safe
 
@@ -62,7 +63,7 @@ LEAD_PROMPT = (HERE / "lead.md", HERE / "lead-lessons.md")
 QWEN_LIVE = "@mates-qwen-live"  # set on a Qwen pane while its qwen runs (qwen_cmd)
 # the rest run only from a lead (see _is_lead)
 OPEN_COMMANDS = {"launch", "list", "log", "retro", "followers", "chats", "open",
-                 "watch", "priority", "wake", "cloud"}
+                 "watch", "priority", "wake", "wall-say", "cloud"}
 
 
 def die(msg, code=2):
@@ -448,7 +449,7 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "new": _reopening_panels(panectl.new), "feedback": feedback.feedback_cmd,
             "chats": chats.chats, "open": chats.open_, "cloud": cloud.cloud,
             "watch": watch.watch, "priority": priority.priority, "own": ownwork.own,
-            "wake": leadwake.command}
+            "wake": leadwake.command, "wall-say": wall.command}
 
 
 def main(argv=None):

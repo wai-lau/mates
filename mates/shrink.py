@@ -41,15 +41,21 @@ def due(rec, now):
     return size["until"] if LATE_S < left <= leadprice.CACHE_S - IDLE_S else None
 
 
-def _pane(rec, now):
-    """The chat's tmux pane, or None: when it is not one of this tmux server's (the record names
-    the pane only by its number there), or when she used it just now."""
+def pane_of(rec):
+    """The chat's tmux pane, or None when it is not one of this tmux server's: the record names the
+    pane only by its number there."""
     pane = str(rec.get("tmux") or "").rpartition(".")[2]
     if not pane.startswith("%"):
         return None
     shell = cli._tmux_out("display-message", "-p", "-t", pane, "#{pane_pid}").strip()
     procs = jobs._procs()
-    if shell not in map(str, [rec["pid"], *jobs._above(rec["pid"], procs)]):
+    return pane if shell in map(str, [rec["pid"], *jobs._above(rec["pid"], procs)]) else None
+
+
+def _pane(rec, now):
+    """The chat's tmux pane, or None: when there is none here, or when she used it just now."""
+    pane = pane_of(rec)
+    if pane is None:
         return None
     for line in cli._tmux_out("list-clients", "-F", "#{client_activity} #{pane_id}").splitlines():
         at, _, shown = line.partition(" ")
