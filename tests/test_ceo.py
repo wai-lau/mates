@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+import away
 import cli  # first: the command modules import it back
 import ceo
 import chats
@@ -242,6 +243,8 @@ def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, c
     argv = launch()
     assert "MATES_CEO=1" in argv and "MATES_LEAD=1" not in argv and f"MATES_ROOT={w.src}" in argv
     assert argv[argv.index("-n") + 1] == "The Envoy" and argv[-3:] == ["--", ceo.FIRST, ""]
+    given = json.loads(argv[argv.index("--settings") + 1])
+    assert given["hooks"] == away.settings()["hooks"]  # and not the reminder to log
     prompt = argv[argv.index("--append-system-prompt") + 1]
     assert prompt.startswith("# You are the CEO") and "mates lead\n" not in prompt[:40]
     sid = argv[argv.index("--session-id") + 1]
