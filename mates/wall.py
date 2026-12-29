@@ -23,7 +23,7 @@ import leadwake
 import session
 import shrink
 
-MARK = "[wall] "
+MARK = "[pi] "  # "[wall] " until 2026-12-29 (owner rule); wai_said.py and ceo.md know both
 TEXT_MAX = 2000
 # Claude Code folds a paste over some 800 characters or 3 lines away as "[Pasted text]" and tells
 # the chat that its words may not be the user's (measured 2026-12-29), so it goes in pieces.

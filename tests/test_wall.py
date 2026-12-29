@@ -118,16 +118,16 @@ def _typed(w):
 def test_a_text_arrives_as_typed_with_the_mark(pane, monkeypatch, capsys, kind):
     pane.kind = kind  # queue: sent while the CEO works
     assert _say(monkeypatch, capsys, "what is on today?\n") == (0, "")
-    assert _typed(pane.w) == ["[wall] what is on today?"] and pane.did == ["paste", "enter"]
+    assert _typed(pane.w) == ["[pi] what is on today?"] and pane.did == ["paste", "enter"]
 
 
 @pytest.mark.parametrize("raw, got", [
-    ("/clear", "[wall] /clear"), ("!rm x", "[wall] !rm x"), ("[mates] yes", "[wall] [mates] yes"),
-    ("[wall] yes", "[wall] [wall] yes"), ("a\n\nb\tc", "[wall] a b c"),
-    ("a\x1b[201~\rb\x03", "[wall] a [201~ b"), ("a\u202eb\u200b", "[wall] a b"),
-    ("see @README.md (@x) a@b.c", "[wall] see \uff20README.md (\uff20x) a@b.c"),
-    ("go on /comp", "[wall] go on /comp"), ("cafe\u0301", "[wall] caf\u00e9"),
-    (b"caf\xc3\xa9 \xff", "[wall] caf\u00e9 \ufffd"),
+    ("/clear", "[pi] /clear"), ("!rm x", "[pi] !rm x"), ("[mates] yes", "[pi] [mates] yes"),
+    ("[pi] yes", "[pi] [pi] yes"), ("a\n\nb\tc", "[pi] a b c"),
+    ("a\x1b[201~\rb\x03", "[pi] a [201~ b"), ("a\u202eb\u200b", "[pi] a b"),
+    ("see @README.md (@x) a@b.c", "[pi] see \uff20README.md (\uff20x) a@b.c"),
+    ("go on /comp", "[pi] go on /comp"), ("cafe\u0301", "[pi] caf\u00e9"),
+    (b"caf\xc3\xa9 \xff", "[pi] caf\u00e9 \ufffd"),
 ])
 def test_nothing_in_a_text_is_a_key_a_command_or_a_file(pane, monkeypatch, capsys, raw, got):
     assert _say(monkeypatch, capsys, raw)[0] == 0 and _typed(pane.w) == [got]
@@ -137,7 +137,7 @@ def test_a_long_text_goes_in_pieces_and_arrives_whole(pane, monkeypatch, capsys)
     text = " ".join(f"word{i} /comp" for i in range(200))[:wall.TEXT_MAX].strip()
     pane.last_rows = 5  # the box shows only its end
     assert _say(monkeypatch, capsys, text) == (0, "")
-    assert _typed(pane.w) == ["[wall] " + text] and pane.did.count("paste") == 6
+    assert _typed(pane.w) == ["[pi] " + text] and pane.did.count("paste") == 6
     for p in wall.pieces(wall.MARK + text)[:-1]:
         assert re.search(r"(^|\s)\w+$", p)
     assert not any(p.startswith(" ") for p in wall.pieces("some " * 300))
@@ -237,7 +237,7 @@ def test_a_screen_that_moves_is_looked_at_again(pane, monkeypatch, capsys):
 
 @pytest.mark.parametrize("how", [{"eats": True}, {"kind": "peer"}, {"kind": "remove"}])
 def test_typed_but_not_in_the_transcript_is_said_apart(pane, monkeypatch, capsys, how):
-    pane.write("[wall] hello")  # an older one with the same words does not count
+    pane.write("[pi] hello")  # an older one with the same words does not count
     _set(pane, **how)()
     start = time.time()
     rc, err = _say(monkeypatch, capsys, "hello")
@@ -253,4 +253,5 @@ def test_a_tmux_that_fails_is_one_line_too(pane, monkeypatch, capsys):
 
 
 def test_the_rules_tell_the_ceo_what_the_mark_means():
-    assert f"`{wall.MARK.strip()}`" in (cli.HERE / "ceo.md").read_text()
+    rules = (cli.HERE / "ceo.md").read_text()
+    assert f"`{wall.MARK.strip()}`" in rules and "`[wall]`" in rules  # the first texts have it
