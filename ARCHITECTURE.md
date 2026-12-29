@@ -274,6 +274,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
 | Cloud boxes | `mates/cloud.py` | `mates cloud`: starts and lists them |
+| Finished worktrees | `mates/worktrees.py` | `mates worktrees`: names them, or removes them |
 | The Envoy | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `shrink.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
 | The wall's texts | `mates/wall.py`, `away.py` | types what comes from the wall's keyboard into The Envoy's chat; the guard for those from away |
 | Layout | `mates/layout.py` | splits and sizes panes |
@@ -403,6 +404,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `followers` | yes | whether Claude subagents may run now | `launch.py:followers` |
 | `feedback` | no | say where mates got in the way; the retro reads it, with every refusal of a lead command | `feedback.py:feedback_cmd` |
 | `retro` | yes | the daily retro | `retro.py:main` |
+| `worktrees` | no | finished git worktrees in `~/src`, removed with `--remove` | `worktrees.py:command` |
 | `chats` | yes | every chat running below `~/src`, its last words, what a message to it costs, what waits on Wai | `chats.py:chats` |
 | `open FOLDER` | yes | start a project's chat in a new tmux window, and wait until it takes messages | `chats.py:open_` |
 | `priority` | yes | show who goes first and who uses what, or save a new ladder and pie | `priority.py:priority` |
@@ -1157,6 +1159,7 @@ keeping a snapshot on a ref (`panes.py:remove`).
 | `~/.claude/mates/wall-away` | when the last text from the wall away from home was typed | `away.py` |
 | `~/.claude/mates/log-remind/<session>.json` | how much a lead has written since its last log entry | `logremind.py` |
 | `~/.claude/mates/retros/<day>.md` | one retro per day | `retro.py:run_day` |
+| `~/.claude/mates/worktrees.jsonl` | each finished worktree that was removed | `worktrees.py:_remove` |
 | `~/.claude/mates/sent/<key>/<day>.jsonl` | the briefs and answers sent to Qwen, by UTC day | `delegate.py:_log_sent` |
 | `~/.claude/mates/feedback.jsonl` | where mates got in a lead's way: `mates feedback`, and every refusal of a lead command | `feedback.py` |
 | `<repo>/.claude/worktrees/mates-qwen-<n>/` | Qwen pane n's worktree | `session.py:ensure_worktree` |
@@ -1377,6 +1380,24 @@ aside, the lead's next prompt carries one line that says so, and `log-remind/tol
 for the retro. A chat counts from its first prompt with the hook. The hook reads only what the
 transcript gained since the last prompt, stops after 2 s, and on any error says nothing and exits 0,
 since exit code 2 would drop the prompt.
+
+### Finished worktrees
+
+The nightly run starts with `worktrees.py`, which removes finished git worktrees in every repo below
+`~/src`, whoever made them (owner rules, 2026-12-22 and 2026-12-29). One is finished when all of
+these hold, and any check that fails or gives no answer keeps it:
+
+- it is on a branch, not locked, not one of mates' own, and was made or last committed to over a day
+  ago;
+- no process sits in it, and no systemd unit names it;
+- its commits are on origin's main branch, also as cherry-picks, or its last commit is the head of a
+  merged pull request; and no pull request of its branch is open;
+- it has no changed or untracked files, and no ignored ones but what tools make again
+  (`node_modules`, `.venv`, `dist` and the like).
+
+It goes with a plain `git worktree remove`, never `--force`. The branch stays, and each removal is a
+line in `~/.claude/mates/worktrees.jsonl`. Private folders are left out. `mates worktrees --all`
+says why each other one stays.
 
 ### Retros and lessons
 

@@ -48,6 +48,7 @@ import screen
 import session
 import tasklog
 import wall
+import worktrees
 import watch
 from gitsafe import GitError, git_safe
 
@@ -449,7 +450,7 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "new": _reopening_panels(panectl.new), "feedback": feedback.feedback_cmd,
             "chats": chats.chats, "open": chats.open_, "cloud": cloud.cloud,
             "watch": watch.watch, "priority": priority.priority, "own": ownwork.own,
-            "wake": leadwake.command, "wall-say": wall.command}
+            "wake": leadwake.command, "wall-say": wall.command, "worktrees": worktrees.command}
 
 
 def main(argv=None):

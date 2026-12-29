@@ -44,6 +44,7 @@ import feedback
 import fsutil
 import lessons
 import logrec
+import worktrees
 
 SRC = cli.HERE.parent  # the mates source checkout: the one ~/bin/mates resolves to
 PROMPT = cli.HERE / "prompts" / "retro.md"
@@ -408,6 +409,8 @@ def main(args):
     a = p.parse_args(args)
     if a.date and a.date >= _today().isoformat():
         cli.die(f"retro {a.date}: that day is not over yet (today is {_today().isoformat()}, UTC)", 1)
+    if not a.date:
+        worktrees.nightly()
     cli.LOG.parent.mkdir(parents=True, exist_ok=True)
     with open(cli.LOG.parent / "retro.lock", "w") as lk:  # one retro at a time
         fcntl.flock(lk, fcntl.LOCK_EX)

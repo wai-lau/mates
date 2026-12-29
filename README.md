@@ -64,6 +64,7 @@ mates                # Claude as the lead of the current repo; later runs restor
 mates chats          # every chat running in ~/src and what waits on you (add a name for one)
 mates open <folder>  # start the chat of a folder in ~/src
 mates cloud          # how to run heavy work on a cloud machine, and the ones started here
+mates worktrees      # finished git worktrees in ~/src; --remove removes them (every night too)
 ```
 
 Checks:
