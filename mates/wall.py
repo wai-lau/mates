@@ -29,9 +29,10 @@ import session
 import shrink
 from away import AWAY, HOME
 
-TEXT_MAX = 2000
+TEXT_MAX, LINES_MAX = 2000, 20
 # Claude Code folds a paste over some 800 characters or 3 lines away as "[Pasted text]" and tells
 # the chat that its words may not be the user's (measured 2026-12-29), so it goes in pieces.
+# A line break inside a paste is one in the box, and does not send it.
 PIECE = 400
 SHOWN_S = 3       # for a piece to show in the input box
 FOUND_S = 12      # for the text to show in the transcript
@@ -48,27 +49,35 @@ class No(Exception):
 
 
 def clean(raw, mark=AWAY):
-    """`raw` as one line of printable text with `mark` in front. An "@" that starts a word becomes
-    the wide one: Claude Code would attach the file it names."""
-    text = " ".join("".join(c if c.isprintable() else " " for c in
-                            unicodedata.normalize("NFC", raw)).split())
+    """`raw` as printable text with `mark` in front. Of the control characters only line breaks
+    stay, at most two in a row. An "@" that starts a word becomes the wide one: Claude Code would
+    attach the file it names."""
+    lines = [" ".join("".join(c if c.isprintable() else " " for c in line).split())
+             for line in unicodedata.normalize("NFC", raw).split("\n")]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     if not text:
         raise No("there is no text", BAD_TEXT)
     if len(text) > TEXT_MAX:
         raise No(f"the text is over {TEXT_MAX} characters", BAD_TEXT)
+    if text.count("\n") >= LINES_MAX:
+        raise No(f"the text is over {LINES_MAX} lines", BAD_TEXT)
     return mark + re.sub(r"(?<!\w)@", "\uff20", text)
 
 
 def pieces(text):
-    """`text` cut into pastes, inside plain words where it can: a space at the end of a paste may
-    get lost, and after a cut "/comp" the box would show how that command goes on."""
+    """`text` cut into pastes: each line with the breaks before it, a long one inside plain words
+    where it can. A space at the end of a paste may get lost, and after a last word "/comp" the box
+    would show how that command goes on, so a line that ends in one gets a space."""
     out = []
-    while len(text) > PIECE:
-        cut = next((i for i in range(PIECE, PIECE // 2, -1)
-                    if text[i] != " " and re.search(r"(?:^|\s)\w+$", text[:i])), PIECE)
-        out.append(text[:cut])
-        text = text[cut:]
-    return [*out, text]
+    spaced = re.sub(r"((?:^|\s)/\S*)\n", r"\1 \n", text)
+    for line in re.findall(r"\n*[^\n]+", spaced):
+        while len(line) > PIECE:
+            cut = next((i for i in range(PIECE, PIECE // 2, -1)
+                        if line[i] != " " and re.search(r"(?:^|\s)\w+$", line[:i])), PIECE)
+            out.append(line[:cut])
+            line = line[cut:]  # noqa: PLW2901 (the rest of it)
+        out.append(line)
+    return out
 
 
 def ceo():
@@ -165,13 +174,18 @@ def _said(raw):
     return said if isinstance(said, str) else "\n".join(p.get("text") or "" for p in said or [])
 
 
+def _words(text):
+    """The words of each line."""
+    return [line.split() for line in text.strip().splitlines()]
+
+
 def _found(talk, size, text):
     """Whether `text` came into the transcript after its first `size` bytes, within FOUND_S."""
-    end = time.time() + FOUND_S
+    want, end = _words(text), time.time() + FOUND_S
     while time.time() < end:
         with open(talk, "rb") as f:
             f.seek(size)
-            if any((_said(raw) or "").split() == text.split() for raw in f.read().splitlines()):
+            if any(_words(_said(raw) or "") == want for raw in f.read().splitlines()):
                 return True
         time.sleep(0.2)
     return False

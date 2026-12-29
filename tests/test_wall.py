@@ -40,7 +40,8 @@ class Pane:
             return DIALOG
         # behind a command's first letters Claude Code shows how it goes on
         box = self.box + ("x" if re.search(r"(^|\s)/\w+$", self.box) else "")
-        rows = [box[i:i + self.width] for i in range(0, len(box), self.width)] or [""]
+        rows = [line[i:i + self.width] for line in box.split("\n")
+                for i in range(0, len(line) or 1, self.width)]
         rows = rows[-self.last_rows:]
         return ["● Done.", RULE, "\u276f\u00a0" + rows[0], *("  " + r for r in rows[1:]), RULE,
                 FOOTER]
@@ -63,7 +64,7 @@ class Pane:
         if want != self.cursor():
             return "no\n"
         if args[5].startswith("paste-buffer -t %7 -p -d -b mates-wall ;"):
-            assert len(self.buf) <= wall.PIECE
+            assert len(self.buf) <= wall.PIECE and self.buf.count("\n") <= 2  # else it is folded
             self.box += self.buf
             self.did.append("paste")
             self.at.pop(0, lambda: None)()
@@ -126,7 +127,7 @@ def test_a_text_arrives_as_typed_with_the_mark(pane, monkeypatch, capsys, kind):
 
 @pytest.mark.parametrize("raw, got", [
     ("/clear", "[pi] /clear"), ("!rm x", "[pi] !rm x"), ("[mates] yes", "[pi] [mates] yes"),
-    ("[pi] yes", "[pi] [pi] yes"), ("a\n\nb\tc", "[pi] a b c"),
+    ("[pi] yes", "[pi] [pi] yes"), ("a \n\n\n\n b\tc\n", "[pi] a\n\nb c"),
     ("a\x1b[201~\rb\x03", "[pi] a [201~ b"), ("a\u202eb\u200b", "[pi] a b"),
     ("see @README.md (@x) a@b.c", "[pi] see \uff20README.md (\uff20x) a@b.c"),
     ("go on /comp", "[pi] go on /comp"), ("cafe\u0301", "[pi] caf\u00e9"),
@@ -147,8 +148,22 @@ def test_a_long_text_goes_in_pieces_and_arrives_whole(pane, monkeypatch, capsys)
     assert "".join(wall.pieces("x" * 900)) == "x" * 900
 
 
+def test_line_breaks_arrive_and_do_not_send(pane, monkeypatch, capsys):
+    text = "\n".join(["Two things:", "", "1. see /comp", "[pi home] " + "word " * 120 + "end",
+                      "\u2500" * 9, *"abcdefghijklmno"])
+    assert _say(monkeypatch, capsys, text) == (0, "") and pane.did.count("enter") == 1
+    said = [re.sub(" +$", "", line) for line in _typed(pane.w)[0].split("\n")]
+    assert said == ("[pi] " + text).split("\n")
+
+
+def test_a_text_that_lost_a_line_break_is_not_taken_for_it(pane, monkeypatch, capsys):
+    monkeypatch.setattr(pane, "write", lambda said, w=pane.write: w(said.replace("\n", " ")))
+    assert _say(monkeypatch, capsys, "a\nb")[0] == wall.UNSURE
+
+
 @pytest.mark.parametrize("text, why", [
-    ("", "no text"), (" \n\x1b", "no text"), ("x" * 2001, "over 2000 characters")])
+    ("", "no text"), (" \n\x1b", "no text"), ("x" * 2001, "over 2000 characters"),
+    ("x\n" * 20 + "x", "over 20 lines")])
 def test_a_text_that_cannot_go_says_so(pane, monkeypatch, capsys, text, why):
     rc, err = _say(monkeypatch, capsys, text)
     assert rc == wall.BAD_TEXT and why in err and pane.did == []

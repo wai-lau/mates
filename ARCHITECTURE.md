@@ -509,12 +509,13 @@ there (`ceo.py:refuse`).
   Wai's, with a mark in front (her name for it). The wall is a portable computer, so the mark says
   where it was: `[pi home]` when the service itself saw it on her home network (`--home`), and such
   a text counts as typed in the CEO's chat; else `[pi]`, as for all earlier texts (the first have
-  `[wall]`). It becomes one line of printable text, pasted in pieces of 400 characters (Claude Code
-  marks a paste over some 800 as not the user's own words) and only into an empty input line. tmux
-  does each paste and the Enter in one step with a check that the cursor has not moved since the
-  screen was read, so a prompt that opens meanwhile gets no key. One that Claude Code has opened but
-  not yet drawn, within a few hundredths of a second, is not seen. Exit 0 needs the text in the
-  transcript, or in its queue. No chat may run it.
+  `[wall]`). It becomes printable text of at most 2,000 characters and 20 lines, pasted line by line
+  and in pieces of 400 characters (Claude Code marks a paste over some 800 characters or 3 lines as
+  not the user's own words; a line break in a paste does not send it) and only into an empty input
+  line. tmux does each paste and the Enter in one step with a check that the cursor has not moved
+  since the screen was read, so a prompt that opens meanwhile gets no key. One that Claude Code has
+  opened but not yet drawn, within a few hundredths of a second, is not seen. Exit 0 needs the text
+  in the transcript, or in its queue. No chat may run it.
 - **The guard for texts from away** (`away.py`; owner rule, 2026-12-29: enforced by code): anyone
   could have typed a `[pi]` text or read that screen, so it never leads to a dangerous change or to
   sensitive data beyond what the chat and the cards already show (`ceo.md` lists both). The CEO is
