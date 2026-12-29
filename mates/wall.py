@@ -5,8 +5,9 @@ own service runs it, with the text on stdin; the wall itself gets no key to this
 It is typed as a person would, so Claude Code records it as hers and wai_said.py finds it. The
 wall's computer is a portable one, so each text starts with a mark: HOME when the service is sure
 that it came over her home network, then it counts as typed here; else AWAY, and away.py
-refuses The Envoy every tool that could do harm. AWAY is also the mark all texts had before there
-were two, so an old text, an old service or a mistake never counts for more.
+refuses The Envoy, in the turn that answers it, every tool that could do harm. AWAY is also the
+mark all texts had before there were two, so an old text, an old service or a mistake never counts
+for more.
 
 It is pasted, never sent as keys, so that no part of it can press one: a permission prompt that
 opens meanwhile ignores a paste. The one key pressed is Enter, and tmux itself presses it, only

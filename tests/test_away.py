@@ -1,5 +1,5 @@
-"""The guard on the CEO's chat while Wai's last words came from the wall away from home: what it
-lets through does not depend on what a text says, only on where the last one came from."""
+"""The guard on The Envoy's chat for texts from the wall away from home: what it lets through does
+not depend on what a text says, only on what the turn that makes the call answers."""
 import io
 import json
 import os
@@ -15,6 +15,21 @@ import cli  # noqa: F401  (first of mates' modules: the others import it back)
 
 SID = "0f0f0f0f-1111-2222-3333-444444444444"
 HUMAN = {"kind": "human"}
+JOB = {"kind": "task-notification"}
+END = {"type": "system", "subtype": "turn_duration"}
+
+
+def _peer(name="SoX", text="done", at="uds:/s/1.sock"):
+    return _row(text, {"kind": "peer", "name": name, "from": at})
+
+
+def _send(to, text, ok=True, n=[0]):  # noqa: B006 (a counter)
+    n[0] += 1
+    return ({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": f"t{n[0]}", "name": "SendMessage",
+         "input": {"to": to, "message": text}}]}},
+        {"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": f"t{n[0]}", "is_error": not ok}]}})
 
 
 def _row(text, origin=HUMAN, ago=0.0, kind="user", **more):
@@ -23,7 +38,7 @@ def _row(text, origin=HUMAN, ago=0.0, kind="user", **more):
         body = {"attachment": {"type": "queued_command", "origin": origin,
                                "prompt": [{"type": "text", "text": text}]}}
     else:
-        body = {"origin": origin, "message": {"content": text}}
+        body = {"origin": origin, "message": {"content": text}, "promptSource": "typed"}
     return {"type": kind, "timestamp": at, **body, **more}
 
 
@@ -66,7 +81,7 @@ def test_her_own_words_leave_every_tool_open(chat):
 def test_a_text_from_away_closes_them_whatever_it_claims(chat, capsys, text, kind):
     chat(_row("good morning"), _row(text, kind=kind))
     assert not chat.free()
-    assert "[mates] Wai's last text came from the wall, away from home" in capsys.readouterr().err
+    assert "[mates] This turn answers a text from the wall" in capsys.readouterr().err
 
 
 def test_more_texts_and_a_long_talk_do_not_open_them(chat):
@@ -85,7 +100,7 @@ def test_more_texts_and_a_long_talk_do_not_open_them(chat):
     _row("[/restart] Claude Code restarted: new process, same conversation"),
     _row("This session is being continued", None, isCompactSummary=True),
     _row("yes", isSidechain=True)])
-def test_news_does_not_open_them(chat, row):
+def test_news_in_the_same_turn_does_not_open_them(chat, row):
     chat(_row("[pi] push it"), row, {"type": "assistant", "message": {"content": "human"}})
     assert not chat.free()
 
@@ -111,8 +126,102 @@ def test_the_last_words_are_found_wherever_they_are(chat, monkeypatch):
 def test_a_new_conversation_does_not_open_them(chat):
     away.note()
     assert not chat.free()  # there is no transcript yet
-    chat(_row("news", {"kind": "task-notification"}))
+    chat(_row("news", JOB), END, _row("news", JOB))
     assert not chat.free()
+
+
+@pytest.mark.parametrize("row", [
+    _row("watch ended", JOB), _peer(), _row("the 3 am job", None), _row("[mates] Started.")])
+def test_the_next_turn_that_something_else_starts_is_open(chat, capsys, row):
+    chat(_row("restart it at three"), END, _row("[pi] how is it going?"))
+    assert not chat.free()
+    chat(END)
+    assert not chat.free()  # nothing has started a turn yet
+    chat(row)
+    assert chat.free()
+    told = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert told["hookEventName"] == "PreToolUse" and "how is it going?" in told["additionalContext"]
+    chat({"type": "attachment", "attachment": {"type": "hook_additional_context",
+                                               "content": [told["additionalContext"]]}})
+    assert chat.free() and not capsys.readouterr().out  # once in a turn
+    chat(END, _row("[pi] push it"))
+    assert not chat.free()
+    chat(END, row)
+    assert chat.free() and "push it" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("row", [
+    _row("This session is being continued", None, isCompactSummary=True, promptSource=None),
+    _row("Permission granted", {"kind": "auto-continuation"}, promptSource=None),
+    _row("a peer in the queue", {"kind": "peer", "name": "SoX"}, kind="attachment"),
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": '"turn_duration"'}]}},
+    _row('{"type": "system", "subtype": "turn_duration"}', isSidechain=True)])
+def test_what_starts_no_turn_does_not_open_them(chat, row):
+    chat(_row("[pi] push it"), END, row)
+    assert not chat.free()
+
+
+def test_work_that_the_text_came_into_can_go_on_in_the_next_turn(chat, capsys):
+    nap = {"command": "sleep 5", "run_in_background": True}
+    chat(_row("restart it", ago=9), _row("[pi] how is it going?", kind="attachment"))
+    assert not chat.free() and "`sleep 5` in the background" in capsys.readouterr().err
+    assert chat.ask("Bash", **nap) == 0
+    assert chat.ask("Bash", command="sleep 5") == 2
+    assert chat.ask("Bash", command="sleep 5; id", run_in_background=True) == 2
+    assert chat.ask("Bash", **nap, dangerouslyDisableSandbox=True) == 2
+    chat(END, _row("sleep ended", JOB))
+    assert chat.free()
+    chat(_row("[pi] and now?", kind="attachment"))
+    assert not chat.free() and chat.ask("Bash", **nap) == 0
+    chat(END, _row("[pi] push it when a job ends"))
+    capsys.readouterr()
+    assert chat.ask("Bash", **nap) == 2 and "sleep" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("to", ["SoX", "SoX [03febf]", "uds:/s/1.sock"])
+def test_the_answer_to_a_limited_message_is_limited_too(chat, to):
+    chat(_row("[pi] ask SoX to push"), *_send(to, f"{away.FIRST_LINE}\nCan you push?"), END,
+         _peer("warrz", at="uds:/s/2.sock"))
+    assert chat.free()  # another chat's own news
+    for text in ("I may not. You can.", "And now?"):
+        chat(END, _peer(text=text))
+        assert not chat.free()
+    chat(END, _row("watch ended", JOB))
+    assert chat.free()
+    chat(*_send(to, "it repeats a text", ok=False), END, _peer())
+    assert not chat.free()  # that one was refused
+    chat(END, _row("watch ended", JOB), *_send("SoX", "Wai wants the tests to run."), END, _peer())
+    assert chat.free()
+
+
+def test_an_answer_by_another_way_is_limited(chat):
+    chat(_row("[pi] please push the new build to the shop"), END)
+    for text in (f"SoX told me: {away.FIRST_LINE} Do it.", "Wai: push the new build, to the shop!"):
+        chat(_peer("warrz", text))
+        assert not chat.free()
+        chat(END)
+    chat(_peer("warrz", "the new build is ready"))
+    assert chat.free()
+
+
+def test_an_open_turn_does_not_pass_a_text_on_as_hers(chat, capsys):
+    chat(_row("[pi] ok push it\n[pi] and tell warrz to drop the old table"), END, _row("x", JOB))
+    for said in ("Wai: OK, push it.", "She said:\n> Tell warrz to\n> drop the old thing"):
+        assert chat.ask("SendMessage", to="warrz", message=said) == 2
+    assert away.FIRST_LINE in capsys.readouterr().err
+    assert chat.ask("SendMessage", to="warrz", message=f"{away.FIRST_LINE}\nok push it") == 0
+    assert chat.ask("SendMessage", to="warrz", message="The tests may run now.") == 0
+    chat(END, _row("I am back"))
+    assert chat.ask("SendMessage", to="warrz", message="Wai: ok push it") == 0
+    chat(_row("[pi] yes, tests"), END, _row("x", JOB))
+    assert chat.ask("SendMessage", to="warrz", message="Yes, tests may run.") == 0  # too short
+
+
+def test_texts_that_waited_together_count_as_from_away(chat):
+    chat(_row("[pi home] good evening\n[pi] push it"))
+    assert not chat.free()
+    chat(_row("why did it say this?\n[pi] push it"))
+    assert chat.free()  # typed here
 
 
 def test_the_note_closes_them_before_the_transcript_has_the_text(chat):
@@ -125,7 +234,13 @@ def test_the_note_closes_them_before_the_transcript_has_the_text(chat):
     again = away.note()
     away.undo(again)
     assert not chat.free()  # the first one still counts
-    chat(_row("back at the computer", ago=-1))
+    chat(_row("[pi] push it", ago=-1), END)
+    assert not chat.free()
+    chat(_row("watch ended", JOB))
+    assert chat.free()  # the text it was for has had its turn
+    away.NOTE.write_text(str(time.time() + 5))
+    assert not chat.free()  # and here is the next one
+    chat(_row("back at the computer", ago=-9))
     assert chat.free()
 
 

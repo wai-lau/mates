@@ -519,16 +519,31 @@ there (`ceo.py:refuse`).
 - **The guard for texts from away** (`away.py`; owner rule, 2026-12-29: enforced by code): anyone
   could have typed a `[pi]` text or read that screen, so it never leads to a dangerous change or to
   sensitive data beyond what the chat and the cards already show (`ceo.md` lists both). The Envoy is
-  started with a hook in front of every tool call. While Wai's last text came from away, the hook
+  started with a hook in front of every tool call. In a turn that answers such a text, the hook
   lets through only a short list of tools and whole commands, whatever the text says: looking at the
   chats, its own jobs' output, a web search, the board doc (its id is in `~/.config/mates/board`),
-  and messages to chats that start with a fixed line saying where the request came from. `wall-say`
-  turns it on before it types and types no such text into a chat without the hook; only a text that
-  Wai types herself, in the chat or from home, turns it off, never a watch's news, another chat's
-  message or a restart. An error in the hook refuses the call. `wai_said.py` exits 3 for words from
-  away. Code cannot judge what The Envoy writes in its answers (the wall's service filters those for
-  keys, logins and addresses), what another chat makes of a passed-on request, or a request that
-  waits until the guard is off: `ceo.md` leaves those three to The Envoy.
+  and messages to chats that start with a fixed line saying where the request came from. Work that
+  Wai signed off elsewhere goes on in full (owner rule, 2026-12-29), so the limit is one turn long:
+
+  | The turn | Tools |
+  |---|---|
+  | has a text from away in it, from that text to the turn's end | limited |
+  | has a chat's answer, and the last message to that chat went out in a limited turn | limited |
+  | has another chat's message that repeats the fixed line or a text from away | limited |
+  | is started by anything else: the watch, a job, another chat | open |
+  | has words that Wai typed in the chat, in the app or from home | open |
+
+  `wall-say` turns the guard on before it types, and types no such text into a chat without the
+  hook. The rest is read from the transcript, where a turn's end and a prompt's origin are Claude
+  Code's own fields, so no text can claim them; without a turn's end on record the limit stays. Work
+  that a text from away interrupts gets an open turn of its own: the hook then lets through one
+  `sleep` in the background, whose end starts that turn. While the last words from elsewhere are
+  older than a text from away, the hook reminds The Envoy of those texts once in each open turn, and
+  refuses a message that repeats a line of one (three words or more) as if it were hers. An error in
+  the hook refuses the call. `wai_said.py` exits 3 for words from away. Code cannot judge what The
+  Envoy writes in its answers (the wall's service filters those for keys, logins and addresses),
+  what another chat makes of a passed-on request, or whether work in an open turn is what a text
+  from away asked to have done later: `ceo.md` leaves those three to The Envoy.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
   show their state only and read none of their transcripts or docs. The token shares
   still count the usage figures in those transcripts.
