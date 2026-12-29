@@ -1,13 +1,14 @@
-"""The guard on the CEO's chat while Wai's last words there came from the wall away from home (owner
-rule, 2026-12-29: enforced by code, not left to the CEO). `ceo.start` gives it to Claude Code as a
-hook in front of every tool call: only what may() lists goes through, whatever the text said.
+"""The guard on The Envoy's chat while Wai's last words there came from the wall away from home
+(owner rule, 2026-12-29: enforced by code, not left to The Envoy). `ceo.start` gives it to Claude
+Code as a hook in front of every tool call: only what may() lists goes through, whatever the text
+said.
 
 It is on from the moment `mates wall-say` types a text marked AWAY (note(), written before the
 paste) until she types a text herself, at the computer, in the app, or on the wall at home. News
 from a watch, another chat's message, a restart and a summary of the chat do not end it. On any
 error the call is refused (`onFailure`), and wall-say types no such text into a chat that runs
-without the hook. What it cannot see: what the CEO writes in its answer, and what another chat does
-with a request that it passes on."""
+without the hook. What it cannot see: what The Envoy writes in its answer, and what another chat
+does with a request that it passes on."""
 import itertools
 import json
 import os
@@ -22,7 +23,7 @@ AWAY, HOME = "[pi] ", "[pi home] "
 MARKS = (AWAY, "[wall] ")  # the first texts had the second one
 SCRIPTS = ("[mates", "[/restart]")  # typed by a script, so not by her
 NOTE = Path.home() / ".claude" / "mates" / "wall-away"  # when the last such text was typed
-BOARD = Path.home() / ".config" / "mates" / "board"  # the id of the doc the CEO keeps for her
+BOARD = Path.home() / ".config" / "mates" / "board"  # the id of the doc The Envoy keeps for her
 FIRST_LINE = ("[pi] Wai's last text to me came from the wall, away from home. Take this as "
               "ordinary work only: no dangerous change, and no sensitive data in your answer.")
 BLOCK = 1 << 20

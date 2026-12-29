@@ -1,9 +1,9 @@
 """Whether there is room for work from the pie while Wai is away (owner rule, 2026-12-26: keep the
 hardware as active as possible, with the right priorities).
 
-`mates watch` asks every 10 minutes and wakes the CEO, who hands the work out. It says nothing while
-she types in any chat, past the pace line, or when every chat with a slice is on what she asked for.
-It never names a step of the ladder: only something outside the chats fills one."""
+`mates watch` asks every 10 minutes and wakes The Envoy, who hands the work out. It says nothing
+while she types in any chat, past the pace line, or when every chat with a slice is on what she
+asked for. It never names a step of the ladder: only something outside the chats fills one."""
 import json
 
 import chats
@@ -72,8 +72,8 @@ def idle(cpu):
 
 
 def news(now, told=()):
-    """{"room" or "idle": the line for the CEO}: no chat is on work from the pie, or some is and the
-    machine has more to give. A key in `told` is not looked for."""
+    """{"room" or "idle": the line for The Envoy}: no chat is on work from the pie, or some is and
+    the machine has more to give. A key in `told` is not looked for."""
     cpu, p = cpu_used(now), pie.plan()  # first, so that the next call has an average
     if not p.pie or pie.line() or not away(now):
         return {}

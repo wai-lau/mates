@@ -198,7 +198,7 @@ def test_only_the_one_ceo_chat_gets_it(pane, monkeypatch, capsys):
     w.chat(".", name="Other", tmux="0:@0.%7")
     w.chat("app", name="CEO", tmux="0:@0.%7")
     w.chat("lib", name="The Envoy", tmux="0:@0.%7")
-    _refused(pane, monkeypatch, capsys, "the CEO chat is not running")
+    _refused(pane, monkeypatch, capsys, "The Envoy is not running")
     w.chat(".", name="CEO", tmux="")
     _refused(pane, monkeypatch, capsys, "not in this computer's tmux")
     f = w.home / ".claude" / "sessions"

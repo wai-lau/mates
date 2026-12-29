@@ -1,10 +1,10 @@
 """`mates priority`: who goes first (pie.py), beside what each project used of the last day's Claude
-tokens (priced, so models compare), its CPU and its open followers (owner rule, 2026-12-24: the CEO
-shares out resources, tokens included, by her priorities).
+tokens (priced, so models compare), its CPU and its open followers (owner rule, 2026-12-24: The
+Envoy shares out resources, tokens included, by her priorities).
 
 `--ladder`, `--pie` and `--asked-only` save a new set, all of it at once. What acts on it: the
 follower slots (panes.follower_slots), new Qwen tasks (roomguard.load_guard), `mates own` and the
-CEO's watch. A chat's own turns are never blocked: the CEO settles those by message."""
+Envoy's watch. A chat's own turns are never blocked: The Envoy settles those by message."""
 import os
 import re
 import time
@@ -214,7 +214,7 @@ def priority(args):
         _show()
         return 0
     if os.environ.get("CLAUDECODE") == "1" and os.environ.get("MATES_CEO") != "1":
-        cli.die("only the CEO chat (in ~/src) or Wai's own shell sets who goes first")
+        cli.die("only The Envoy (in ~/src) or Wai's own shell sets who goes first")
     if a.clear:
         pie.path().unlink(missing_ok=True)
         print("mates: cleared; what Wai asks for goes first, and the rest is equal")

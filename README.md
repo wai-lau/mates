@@ -11,7 +11,7 @@ and what was tried. Updated 2026-12-26.
   [`docs/superpowers/specs/2026-11-10-claude-qwen-mates-design.md`](docs/superpowers/specs/2026-11-10-claude-qwen-mates-design.md)
   (the two-pane revision)
 - Started in `~/src`, the folder that holds the repos, `mates` opens one Claude that manages the
-  chats running in them ([The CEO session](ARCHITECTURE.md#the-ceo-session))
+  chats running in them ([The Envoy](ARCHITECTURE.md#the-envoy))
 - How mates works, its trust boundaries and a task's lifecycle: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Retired tools and finished plans: [`ARCHAEOLOGY.md`](ARCHAEOLOGY.md)
 - The TTS server (hosaka): [`docs/superpowers/specs/2026-06-22-local-tts-server-design.md`](docs/superpowers/specs/2026-06-22-local-tts-server-design.md)

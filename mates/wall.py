@@ -1,11 +1,11 @@
-"""`mates wall-say`: what Wai types on the wall's keyboard goes into the CEO's chat as her words
-(owner rule, 2026-12-29: F2 on the wall switches its chat between Exec and the CEO). The wall's own
-service runs it, with the text on stdin; the wall itself gets no key to this machine.
+"""`mates wall-say`: what Wai types on the wall's keyboard goes into The Envoy's chat as her words
+(owner rule, 2026-12-29: F2 on the wall switches its chat between Exec and The Envoy). The wall's
+own service runs it, with the text on stdin; the wall itself gets no key to this machine.
 
 It is typed as a person would, so Claude Code records it as hers and wai_said.py finds it. The
 wall's computer is a portable one, so each text starts with a mark: HOME when the service is sure
 that it came over her home network, then it counts as typed here; else AWAY, and away.py
-refuses the CEO every tool that could do harm. AWAY is also the mark all texts had before there
+refuses The Envoy every tool that could do harm. AWAY is also the mark all texts had before there
 were two, so an old text, an old service or a mistake never counts for more.
 
 It is pasted, never sent as keys, so that no part of it can press one: a permission prompt that
@@ -85,10 +85,10 @@ def ceo():
     found = [r for r in chats.running()
              if r["cwd"] == str(chats.src()) and r.get("name") in chats.CEO]
     if len(found) != 1:
-        raise No("more than one CEO chat is open" if found else "the CEO chat is not running")
+        raise No("more than one chat is The Envoy" if found else "The Envoy is not running")
     pane = shrink.pane_of(found[0])
     if pane is None:
-        raise No("the CEO chat is not in this computer's tmux")
+        raise No("The Envoy is not in this computer's tmux")
     return found[0], pane
 
 
@@ -104,7 +104,7 @@ def look(rec, pane):
         raise No("a prompt is open on the computer")
     at = cli._tmux_out("display-message", "-p", "-t", pane, CURSOR).strip()
     if not at.endswith(".0"):
-        raise No("the CEO chat is scrolled back on the computer")
+        raise No("The Envoy is scrolled back on the computer")
     lines = leadwake.plain(cli._tmux_out("capture-pane", "-e", "-p", "-t", pane))
     rules = [i for i, line in enumerate(lines) if leadwake.RULE.match(line)]
     box = lines[rules[-2] + 1:rules[-1]] if len(rules) > 1 else []
@@ -136,7 +136,7 @@ def _paste(rec, pane, piece, before):
             break
         time.sleep(0.1)
     else:
-        raise No("the CEO chat's screen does not hold still")
+        raise No("The Envoy's screen does not hold still")
     want, end = before + _squeezed(piece), time.time() + SHOWN_S
     try:
         while time.time() < end:
@@ -157,7 +157,7 @@ def _enter(rec, pane, want):
         if _if_still(pane, at, "send-keys", "Enter"):
             return
         time.sleep(0.1)
-    raise No("the CEO chat's screen does not hold still")
+    raise No("The Envoy's screen does not hold still")
 
 
 def _said(raw):
@@ -193,7 +193,7 @@ def _found(talk, size, text):
 
 def _guarded(rec):
     if not away.guarded(rec["pid"]):
-        raise No("the CEO chat has to be restarted first: it runs without the guard for texts from "
+        raise No("The Envoy has to be restarted first: it runs without the guard for texts from "
                  "away")
 
 
@@ -201,7 +201,7 @@ def say(rec, pane, text):
     """Type `text` into the chat of `rec` and return once its transcript has it."""
     talk = chats.transcript(rec.get("sessionId"))
     if talk is None:
-        raise No("the CEO chat has not said anything yet")
+        raise No("The Envoy has not said anything yet")
     size, box, guard = talk.stat().st_size, "", None
     if not text.startswith(HOME):
         _guarded(rec)
@@ -218,13 +218,13 @@ def say(rec, pane, text):
             raise
         raise No(f"typed on the computer but not sent: {e}", UNSURE) from e
     except (RuntimeError, OSError, subprocess.SubprocessError) as e:
-        raise No("the CEO chat went away while the text was typed", UNSURE) from e
+        raise No("The Envoy went away while the text was typed", UNSURE) from e
     if not _found(talk, size, text):
-        raise No("typed, but the CEO chat does not show it yet", UNSURE)
+        raise No("typed, but The Envoy does not show it yet", UNSURE)
 
 
 def command(args):
-    """`mates wall-say`: exit 0, the CEO has it; 1, not now and nothing was typed; 2, this text
+    """`mates wall-say`: exit 0, The Envoy has it; 1, not now and nothing was typed; 2, this text
     cannot go; 3, typed but not confirmed, so do not send it again."""
     p = cli._parser("wall-say", "mates wall-say [--home] [--check] < text")
     p.add_argument("--home", action="store_true", help="surely sent over the home network, so it "
@@ -253,6 +253,6 @@ def command(args):
         print(e, file=sys.stderr)
         return e.code
     except (RuntimeError, OSError) as e:
-        print(f"the CEO chat cannot be reached: {chats._line(str(e), 120)}", file=sys.stderr)
+        print(f"The Envoy cannot be reached: {chats._line(str(e), 120)}", file=sys.stderr)
         return NOT_NOW
     return 0

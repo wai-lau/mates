@@ -90,7 +90,7 @@ def gap_lines(lines, day=None):
     (UTC), the stretches from the day's start to the first row and from the last row to its end
     count too, and so does every repo with mates state but no row that day. Rows mates writes by
     itself (a restart, an idle close, an unload) are not the lead's work; a restart is the whole
-    machine's, whichever repo's row it is. The CEO chat has no lines: it routes and builds nothing,
+    machine's, whichever repo's row it is. The Envoy has no lines: it routes and builds nothing,
     so it has no work to log."""
     by_repo, boots = {}, set()
     for r in lines:

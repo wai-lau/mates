@@ -1,6 +1,6 @@
-"""`mates watch`: one wait, for the CEO, that ends when the chats in ~/src have news (owner rule,
-2026-12-24: the CEO monitors the other agents' output). It reads files only, so the chats are never
-asked, and the CEO spends nothing while there is nothing to say.
+"""`mates watch`: one wait, for The Envoy, that ends when the chats in ~/src have news (owner rule,
+2026-12-24: The Envoy monitors the other agents' output). It reads files only, so the chats are
+never asked, and The Envoy spends nothing while there is nothing to say.
 
 News: a chat finished a turn (with the start of what it said), a new item waits on the owner, a
 chat has worked a long time without a word or only waits in a loop that may never end (jobs.py),
@@ -152,7 +152,7 @@ def _merged(seen, snap, keep=()):
 def _own_work(now):
     """{what was told: news line} on the work the chats chose themselves, each told once in a while:
     what may not go on, a step of the ladder that a chat has claimed (it is not held back by the
-    pace line, so the CEO checks its event), and room for more (room.py)."""
+    pace line, so The Envoy checks its event), and room for more (room.py)."""
     told, out = chats._read_json(_file("ceo-over.json")), {}
     for r, work, mine, stop in pie.at_work():
         if not work:
@@ -177,10 +177,10 @@ def _own_work(now):
 
 
 def mark_seen(read, everything):
-    """The CEO has just read `mates chats`: what it said of the chats `read` (their ids) is old
+    """The Envoy has just read `mates chats`: what it said of the chats `read` (their ids) is old
     news; `everything` when it listed all of them. A new item for the owner, or a chat that waits
     for her in its pane, stays news until the watch itself has told it: such a question once waited
-    44 minutes, marked as read in a listing that the CEO had searched for another chat."""
+    44 minutes, marked as read in a listing that The Envoy had searched for another chat."""
     seen, snap = _load_seen(), snapshot(time.time(), {})
     now = _merged(seen, {sid: c for sid, c in snap.items() if sid in read})
     for sid, c in now.items():
@@ -199,7 +199,7 @@ def watch(args):
     p.add_argument("--every", type=float, default=10)
     every = p.parse_args(args).every
     if os.environ.get("MATES_CEO") != "1":
-        cli.die("only the CEO chat (in ~/src) watches the others: mates chats shows them now")
+        cli.die("only The Envoy (in ~/src) watches the others: mates chats shows them now")
     claude, me, cache, gone, first = cli._claude_pid(), str(os.getpid()), {}, {}, None
     shares, shares_at = {}, 0
     session.STATE_DIR.mkdir(parents=True, exist_ok=True)

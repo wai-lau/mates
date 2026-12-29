@@ -44,7 +44,7 @@ def test_only_the_ceo_or_the_owners_shell_sets_it_with_her_words(four, monkeypat
     pie.path().unlink()
     monkeypatch.setenv("CLAUDECODE", "1")
     rc, _, err = _run(capsys, "priority", *SAVE)
-    assert rc == 2 and "only the CEO" in err and not pie.path().exists()
+    assert rc == 2 and "only The Envoy" in err and not pie.path().exists()
     monkeypatch.setenv("MATES_CEO", "1")
     assert _run(capsys, "priority", *SAVE[:-2])[0] == 2  # her words are needed
     rc, out, _ = _run(capsys, "priority", *SAVE)

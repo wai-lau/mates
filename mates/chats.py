@@ -1,4 +1,4 @@
-"""The Claude chats in ~/src's folders, for the CEO session (ceo.py) and for the owner's shell:
+"""The Claude chats in ~/src's folders, for The Envoy (ceo.py) and for the owner's shell:
 `mates chats` prints one overview, `mates open <folder>` starts a chat that is not running.
 
 The overview is read from what is on disk (Claude Code's session records, the end of each
@@ -18,7 +18,7 @@ import logrec
 import openitems
 import session
 
-# The CEO session's name (owner's choice, 2026-12-29), and the one it had before: both count, but
+# The Envoy's name (owner's choice, 2026-12-29), and the one it had before: both count, but
 # only of a chat in ~/src itself or as Claude Code's own word for who sent a message.
 CEO = ("The Envoy", "CEO")
 SHOWN = 240        # characters of a chat's last message

@@ -1,4 +1,4 @@
-"""The CEO: the Claude session that `claude` or `mates` starts in ~/src itself (owner rule,
+"""The Envoy: the Claude session that `claude` or `mates` starts in ~/src itself (owner rule,
 2026-12-24: one agent there that manages the chats of all the subfolders). It is not a repo's lead:
 no Qwen panes, no task commands, its own prompt (ceo.md). It sees the chats with `mates chats`
 (chats.py), starts one with `mates open`, and routes work to them with Claude Code's messages."""
@@ -44,7 +44,7 @@ def _prompt():
 
 
 def start(args):
-    """`mates launch` in ~/src: tag the pane and print the CEO's claude argv. The conversation
+    """`mates launch` in ~/src: tag the pane and print The Envoy's claude argv. The conversation
     comes back unless --fresh. bin/mates adds its own note after a crash or /restart
     (MATES_RELAUNCH); any other start gets FIRST, unless the owner gave claude arguments."""
     fresh, _, claude_args = launch._parse_launch(args)

@@ -5,7 +5,7 @@ minutes, mates types Claude Code's own /compact into it, while reading it is sti
 
 A chat that only waits for its background jobs counts as idle: a job runs on through /compact and
 still reports to its chat. Left alone: a chat that works or asks something; one with words in its
-input box or scrolled back; one she used in the last minutes; a private folder; the CEO's chat."""
+input box or scrolled back; one she used in the last minutes; a private folder; The Envoy's chat."""
 import contextlib
 import json
 import os

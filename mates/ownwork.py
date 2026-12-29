@@ -4,8 +4,8 @@ What she asks for comes first, whatever its project (owner rule, 2026-12-26); th
 (pie.py) are for the rest. No record says when her request is done and a chat goes on to an idea of
 its own, so the chat says it: `mates own "<what>"`, with `--event` for trouble that reaches people
 who use the product now. Until then its work counts as hers. It counts as hers again when she types
-in that chat, when the CEO passes on her words (with the command that checks them), or at `mates own
---done`. The times are kept, so that a slice's share counts only what the slice itself used."""
+in that chat, when The Envoy passes on her words (with the command that checks them), or at `mates
+own --done`. The times are kept, so that a slice's share counts only what the slice itself used."""
 import contextlib
 import json
 import os
@@ -125,7 +125,7 @@ def typed(raw):
 
 
 def _from_her(raw):
-    """Whether she typed it in the chat, or it is the CEO's with her words in it: the CEO also
+    """Whether she typed it in the chat, or it is The Envoy's with her words in it: The Envoy also
     writes for itself, and says GOES_ON when her words are a rule or a yes and no new work."""
     origin, said = _message(raw)
     return typed(raw) or (origin.get("kind") == "peer" and origin.get("name") in chats.CEO
@@ -221,7 +221,7 @@ def own(args):
     if why:
         cli.die(f"do not start this: {why}. What Wai asks for goes on as always", 1)
     save(sid, what, s.folder if s else root, s.kind if s else "", event)
-    until = "until she types here, the CEO passes on her words, or `mates own --done`"
+    until = "until she types here, The Envoy passes on her words, or `mates own --done`"
     if s in plan.ladder:
         print(f"mates: {pie.label(s)}, a step of the ladder: {what}. Its event: {event}. Fix that "
               f"and nothing more, then run `mates own --done`: the step is empty again. It counts "

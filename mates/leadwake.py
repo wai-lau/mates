@@ -66,7 +66,7 @@ def command(args):
     """`mates wake`: a script (a timer, a log watcher) sends an idle lead to what it found. Exit
     0: typed; 1: not now, try again later. Claude Code records a typed line as the owner's, so it
     starts with "[mates wake from NAME]": then no chat takes it for her words, nor does
-    ownwork.typed. The CEO's chat is refused, as her answers are looked up there."""
+    ownwork.typed. The Envoy's chat is refused, as her answers are looked up there."""
     p = cli._parser("wake", 'mates wake <folder in ~/src> "<line>" --from NAME')
     p.add_argument("folder")
     p.add_argument("line")

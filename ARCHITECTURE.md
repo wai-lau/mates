@@ -274,8 +274,8 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
 | Cloud boxes | `mates/cloud.py` | `mates cloud`: starts and lists them |
-| CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `shrink.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
-| The wall's texts | `mates/wall.py`, `away.py` | types what comes from the wall's keyboard into the CEO's chat; the guard for those from away |
+| The Envoy | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `shrink.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
+| The wall's texts | `mates/wall.py`, `away.py` | types what comes from the wall's keyboard into The Envoy's chat; the guard for those from away |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
 | Diff flags | `mates/guard.py` | flags on a Qwen diff |
@@ -315,7 +315,7 @@ so tests patch them there.
    (`not_qwen`).
 2. `mates retro` goes straight to `cli.py` before any git check, so the
    systemd timer can start it in the home folder.
-3. Any other subcommand needs a git repo, or `~/src` itself (the CEO's folder), then goes
+3. Any other subcommand needs a git repo, or `~/src` itself (The Envoy's folder), then goes
    to `cli.py`.
 4. With no subcommand, it looks for the window tagged
    `@mates-window=<repo key>` (`tagged_window`). If that window's lead is live,
@@ -408,10 +408,10 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `priority` | yes | show who goes first and who uses what, or save a new ladder and pie | `priority.py:priority` |
 | `own "WHAT"` | no | say that this chat turns to work it chose itself (`--event`: a step of the ladder); `--done`: no longer | `ownwork.py:own` |
 | `wake FOLDER "LINE" --from NAME` | scripts only | type one line into the idle chat of a folder; exit 1: not now | `leadwake.py:command` |
-| `wall-say [--home] [--check]` | the wall's service only | type the text on stdin into the CEO's chat; exit 1 not now, 2 bad, 3 unsure | `wall.py:command` |
-| `watch` | the CEO only | wait until the chats have news, print it | `watch.py:watch` |
+| `wall-say [--home] [--check]` | the wall's service only | type the text on stdin into The Envoy's chat; exit 1 not now, 2 bad, 3 unsure | `wall.py:command` |
+| `watch` | The Envoy only | wait until the chats have news, print it | `watch.py:watch` |
 
-### The CEO session
+### The Envoy
 
 `claude` or `mates` in `~/src` itself starts one Claude session that manages the
 chats of the folders in it (owner rule, 2026-12-24). `bin/mates` picks it when the
@@ -432,24 +432,24 @@ there (`ceo.py:refuse`).
   an hour (with the loop's text; none when it has a time limit, counts, or watches a live job;
   `jobs.py:wait_loop`, from `/proc`), own work that should give way and room for more are gathered
   for 10 minutes. An item that only got or changed its number is not new (`chats.py:unnumbered`).
-  What was reported is in `~/.claude/mates/ceo-seen.json`. `mates chats` from the CEO counts as read
-  there too: all chats, or only the ones named (`mates chats SoX`). A new item for Wai and a chat
-  that waits for her stay news until the watch has told them. It ends with the claude that started
-  it.
+  What was reported is in `~/.claude/mates/ceo-seen.json`. `mates chats` from The Envoy counts as
+  read there too: all chats, or only the ones named (`mates chats SoX`). A new item for Wai and a
+  chat that waits for her stay news until the watch has told them. It ends with the claude that
+  started it.
 - **Who goes first** (`pie.py`; owner rules, 2026-12-26): what Wai asks for, in any project; then
   the ladder, a strict list of steps for people who use a product now; then the pie, slices by
   weight. `~/.config/mates/priorities` holds the ladder, the pie and the projects that do only what
-  she asks for, a line each. Only the CEO or Wai's own shell writes it. A slice is a project, or one
-  kind of work in it (`app:bugs`).
+  she asks for, a line each. Only The Envoy or Wai's own shell writes it. A slice is a project, or
+  one kind of work in it (`app:bugs`).
 - **Her work and a chat's own**: no record says when her request is done and a chat goes on to an
   idea of its own, so the chat says it: `mates own "<what>"` (`ownwork.py`). Without that, its work
-  counts as hers. It does again once she types in that chat, a CEO message carries the command that
-  checks her words, or at `mates own --done`; what mates itself types ("[mates retro] ...") does not
-  count, nor a CEO message with `Your own work goes on.` in it. On 2026-12-28 the CEO told the
-  chats of a rule she had changed: two on work of their own then counted as on hers, and each had a
-  follower slot kept for it.
+  counts as hers. It does again once she types in that chat, a message from The Envoy carries the
+  command that checks her words, or at `mates own --done`; what mates itself types ("[mates retro]
+  ...") does not count, nor one from The Envoy with `Your own work goes on.` in it. On 2026-12-28
+  The Envoy told the chats of a rule she had changed: two on work of their own then counted as on
+  hers, and each had a follower slot kept for it.
 - **A step of the ladder** is empty until something outside the chats fills it, so its claim names
-  that event (`--event`), which `mates chats` shows and the watch reports once, for the CEO to
+  that event (`--event`), which `mates chats` shows and the watch reports once, for The Envoy to
   check. It holds for 4 hours, then the event is named again. The pace line does not hold it back.
 - **The pace line and the pie**: a chat's own work starts and goes on only while Claude followers
   are on. Past that, `mates own` refuses, and
@@ -486,12 +486,12 @@ there (`ceo.py:refuse`).
   name there later. No file says whether a box is idle: Claude's ListAgents tool does. The
   rule is in `lead.md`, and `mates followers` names the command, so that chats started earlier hear
   of it too. Measured 2026-12-27: mates' own suite took 68 s there.
-- **A chat's own turns, CPU, memory, long runs**: by message only: the CEO asks
+- **A chat's own turns, CPU, memory, long runs**: by message only: The Envoy asks
   a chat to use less; it never blocks, stops or slows another chat.
 - **What a message costs**: a chat's conversation stays cached for an hour after its last reply.
   After that, any message makes it send everything again at twice the input price. `mates chats`
   names both prices for an idle chat (`leadprice.py:next_message`, from the size of its last
-  reply's request), so that the CEO sends what can wait together with the next task. Over 3 days
+  reply's request), so that The Envoy sends what can wait together with the next task. Over 3 days
   (2026-12-24 to 26) such restarts were $131 of $721 at list price; $40 of it came from other
   chats' messages.
 - **Big idle chats** (`shrink.py`; owner rule, 2026-12-27): a chat of over 250,000 tokens that has
@@ -504,11 +504,11 @@ there (`ceo.py:refuse`).
   CEO's chat. Each one done is a line in `~/.claude/mates/shrunk.jsonl`. Earlier messages stay
   in the transcript and in the pane's scrollback.
 - **The wall's keyboard** (`wall.py`; owner rule, 2026-12-29): F2 on the wall switches its chat
-  between Exec and the CEO. The wall's service, not mates', runs `mates wall-say` with the text on
+  between Exec and The Envoy. The wall's service, not mates', runs `mates wall-say` with the text on
   stdin; the wall gets no key to this machine. Each text is typed as a person would, so it counts as
   Wai's, with a mark in front (her name for it). The wall is a portable computer, so the mark says
   where it was: `[pi home]` when the service itself saw it on her home network (`--home`), and such
-  a text counts as typed in the CEO's chat; else `[pi]`, as for all earlier texts (the first have
+  a text counts as typed in The Envoy's chat; else `[pi]`, as for all earlier texts (the first have
   `[wall]`). It becomes printable text of at most 2,000 characters and 20 lines, pasted line by line
   and in pieces of 400 characters (Claude Code marks a paste over some 800 characters or 3 lines as
   not the user's own words; a line break in a paste does not send it) and only into an empty input
@@ -518,7 +518,7 @@ there (`ceo.py:refuse`).
   in the transcript, or in its queue. No chat may run it.
 - **The guard for texts from away** (`away.py`; owner rule, 2026-12-29: enforced by code): anyone
   could have typed a `[pi]` text or read that screen, so it never leads to a dangerous change or to
-  sensitive data beyond what the chat and the cards already show (`ceo.md` lists both). The CEO is
+  sensitive data beyond what the chat and the cards already show (`ceo.md` lists both). The Envoy is
   started with a hook in front of every tool call. While Wai's last text came from away, the hook
   lets through only a short list of tools and whole commands, whatever the text says: looking at the
   chats, its own jobs' output, a web search, the board doc (its id is in `~/.config/mates/board`),
@@ -526,19 +526,19 @@ there (`ceo.py:refuse`).
   turns it on before it types and types no such text into a chat without the hook; only a text that
   Wai types herself, in the chat or from home, turns it off, never a watch's news, another chat's
   message or a restart. An error in the hook refuses the call. `wai_said.py` exits 3 for words from
-  away. Code cannot judge what the CEO writes in its answers (the wall's service filters those for
+  away. Code cannot judge what The Envoy writes in its answers (the wall's service filters those for
   keys, logins and addresses), what another chat makes of a passed-on request, or a request that
-  waits until the guard is off: `ceo.md` leaves those three to the CEO.
+  waits until the guard is off: `ceo.md` leaves those three to The Envoy.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
   show their state only and read none of their transcripts or docs. The token shares
   still count the usage figures in those transcripts.
 
-What the CEO itself says is a teammate's request, never Wai's approval. Wai can answer any
-project's item in the CEO's chat (owner rule, 2026-12-26). The CEO passes on her exact words; before
-it acts, the project's chat checks with her `~/.claude/wai_said.py` that she typed them there, and
-that they answer its item. A permission prompt, a password, a sign-in and a Windows prompt still
-need her in person. The CEO calls her The Board, and keeps one doc for her with every project's open
-items.
+What The Envoy itself says is a teammate's request, never Wai's approval. Wai can answer any
+project's item in The Envoy's chat (owner rule, 2026-12-26). The Envoy passes on her exact words;
+before it acts, the project's chat checks with her `~/.claude/wai_said.py` that she typed them
+there, and that they answer its item. A permission prompt, a password, a sign-in and a Windows
+prompt still need her in person. The Envoy calls her The Board, and keeps one doc for her with every
+project's open items.
 
 ### The tmux layout and pane tags
 
@@ -1172,7 +1172,7 @@ copy lacks is kept, and a pane that is gone is marked closed rather than
 removed. Only `mates remove` deletes an entry (`session.py:drop`).
 
 `save` writes the caller's whole copy, so only a command that does not run long may use it
-(`launch`, `start`, `add`, `remove`, the CEO's launch). Every command that works for minutes
+(`launch`, `start`, `add`, `remove`, The Envoy's launch). Every command that works for minutes
 (`check`, `runtime`, `send --check`, `merge`, `sync`, `discard`, `wait`, the reaper) changes the
 state through `session.py:update`, which re-reads the file under the lock: `cli.py:_change`
 rewrites one entry, and only the fields that command owns (a task's check fields, its base and
@@ -1311,7 +1311,7 @@ an accepted `claude-self` row without `--checked`, unless its `--why` is `look-o
 when no slot is free (`panes.py:_refuse_follower_start`: `usage.py:closed_why` of
 `follower_slots`, so followers off, day 1, a full window, or every slot taken by open starts in
 any repo; for work the chat chose itself also a slot kept for a chat that comes first:
-[the CEO session](#the-ceo-session)); the message names why
+[The Envoy](#the-envoy)); the message names why
 and says to give the work to Qwen or do it itself. Every log-route line adds the lead's cost
 fields counted over every assistant message since this repo's last log line that measured the
 lead's tokens (`logrec.py:last_ts`: `lead_tokens` is a number, 0 included), or since the session
@@ -1356,10 +1356,10 @@ task when it ends; when its lead tokens come out 0 or unmeasured, the warning sa
 row took the whole window. `mates log` skips lines that are not JSON objects.
 
 A lead that writes a lot and logs nothing is reminded: `launch` puts a `UserPromptSubmit` hook in
-the `--settings` of every lead it starts (`logremind.py:settings`; not of the CEO or a chat that ran
-`mates start`). After each 100,000 output tokens since the repo's last row, `mates`' own rows aside,
-the lead's next prompt carries one line that says so, and `log-remind/told.jsonl` keeps when, for
-the retro. A chat counts from its first prompt with the hook. The hook reads only what the
+the `--settings` of every lead it starts (`logremind.py:settings`; not of The Envoy or a chat that
+ran `mates start`). After each 100,000 output tokens since the repo's last row, `mates`' own rows
+aside, the lead's next prompt carries one line that says so, and `log-remind/told.jsonl` keeps when,
+for the retro. A chat counts from its first prompt with the hook. The hook reads only what the
 transcript gained since the last prompt, stops after 2 s, and on any error says nothing and exits 0,
 since exit code 2 would drop the prompt.
 
@@ -1481,7 +1481,7 @@ at once; 2 open: warrz 1 (6710e3362ea9), spire 1 (754caf048160))"); it never goe
 least one more may start, 1 otherwise. On 12-07, 8 followers were open across three repos against a
 max of 4, because each lead counted only its own. A chat on work it chose itself leaves a slot for
 each chat that comes first; what Wai asked for is not limited so
-([the CEO session](#the-ceo-session)).
+([The Envoy](#the-envoy)).
 
 When none may start, the line opens with "off" and why, never "on" or "endgame"
 (`usage.py:closed_why`): "off (every slot taken: <open list>)" when the switch
@@ -1542,7 +1542,7 @@ For each day, `retro.py:_prompt` builds the prompt from:
   to their kind, since the paths are Qwen's choice;
 - the stretches of over 4 hours in which a lead logged nothing though it worked, each with its
   active minutes, the tokens it wrote and when it was reminded to log (`retrogaps.py:gap_lines`;
-  under 5,000 tokens is left out, and so is the CEO chat, which only routes);
+  under 5,000 tokens is left out, and so is The Envoy, which only routes);
 - the cloud boxes started that day (`cloud.py:day_lines`), so that it can judge the rule on heavy
   work: `mates cloud start` notes them itself, no lead has to say where a run went;
 - where mates got in the leads' way that day: `mates feedback` lines and every refusal of a lead

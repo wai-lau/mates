@@ -1,4 +1,4 @@
-"""The CEO session in ~/src: its overview of the chats (mates chats), opening one (mates open) and
+"""The Envoy, in ~/src: its overview of the chats (mates chats), opening one (mates open) and
 its launch."""
 
 # ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
@@ -246,7 +246,7 @@ def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, c
     given = json.loads(argv[argv.index("--settings") + 1])
     assert given["hooks"] == away.settings()["hooks"]  # and not the reminder to log
     prompt = argv[argv.index("--append-system-prompt") + 1]
-    assert prompt.startswith("# You are the CEO") and "mates lead\n" not in prompt[:40]
+    assert prompt.startswith("# You are The Envoy") and "mates lead\n" not in prompt[:40]
     sid = argv[argv.index("--session-id") + 1]
     p = session.PROJECTS_DIR / session.repo_key(w.src) / f"{sid}.jsonl"
     p.parent.mkdir(parents=True)

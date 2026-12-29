@@ -224,7 +224,7 @@ def _claude_argv(root, session_args, claude_args, role="MATES_LEAD=1", prompt=No
     # claude() wrapper in ~/.zshrc does), which ~/.claude/statusline-command.sh recolours.
     theme = _pane_theme()
     extra = ({"theme": f"custom:{theme}"} if theme else {}) | (hooks or {})
-    if role == "MATES_LEAD=1":  # not the CEO, which logs no work
+    if role == "MATES_LEAD=1":  # not The Envoy, which logs no work
         extra |= logremind.settings()
     settings = ["--settings", json.dumps(extra)] if extra else []
     # MIMALLOC_PURGE_HOLES=0: Claude Code's Bun 1.4.4 segfaulted in its allocator's idle "purge
