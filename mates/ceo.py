@@ -7,6 +7,7 @@ import os
 import sys
 from pathlib import Path
 
+import away
 import chats
 import cli
 import launch
@@ -61,7 +62,8 @@ def start(args):
     session.save(root, state)
     if not claude_args and os.environ.get("MATES_RELAUNCH") != "1":
         claude_args = ["--", FIRST]
-    argv = launch._claude_argv(root, session_args, claude_args, "MATES_CEO=1", _prompt())
+    argv = launch._claude_argv(root, session_args, claude_args, "MATES_CEO=1", _prompt(),
+                               away.settings())
     sys.stdout.buffer.write(b"".join(a.encode() + b"\0" for a in argv))
     sys.stdout.flush()
     return 0

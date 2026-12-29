@@ -2,11 +2,15 @@
 (owner rule, 2026-12-29: F2 on the wall switches its chat between Exec and the CEO). The wall's own
 service runs it, with the text on stdin; the wall itself gets no key to this machine.
 
-It is typed as a person would, so Claude Code records it as hers and wai_said.py finds it. As anyone
-at that keyboard could have typed it, every text starts with MARK: ceo.md and wai_said.py then keep
-it to ordinary requests. It is pasted, never sent as keys, so that no part of it can press one: a
-permission prompt that opens meanwhile ignores a paste. The one key pressed is Enter, and tmux
-itself presses it, only while the cursor still stands where it did when the text was last read."""
+It is typed as a person would, so Claude Code records it as hers and wai_said.py finds it. The
+wall's computer is a portable one, so each text starts with a mark: HOME when the service is sure
+that it came over her home network, then it counts as typed here; else AWAY, and away.py
+refuses the CEO every tool that could do harm. AWAY is also the mark all texts had before there
+were two, so an old text, an old service or a mistake never counts for more.
+
+It is pasted, never sent as keys, so that no part of it can press one: a permission prompt that
+opens meanwhile ignores a paste. The one key pressed is Enter, and tmux itself presses it, only
+while the cursor still stands where it did when the text was last read."""
 import fcntl
 import json
 import os
@@ -16,14 +20,15 @@ import sys
 import time
 import unicodedata
 
+import away
 import chats
 import cli
 import layout
 import leadwake
 import session
 import shrink
+from away import AWAY, HOME
 
-MARK = "[pi] "  # "[wall] " until 2026-12-29 (owner rule); wai_said.py and ceo.md know both
 TEXT_MAX = 2000
 # Claude Code folds a paste over some 800 characters or 3 lines away as "[Pasted text]" and tells
 # the chat that its words may not be the user's (measured 2026-12-29), so it goes in pieces.
@@ -42,16 +47,16 @@ class No(Exception):
         self.code = code
 
 
-def clean(raw):
-    """`raw` as one line of printable text with MARK in front. An "@" that starts a word becomes the
-    wide one: Claude Code would attach the file it names."""
+def clean(raw, mark=AWAY):
+    """`raw` as one line of printable text with `mark` in front. An "@" that starts a word becomes
+    the wide one: Claude Code would attach the file it names."""
     text = " ".join("".join(c if c.isprintable() else " " for c in
                             unicodedata.normalize("NFC", raw)).split())
     if not text:
         raise No("there is no text", BAD_TEXT)
     if len(text) > TEXT_MAX:
         raise No(f"the text is over {TEXT_MAX} characters", BAD_TEXT)
-    return MARK + re.sub(r"(?<!\w)@", "\uff20", text)
+    return mark + re.sub(r"(?<!\w)@", "\uff20", text)
 
 
 def pieces(text):
@@ -172,20 +177,31 @@ def _found(talk, size, text):
     return False
 
 
+def _guarded(rec):
+    if not away.guarded(rec["pid"]):
+        raise No("the CEO chat has to be restarted first: it runs without the guard for texts from "
+                 "away")
+
+
 def say(rec, pane, text):
     """Type `text` into the chat of `rec` and return once its transcript has it."""
     talk = chats.transcript(rec.get("sessionId"))
     if talk is None:
         raise No("the CEO chat has not said anything yet")
-    size, box = talk.stat().st_size, ""
+    size, box, guard = talk.stat().st_size, "", None
+    if not text.startswith(HOME):
+        _guarded(rec)
+        guard = [away.note()]
     try:
         # the space at the end closes the list of commands or files that a last word may open
         for piece in pieces(text + " "):
             box = _paste(rec, pane, piece, box)
         _enter(rec, pane, box)
     except No as e:
-        if not box and e.code == NOT_NOW:
-            raise  # nothing was typed yet
+        if not box and e.code == NOT_NOW:  # nothing was typed yet
+            if guard:
+                away.undo(*guard)
+            raise
         raise No(f"typed on the computer but not sent: {e}", UNSURE) from e
     except (RuntimeError, OSError, subprocess.SubprocessError) as e:
         raise No("the CEO chat went away while the text was typed", UNSURE) from e
@@ -196,7 +212,9 @@ def say(rec, pane, text):
 def command(args):
     """`mates wall-say`: exit 0, the CEO has it; 1, not now and nothing was typed; 2, this text
     cannot go; 3, typed but not confirmed, so do not send it again."""
-    p = cli._parser("wall-say", "mates wall-say [--check] < text")
+    p = cli._parser("wall-say", "mates wall-say [--home] [--check] < text")
+    p.add_argument("--home", action="store_true", help="surely sent over the home network, so it "
+                   "counts as typed here; without it, it came from away")
     p.add_argument("--check", action="store_true", help="type nothing: say whether it could go now")
     a = p.parse_args(args)
     if os.environ.get("CLAUDECODE") == "1" and not a.check:
@@ -204,11 +222,15 @@ def command(args):
                 "no chat may run it")
     session.STATE_DIR.parent.mkdir(parents=True, exist_ok=True)
     try:
-        text = None if a.check else clean(sys.stdin.buffer.read(1 << 16).decode("utf-8", "replace"))
+        text = None if a.check else clean(
+            sys.stdin.buffer.read(1 << 16).decode("utf-8", "replace"),
+            HOME if a.home else AWAY)
         with open(session.STATE_DIR.parent / "wall-say.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)  # two texts at once would mix in the box
             rec, pane = ceo()
             if a.check:
+                if not a.home:
+                    _guarded(rec)
                 if look(rec, pane)[0]:
                     raise No("something is typed there")
             else:

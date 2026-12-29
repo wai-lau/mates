@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 import cli  # first: the command modules import it back
+import away
 import loadguard
 import wall
 from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
@@ -96,6 +97,8 @@ def pane(w, monkeypatch):
     monkeypatch.setattr(cli, "_tmux_out", p.tmux)
     monkeypatch.setattr(wall, "subprocess", types.SimpleNamespace(
         run=p.load, SubprocessError=subprocess.SubprocessError))
+    monkeypatch.setattr(away, "NOTE", w.home / "wall-away")
+    monkeypatch.setattr(away, "guarded", lambda pid: pid == os.getpid())
     monkeypatch.setattr(wall, "SHOWN_S", 0.2)
     monkeypatch.setattr(wall, "FOUND_S", 0.3)
     return p
@@ -138,7 +141,7 @@ def test_a_long_text_goes_in_pieces_and_arrives_whole(pane, monkeypatch, capsys)
     pane.last_rows = 5  # the box shows only its end
     assert _say(monkeypatch, capsys, text) == (0, "")
     assert _typed(pane.w) == ["[pi] " + text] and pane.did.count("paste") == 6
-    for p in wall.pieces(wall.MARK + text)[:-1]:
+    for p in wall.pieces(wall.AWAY + text)[:-1]:
         assert re.search(r"(^|\s)\w+$", p)
     assert not any(p.startswith(" ") for p in wall.pieces("some " * 300))
     assert "".join(wall.pieces("x" * 900)) == "x" * 900
@@ -255,7 +258,37 @@ def test_a_tmux_that_fails_is_one_line_too(pane, monkeypatch, capsys):
 
 def test_the_rules_tell_the_ceo_what_the_mark_means():
     rules = (cli.HERE / "ceo.md").read_text()
-    assert f"`{wall.MARK.strip()}`" in rules and "`[wall]`" in rules  # the first texts have it
+    for mark in (wall.AWAY, wall.HOME, "[wall]"):  # the first texts have the last one
+        assert f"`{mark.strip()}`" in rules
+
+
+@pytest.mark.parametrize("args, mark", [(["--home"], wall.HOME), ([], wall.AWAY)])
+def test_only_a_sure_home_gets_the_mark_that_counts_in_full(pane, monkeypatch, capsys, args, mark):
+    assert _say(monkeypatch, capsys, "[pi home] yes", *args) == (0, "")
+    assert _typed(pane.w) == [mark + "[pi home] yes"]  # what is typed there cannot claim it
+
+
+def test_the_guard_is_on_before_a_text_from_away_is_typed(pane, monkeypatch, capsys):
+    seen = []
+    pane.at[1] = lambda: seen.append(away.NOTE.exists())  # the first look, before the paste
+    assert _say(monkeypatch, capsys, "hello")[0] == 0
+    assert seen == [True] and away.NOTE.exists()
+
+
+def test_a_text_that_was_not_typed_leaves_the_guard_as_it_was(pane, monkeypatch, capsys):
+    pane.box = "half a sen"
+    assert _say(monkeypatch, capsys, "hello")[0] == wall.NOT_NOW and not away.NOTE.exists()
+    pane.box, pane.eats = "", True  # typed, but nobody can say whether it was sent
+    assert _say(monkeypatch, capsys, "hello")[0] == wall.UNSURE and away.NOTE.exists()
+
+
+def test_a_text_from_home_needs_no_guard_but_one_from_away_does(pane, monkeypatch, capsys):
+    monkeypatch.setattr(away, "guarded", lambda pid: False)
+    rc, err = _say(monkeypatch, capsys, "hello")
+    assert rc == wall.NOT_NOW and "without the guard" in err and pane.did == []
+    assert _run(capsys, "wall-say", "--check")[0] == wall.NOT_NOW
+    assert _run(capsys, "wall-say", "--check", "--home")[0] == 0
+    assert _say(monkeypatch, capsys, "hello", "--home")[0] == 0 and not away.NOTE.exists()
 
 
 @pytest.mark.parametrize("name, rc", [("The Envoy", 0), ("CEO", 0), ("Pi", 1), ("the envoy", 1)])

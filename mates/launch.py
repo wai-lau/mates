@@ -218,11 +218,12 @@ def _pane_theme():
     return theme
 
 
-def _claude_argv(root, session_args, claude_args, role="MATES_LEAD=1", prompt=None):
+def _claude_argv(root, session_args, claude_args, role="MATES_LEAD=1", prompt=None,
+                 hooks=None):
     # Prompt bar = title colour: bin/mates names a theme of its own (MATES_PANE_THEME, like the
     # claude() wrapper in ~/.zshrc does), which ~/.claude/statusline-command.sh recolours.
     theme = _pane_theme()
-    extra = {"theme": f"custom:{theme}"} if theme else {}
+    extra = ({"theme": f"custom:{theme}"} if theme else {}) | (hooks or {})
     if role == "MATES_LEAD=1":  # not the CEO, which logs no work
         extra |= logremind.settings()
     settings = ["--settings", json.dumps(extra)] if extra else []

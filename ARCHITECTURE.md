@@ -275,7 +275,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
 | Cloud boxes | `mates/cloud.py` | `mates cloud`: starts and lists them |
 | CEO session | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `shrink.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
-| The wall's texts | `mates/wall.py` | types what comes from the wall's keyboard into the CEO's chat |
+| The wall's texts | `mates/wall.py`, `away.py` | types what comes from the wall's keyboard into the CEO's chat; the guard for those from away |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
 | Diff flags | `mates/guard.py` | flags on a Qwen diff |
@@ -408,7 +408,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `priority` | yes | show who goes first and who uses what, or save a new ladder and pie | `priority.py:priority` |
 | `own "WHAT"` | no | say that this chat turns to work it chose itself (`--event`: a step of the ladder); `--done`: no longer | `ownwork.py:own` |
 | `wake FOLDER "LINE" --from NAME` | scripts only | type one line into the idle chat of a folder; exit 1: not now | `leadwake.py:command` |
-| `wall-say [--check]` | the wall's service only | type the text on stdin into the CEO's chat; exit 1 not now, 2 bad text, 3 unconfirmed | `wall.py:command` |
+| `wall-say [--home] [--check]` | the wall's service only | type the text on stdin into the CEO's chat; exit 1 not now, 2 bad, 3 unsure | `wall.py:command` |
 | `watch` | the CEO only | wait until the chats have news, print it | `watch.py:watch` |
 
 ### The CEO session
@@ -506,16 +506,28 @@ there (`ceo.py:refuse`).
 - **The wall's keyboard** (`wall.py`; owner rule, 2026-12-29): F2 on the wall switches its chat
   between Exec and the CEO. The wall's service, not mates', runs `mates wall-say` with the text on
   stdin; the wall gets no key to this machine. Each text is typed as a person would, so it counts as
-  Wai's, with `[pi]` in front (her name for it; the first texts have `[wall]`). As anyone at that
-  keyboard could have typed it, or read its screen, such a text never leads to a dangerous change or
-  to sensitive data (owner rule, 2026-12-29): `ceo.md` lists both, and `wai_said.py` tells each
-  chat. These are rules for the chats: no code blocks an answer. It becomes one line of printable
-  text, pasted in pieces of 400 characters (Claude Code marks a paste over some 800 as not the
-  user's own words) and only into an empty input line. tmux does each paste and the Enter in one
-  step with a check that the cursor has not moved since the screen was read, so a prompt that opens
-  meanwhile gets no key. One that Claude Code has opened but not yet drawn, within a few hundredths
-  of a second, is not seen. Exit 0 needs the text in the transcript, or in its queue. No chat may
-  run it.
+  Wai's, with a mark in front (her name for it). The wall is a portable computer, so the mark says
+  where it was: `[pi home]` when the service itself saw it on her home network (`--home`), and such
+  a text counts as typed in the CEO's chat; else `[pi]`, as for all earlier texts (the first have
+  `[wall]`). It becomes one line of printable text, pasted in pieces of 400 characters (Claude Code
+  marks a paste over some 800 as not the user's own words) and only into an empty input line. tmux
+  does each paste and the Enter in one step with a check that the cursor has not moved since the
+  screen was read, so a prompt that opens meanwhile gets no key. One that Claude Code has opened but
+  not yet drawn, within a few hundredths of a second, is not seen. Exit 0 needs the text in the
+  transcript, or in its queue. No chat may run it.
+- **The guard for texts from away** (`away.py`; owner rule, 2026-12-29: enforced by code): anyone
+  could have typed a `[pi]` text or read that screen, so it never leads to a dangerous change or to
+  sensitive data beyond what the chat and the cards already show (`ceo.md` lists both). The CEO is
+  started with a hook in front of every tool call. While Wai's last text came from away, the hook
+  lets through only a short list of tools and whole commands, whatever the text says: looking at the
+  chats, its own jobs' output, a web search, the board doc (its id is in `~/.config/mates/board`),
+  and messages to chats that start with a fixed line saying where the request came from. `wall-say`
+  turns it on before it types and types no such text into a chat without the hook; only a text that
+  Wai types herself, in the chat or from home, turns it off, never a watch's news, another chat's
+  message or a restart. An error in the hook refuses the call. `wai_said.py` exits 3 for words from
+  away. Code cannot judge what the CEO writes in its answers (the wall's service filters those for
+  keys, logins and addresses), what another chat makes of a passed-on request, or a request that
+  waits until the guard is off: `ceo.md` leaves those three to the CEO.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
   show their state only and read none of their transcripts or docs. The token shares
   still count the usage figures in those transcripts.
@@ -1126,6 +1138,7 @@ keeping a snapshot on a ref (`panes.py:remove`).
 |---|---|---|
 | `~/.claude/mates/sessions/<key>.json` | the per-repo state, with a `.lock` beside it | `session.py:save`, `update`, `drop` |
 | `~/.claude/mates/log.jsonl` | the audit log, mode 600 | `logrec.py:append` |
+| `~/.claude/mates/wall-away` | when the last text from the wall away from home was typed | `away.py` |
 | `~/.claude/mates/log-remind/<session>.json` | how much a lead has written since its last log entry | `logremind.py` |
 | `~/.claude/mates/retros/<day>.md` | one retro per day | `retro.py:run_day` |
 | `~/.claude/mates/sent/<key>/<day>.jsonl` | the briefs and answers sent to Qwen, by UTC day | `delegate.py:_log_sent` |
