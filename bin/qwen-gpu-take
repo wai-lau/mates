@@ -15,6 +15,10 @@
 # restart comes up nicole-only until `homo`. Under a flock: relays of several panes run it at once.
 # A no-op costs one systemctl call and one request. Never fails the request: errors go to stderr.
 #
+# In homo hosaka loads Charlie again by itself once no Qwen model is loaded, but not within 300 s of
+# the flag going off (its `gpu_mode.sh keep`, 2026-12-29). So the flag is written again also when
+# Charlie is not loaded: a load that this request starts is not listed as a model until later.
+#
 # The way back is the same: the running server loads Charlie (31 to 80 s; nicole keeps serving),
 # and is restarted when it cannot, or when it came up while Qwen's model was loaded: it has no
 # GLaDOS then, which only a restart brings back.
@@ -53,7 +57,10 @@ charlie_loaded() {
 }
 
 back=""; [ "${1:-}" != back ] || back=1
-[ -n "$back" ] || charlie_loaded || exit 0
+if [ -z "$back" ] && ! charlie_loaded; then
+  [ ! -f "$HOSAKA_STATE/charlie" ] || set_flag off
+  exit 0
+fi
 mkdir -p "$STATE/qwen"
 exec {lk}>> "$STATE/qwen/gpu-take.lock"
 flock -w 120 "$lk" || { echo "qwen-gpu-take: lock busy, going on" >&2; exit 0; }

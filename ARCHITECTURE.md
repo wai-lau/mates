@@ -649,7 +649,9 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   running voice server to drop Charlie (`POST /charlie/off`), so nicole, on the GTX 1660,
   never stops. The server keeps about 0.4 GB of the 5070 Ti until its next restart (owner
   decision, 2026-12-27). Only when the server cannot be asked does it restart hosaka.
-  hosaka's `homo` unloads Qwen's model (server and sessions stay up) and loads Charlie.
+  hosaka's `homo` unloads Qwen's model (server and sessions stay up) and loads Charlie. In homo
+  Charlie also comes back by itself once no Qwen model is loaded, at the earliest 300 s after
+  the flag was last written off; every request writes it, so none races Charlie's return.
   `qwen stop` waits for Qwen's server to exit, then has hosaka load Charlie again when homo
   was the last mode asked for (`qwen-gpu-take back`), with the same fallback.
 - OpenCode runs with every tool allowed, since the sandbox is the limit. Web

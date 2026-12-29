@@ -142,6 +142,18 @@ def test_a_dropped_charlie_is_left_alone_whatever_the_flag_says(hosaka, tmp_path
     assert hosaka.calls == ["GET /charlie"] and not _restarted(tmp_path)
 
 
+def test_every_request_renews_the_hold_on_charlies_return(hosaka, tmp_path):
+    _flag(tmp_path, "off")
+    flag = tmp_path / "hosaka" / "charlie"
+    os.utime(flag, (1, 1))
+    hosaka.charlie = "off"
+    hosaka.take()
+    assert hosaka.flag() == "off" and flag.stat().st_mtime > 1
+    flag.unlink()  # a machine without hosaka gets no flag file
+    hosaka.take()
+    assert not flag.exists()
+
+
 def test_a_server_that_cannot_drop_it_is_restarted(hosaka, tmp_path):
     _flag(tmp_path, "on")
     hosaka.stuck = True
