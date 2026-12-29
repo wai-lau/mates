@@ -101,9 +101,10 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   it), fewer as the 5-hour
   window fills (full up to 25% used, none at 90%; owner rule, 2026-12-08: followers off only from 90% of the 5-hour window):
 - That max is shared by every lead on the machine: `mates followers` takes off the
-  followers still open in every repo (started in the last 24 h, not closed with `--for`)
-  and says how many more may start now; it exits 1 when none may, and its line then
-  opens "off (window full)" or "off (every slot taken: ...)", even in the endgame.
+  followers still open in every repo (started in the last 24 h, not closed with `--for`),
+  and those it sees at work without a start row ("no start row": log yours), and says how
+  many more may start now; it exits 1 when none may, and its line then opens "off (window
+  full)" or "off (every slot taken: ...)", even in the endgame.
 - What Wai asked for comes first and nothing here holds it back (owner rules, 2026-12-26). Work
   nobody asked for (spare usage, an idle wait, your own endgame ideas, what The Envoy hands you from
   the pie) needs `mates own "<what>"` before you start; in doubt it is hers, so leave it out. When

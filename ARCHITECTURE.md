@@ -284,6 +284,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Retro | `mates/retro.py`, `retrogaps.py`, `lessons.py`, `lessonsweek.py`; `prompts/retro.md` | the daily review that writes lessons |
 | Retro's questions | `mates/openitems.py`, `leadwake.py` | its questions and offers in `OPEN-QUESTIONS.md`; the line that wakes the mates lead |
 | Followers switch | `mates/usage.py` | whether Claude subagents may run now |
+| Followers at work | `mates/subagents.py` | reads from the subagents' transcripts which run now; one without a start row takes a slot too |
 | Audit log | `mates/logrec.py`, `followerlog.py`, `logwarn.py`, `logremind.py` | JSON lines; follower starts and closes; warnings; the reminder to log |
 | Special log rows | `mates/takeover.py`, `boots.py`, `feedback.py` | fixes to Qwen's work, restarts of the machine, where mates got in a lead's way |
 | Private folders | `mates/fsutil.py` | folders only Wai can write |

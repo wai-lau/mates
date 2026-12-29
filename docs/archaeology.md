@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-29 | `mates followers` also counts the Claude followers it sees at work without a start row. | Two of three starts from 2026-12-15 to 12-23 had none, so no other lead's count knew of them. |
 | 2026-12-29 | The nightly run removes finished git worktrees in every repo below `~/src`; what counts as finished is checked by code, and any doubt keeps one. | The rule to remove them at once rested on each chat's memory, and two had stood for weeks. |
 | 2026-12-29 | A text from away limits only the turn that answers it. Work the owner signed off from home goes on in full in the turns that other things start. | One late text from a café would have held up the whole night's work. |
 | 2026-12-29 | A text typed on the wall counts as typed at the computer when it surely came over the owner's home network (`[pi home]`). From anywhere else the limits stay (`[pi]`), except for what the chat and the cards already show. | At home the limits only got in her way. |

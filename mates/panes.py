@@ -22,6 +22,7 @@ import logwarn
 import ownwork
 import pie
 import session
+import subagents
 import takeover
 import usage
 from gitsafe import GitError, git_lead
@@ -263,19 +264,22 @@ def _open_followers(rows):
 FOLLOWER_START_MAX_AGE_S = 24 * 3600
 
 
-def follower_slots(h, now=None, root=None):
+def follower_slots(h, now=None, root=None, starting=None):
     """`h` (usage.read) less the followers still open in EVERY repo. `open` is {repo name: [row
     id, ...]} of follower rows started in the last day and not closed; `max` is the switch's
     own number and
     `followers` what is left of it, never below 0 (the retro for 12-07: 8 followers were open
     across three repos against a max of 4, as each lead counted only its own). For repo `root`,
     while its chat does work it chose itself (`own`, ownwork.py), `kept` names the projects a slot
-    is kept for, and `stop` says why that work may not go on at all (pie.py)."""
+    is kept for, and `stop` says why that work may not go on at all (pie.py). A follower at work
+    with no start row counts too (subagents.py)."""
     now = time.time() if now is None else now
     rows = logrec.open_followers(_records() or [], since=now - FOLLOWER_START_MAX_AGE_S)
     ids = {}
     for r in rows:  # the ids, so a lead can close a start whose close was dropped
         ids.setdefault(Path(r.get("repo") or "?").name, []).append(r.get("task_id") or "?")
+    for name, n in subagents.unlogged([r.get("repo") for r in rows], starting).items():
+        ids.setdefault(name, []).extend(["no start row"] * n)
     h = dict(h, open=dict(sorted(ids.items(), key=lambda kv: (-len(kv[1]), kv[0]))))
     if h.get("followers") is not None:
         h["max"] = h["followers"]
@@ -283,7 +287,7 @@ def follower_slots(h, now=None, root=None):
         h["own"] = work and work["what"]
         mine, h["stop"] = pie.place(work, root) if work else (None, None)
         h["kept"] = pie.kept_for(root, mine, {r.get("repo") or "/" for r in rows}) if work else []
-        h["followers"] = max(0, h["max"] - len(rows) - len(h["kept"]))
+        h["followers"] = max(0, h["max"] - sum(map(len, ids.values())) - len(h["kept"]))
         if h["stop"]:
             h["followers"] = 0
     return h
@@ -295,7 +299,7 @@ def _refuse_follower_start(model, root):
     if not model:
         cli.die("a follower start needs --model NAME (the follower's model, such as haiku, "
                 "sonnet or opus); nothing logged")
-    slots = follower_slots(usage.read(), root=root)
+    slots = follower_slots(usage.read(), root=root, starting=root)
     why = usage.closed_why(slots)
     if slots.get("own"):
         ownwork.asks(os.environ.get("CLAUDE_CODE_SESSION_ID"), why is not None)
