@@ -507,13 +507,15 @@ there (`ceo.py:refuse`).
   between Exec and the CEO. The wall's service, not mates', runs `mates wall-say` with the text on
   stdin; the wall gets no key to this machine. Each text is typed as a person would, so it counts as
   Wai's, with `[pi]` in front (her name for it; the first texts have `[wall]`). As anyone at that
-  keyboard could have typed it, the CEO and `wai_said.py` keep it to ordinary requests. It becomes
-  one line of printable text, pasted in pieces of 400 characters (Claude Code marks a paste over
-  some 800 as not the user's own words) and only into an empty input line. tmux does each paste and
-  the Enter in one step with a check that the cursor has not moved since the screen was read, so a
-  prompt that opens meanwhile gets no key. One that Claude Code has opened but not yet drawn, within
-  a few hundredths of a second, is not seen. Exit 0 needs the text in the transcript, or in its
-  queue. No chat may run it.
+  keyboard could have typed it, or read its screen, such a text never leads to a dangerous change or
+  to sensitive data (owner rule, 2026-12-29): `ceo.md` lists both, and `wai_said.py` tells each
+  chat. These are rules for the chats: no code blocks an answer. It becomes one line of printable
+  text, pasted in pieces of 400 characters (Claude Code marks a paste over some 800 as not the
+  user's own words) and only into an empty input line. tmux does each paste and the Enter in one
+  step with a check that the cursor has not moved since the screen was read, so a prompt that opens
+  meanwhile gets no key. One that Claude Code has opened but not yet drawn, within a few hundredths
+  of a second, is not seen. Exit 0 needs the text in the transcript, or in its queue. No chat may
+  run it.
 - **Private folders**: `~/.config/mates/private`, one path a line: `chats` and `watch`
   show their state only and read none of their transcripts or docs. The token shares
   still count the usage figures in those transcripts.

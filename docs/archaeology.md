@@ -4,7 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
-| 2026-12-29 | F2 on the wall's keyboard switches its chat between Exec and the CEO. What is typed there counts as the owner's for ordinary requests only. | She wants to talk to the CEO from there too; anyone at that keyboard could type. |
+| 2026-12-29 | F2 on the wall's keyboard switches its chat between Exec and the CEO. What is typed there is marked `[pi]` and never leads to a dangerous change or to sensitive data. | She wants to talk to the CEO from there too; anyone at that portable computer could type or read. |
 | 2026-12-28 | A slice of the pie may go over its share while no other one has work for the same room. A share only settles who goes first. | A chat was refused followers for another chat that was at work but wanted none, so the room stayed unused. |
 | 2026-12-28 | Work the chats choose themselves may be refactoring, docs, bug fixes and small improvements, also where the owner notices them; only a major rework asks first. It replaces the limit to changes nobody would notice. | Usage was well under the pace line while the chats found too little they were allowed to do. |
 | 2026-12-27 | Heavy work (simulations, fits, long test suites) runs on cloud machines by default, as much of it as can. What needs secrets, private data, the graphics cards or the live servers stays here. | The machines are free with the plan, and only their agents' tokens count as usage. |
