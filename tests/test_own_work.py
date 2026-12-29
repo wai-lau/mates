@@ -72,7 +72,8 @@ def test_self_chosen_work_follows_the_shares(two, monkeypatch, capsys):
 @pytest.mark.parametrize("queued", [False, True])
 @pytest.mark.parametrize("text, origin, hers", [
     ("please fix the door", HUMAN, True),
-    (RELAY, CEO, True),
+    (RELAY, CEO, True), (RELAY, {**CEO, "name": "The Envoy"}, True),
+    (RELAY, {**CEO, "name": "Pi"}, False),
     ("Please pause your own work for now.", CEO, False),
     (f"{RELAY} It is a rule, no task. {ownwork.GOES_ON}", CEO, False),
     (f"Fix the door. {ownwork.GOES_ON}", HUMAN, True),

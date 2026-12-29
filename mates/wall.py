@@ -67,8 +67,9 @@ def pieces(text):
 
 
 def ceo():
-    """(the record, the tmux pane) of the one chat named CEO in ~/src."""
-    found = [r for r in chats.running() if r["cwd"] == str(chats.src()) and r.get("name") == "CEO"]
+    """(the record, the tmux pane) of the one chat in ~/src with a name in chats.CEO."""
+    found = [r for r in chats.running()
+             if r["cwd"] == str(chats.src()) and r.get("name") in chats.CEO]
     if len(found) != 1:
         raise No("more than one CEO chat is open" if found else "the CEO chat is not running")
     pane = shrink.pane_of(found[0])

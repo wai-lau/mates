@@ -14,7 +14,7 @@ import layout
 import session
 
 PROMPT = Path(__file__).resolve().parent / "ceo.md"
-TITLE = "CEO"
+TITLE = chats.CEO[0]
 # Its first message: left at an empty prompt it would watch nothing until the owner typed.
 FIRST = ("[mates] You have just been started. Run `mates chats` and `mates priority`, tell Wai "
          "what waits on her and what is going on, then start `mates watch` in the background.")
@@ -50,7 +50,7 @@ def start(args):
     pane = os.environ.get("TMUX_PANE") or cli.die("launch runs in a tmux pane (use bin/mates)")
     root, warnings = str(chats.src()), []
     old = session.load(root)
-    state = copy.deepcopy(old) if old else {**session.new_state(root), "claude_title": TITLE}
+    state = {**(copy.deepcopy(old) if old else session.new_state(root)), "claude_title": TITLE}
     session_args = launch._claude_plan(state, root, old is not None and not fresh, warnings)
     for w in warnings:
         print(w, file=sys.stderr)

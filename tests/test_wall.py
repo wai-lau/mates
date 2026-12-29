@@ -179,6 +179,7 @@ def test_only_the_one_ceo_chat_gets_it(pane, monkeypatch, capsys):
     w = pane.w
     w.chat(".", name="Other", tmux="0:@0.%7")
     w.chat("app", name="CEO", tmux="0:@0.%7")
+    w.chat("lib", name="The Envoy", tmux="0:@0.%7")
     _refused(pane, monkeypatch, capsys, "the CEO chat is not running")
     w.chat(".", name="CEO", tmux="")
     _refused(pane, monkeypatch, capsys, "not in this computer's tmux")
@@ -255,3 +256,9 @@ def test_a_tmux_that_fails_is_one_line_too(pane, monkeypatch, capsys):
 def test_the_rules_tell_the_ceo_what_the_mark_means():
     rules = (cli.HERE / "ceo.md").read_text()
     assert f"`{wall.MARK.strip()}`" in rules and "`[wall]`" in rules  # the first texts have it
+
+
+@pytest.mark.parametrize("name, rc", [("The Envoy", 0), ("CEO", 0), ("Pi", 1), ("the envoy", 1)])
+def test_the_chat_is_found_by_its_new_and_its_old_name(pane, monkeypatch, capsys, name, rc):
+    pane.w.chat(".", name=name, tmux="0:@0.%7", status="shell")
+    assert _say(monkeypatch, capsys, "hello")[0] == rc

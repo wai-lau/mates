@@ -18,6 +18,9 @@ import logrec
 import openitems
 import session
 
+# The CEO session's name (owner's choice, 2026-12-29), and the one it had before: both count, but
+# only of a chat in ~/src itself or as Claude Code's own word for who sent a message.
+CEO = ("The Envoy", "CEO")
 SHOWN = 240        # characters of a chat's last message
 ITEM_SHOWN = 160   # characters of an open item
 COMMAND = re.compile(r"\s*(?:<command-message>[^<]*</command-message>\s*)?"

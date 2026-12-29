@@ -241,13 +241,15 @@ def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, c
 
     argv = launch()
     assert "MATES_CEO=1" in argv and "MATES_LEAD=1" not in argv and f"MATES_ROOT={w.src}" in argv
-    assert argv[argv.index("-n") + 1] == "CEO" and argv[-3:] == ["--", ceo.FIRST, ""]
+    assert argv[argv.index("-n") + 1] == "The Envoy" and argv[-3:] == ["--", ceo.FIRST, ""]
     prompt = argv[argv.index("--append-system-prompt") + 1]
     assert prompt.startswith("# You are the CEO") and "mates lead\n" not in prompt[:40]
     sid = argv[argv.index("--session-id") + 1]
     p = session.PROJECTS_DIR / session.repo_key(w.src) / f"{sid}.jsonl"
     p.parent.mkdir(parents=True)
-    p.write_text('{"type":"custom-title","customTitle":"CEO"}\n')
+    p.write_text('{"type":"custom-title","customTitle":"The Envoy"}\n')
+    state = session.load(w.src)  # one from before the session got this name
+    session.save(w.src, {**state, "claude_title": "CEO", "claude_session": None})
     again = launch("--lead-only")
     assert again[again.index("--resume") + 1] == sid and ceo.FIRST in again
     assert ceo.FIRST not in launch("--", "hello")

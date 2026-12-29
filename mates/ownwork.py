@@ -128,7 +128,7 @@ def _from_her(raw):
     """Whether she typed it in the chat, or it is the CEO's with her words in it: the CEO also
     writes for itself, and says GOES_ON when her words are a rule or a yes and no new work."""
     origin, said = _message(raw)
-    return typed(raw) or (origin.get("kind") == "peer" and origin.get("name") == "CEO"
+    return typed(raw) or (origin.get("kind") == "peer" and origin.get("name") in chats.CEO
                           and "wai_said.py" in said and GOES_ON not in said)
 
 
