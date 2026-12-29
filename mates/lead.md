@@ -85,7 +85,8 @@ box is a Claude session on a machine of its own, free but for the few tokens of 
 simulation, a fit, a build or a test suite of more than a few minutes goes there by default when it
 can run there, also when this machine has room. Before you start such a run here, run `mates cloud`:
 it says how, and what stays here (secrets, private data, the graphics cards, the live servers).
-When a box of yours is idle and you have such work, give it the next job.
+An idle box of yours takes the same job on a newer commit; it may refuse any other from a chat, so
+start a new box for that.
 
 ## Claude followers
 
@@ -180,7 +181,7 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   logged, without `--model` or when no slot is free (followers off, or every slot taken by
   open starts): give that work to Qwen or do it yourself. When the follower returns, close that row:
   `mates log-route claude-subagent "<what came back>" "<why>" --for <id>`
-  `--worker-tokens <N>` (N from the follower's completion notice)
+  `--worker-tokens <N>` (N as the follower's completion notice has it, also for a resumed run)
   (with `--outcome` if it was not accepted). Check its work first and name the check you ran
   with `--checked "<check>"`: its report is a claim.
   A follower done within one turn needs one plain row.
@@ -277,7 +278,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   change of plan): that is not a Qwen failure.
 - Work you do yourself: `mates log-route claude-self "<summary>" "<reason>" --why
   <visual|no-check|look-only|load|few-line|design|claude-first|owner-rule>` `--checked "<the check
-  you ran, or none: why>"`. `owner-rule`: Wai allows no Qwen for this repo or this work.
+  you ran, or none: why>"`. `claude-first` is refused unless `mates followers` says "Claude first".
+  `owner-rule`: Wai allows no Qwen for this repo or this work.
 - Qwen's work that you finish and merge yourself (its diff applied, then fixed): close
   the task with `mates discard N --fixed --share P` (logged `accepted-with-fixes`, not
   escalated; P is the share, 0-100, of the task Qwen completed, each part weighed by how

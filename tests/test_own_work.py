@@ -155,8 +155,9 @@ def test_a_private_folders_work_counts_as_hers_and_is_not_read(two, monkeypatch,
 
 
 def test_outside_a_claude_session_or_without_words_it_refuses(two, monkeypatch, capsys):
-    assert _run(capsys, "own")[0] != 0
+    assert _run(capsys, "own", "")[0] != 0
     monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")
+    assert _run(capsys, "own")[0] != 0
     assert _run(capsys, "own", "tidy")[0] != 0
     assert _low(two, monkeypatch)["followers"] == 4
 
@@ -206,3 +207,30 @@ def test_a_slot_waits_for_a_chat_that_can_take_it_now(two, monkeypatch, capsys):
 def test_the_rules_name_how_long_a_slot_waits():
     for name in ("ceo.md", "lead.md"):
         assert f"for {ownwork.ASKED_S // 60} minutes" in (cli.HERE / name).read_text()
+
+
+def test_alone_it_says_how_things_stand(two, monkeypatch, capsys):
+    monkeypatch.setattr(pie, "line", lambda: None)
+    rc, out, _ = _run(capsys, "own")
+    assert rc == 0 and "counts as what Wai asked for" in out and "may start" in out
+    _run(capsys, "own", "tidy the docs")
+    rc, out, _ = _run(capsys, "own")
+    assert rc == 0 and "chose itself: tidy the docs. It may go on" in out
+    monkeypatch.setattr(pie, "line", lambda: "the line is reached")
+    assert "may not go on now: the line is reached" in _run(capsys, "own")[1]
+    _run(capsys, "own", "--done")
+    assert "may not start now: the line is reached" in _run(capsys, "own")[1]
+    assert _run(capsys, "own", "  ")[0] == 2  # an empty text is a slip
+
+
+def test_a_row_says_whose_work_the_free_slots_are_for(two, monkeypatch, capsys):
+    import followerlog
+    ownwork.asks(two.sid("top"))
+    _low(two, monkeypatch)
+    root = str(two.src / "low")
+    row = followerlog.switch_now(root)
+    assert row["own"] is False and "kept" not in row
+    _run(capsys, "own", "tidy the docs")
+    row = followerlog.switch_now(root)
+    assert (row["own"], row["kept"], row["free"], row["max"]) == (True, ["top"], 2, 3)
+    assert "held" not in row

@@ -39,12 +39,16 @@ Fields:
 - `followers`, on a follower's row or the lead's own (`claude-self`): the `mates followers`
   switch and the usage day when it was logged. A `max` of 99 means no limit (full room). `open`
   counts the followers running in every repo just before this row, `free` the slots left, and `held`
-  says why none was free though the switch was on.
+  says why none was free though the switch was on. `kept` names the projects a slot was kept for;
+  `own` is true when the count was for work the chat chose itself, false when for what Wai asked.
   `uncapped_until` (only in rows up to 2026-12-26) means the owner had lifted the pace and day-1
   rules for that project then, so its followers on day 1 or over the pace line were allowed;
   `snoozed_until` means the owner had snoozed the pace cap.
 - `correction`: what the lead later found wrong in this row. It wins over the row's other fields.
 - `tokens_why`, on a follower's close: why it has no token count.
+- `tokens_before`, on the close of a resumed run: `worker_tokens` counts all that agent holds in its
+  context, earlier runs included; this is the count when the run before closed. The difference is
+  what the run added. Below it, the lead gave the difference itself or the context was shortened.
 - `long_window`: true when the row's lead tokens cover over an hour, so they may include other work.
 - `back_to_back`: the row's lead tokens are in the row just before it.
 - `pieces`, `checked` and `qwen_share`, on a `chat-result` row: as on a task's close.

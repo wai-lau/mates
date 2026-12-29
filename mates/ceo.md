@@ -77,8 +77,9 @@ start the watch.
   shows them as `cloud`, idle or busy; `mates cloud` says which chat's repo started which, and what
   can run there. Look when a chat finishes heavy work, when the watch names room, and when this
   machine is short. A box stands idle: ask the chat it belongs to for its next heavy job, hers
-  first, then by the pie. A heavy job runs here that could run there: ask its chat to move the next
-  part. A box Wai uses herself is not yours to fill unless she says so.
+  first, then by the pie (a job of another kind takes a new box). A heavy job runs here that could
+  run there: ask its chat to move the next part. A box Wai uses herself is not yours to fill
+  unless she says so.
 - Such work is anything short of a major rework: refactors, docs, bug fixes and small improvements,
   also where she notices them (owner rule, 2026-12-28; it replaces the limit to what she would not
   notice). A major rework asks her first. As for any work, tests hold each change, and what is hers

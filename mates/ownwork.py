@@ -190,11 +190,28 @@ def shown(rec):
             f"{chats._line(work['what'], WHAT_MAX)}{event}{halt}")
 
 
+def _state(sid, root):
+    """`mates own` alone: what this chat chose itself, and whether such work may go on or start."""
+    import pie
+    import usage
+    work = chosen(sid, root)
+    _, stop = pie.place(work or {}, root)
+    if work:
+        print(f"mates: this chat works on something it chose itself: {work['what']}. "
+              + (f"It may not go on now: {stop}" if stop else "It may go on"))
+    else:
+        print("mates: this chat's work counts as what Wai asked for. Work of its own "
+              + (f"may not start now: {stop}" if stop else
+                 'may start: mates own "<what>" first'))
+    print(usage.report(usage.read()))
+    return 0
+
+
 def own(args):
     """Say that this chat now works on something it chose itself, or no longer does."""
     import pie
     p = cli._parser("own", 'mates own "<what>" [--event "<log line, alert or report>"] '
-                    "[--slice KIND] | --done")
+                    "[--slice KIND] | --done (alone: how it stands)")
     p.add_argument("what", nargs="?")
     p.add_argument("--event", help="what happened outside the chats that people who use the "
                    "product feel now: it makes this a step of the ladder")
@@ -202,10 +219,13 @@ def own(args):
     p.add_argument("--done", action="store_true")
     a = p.parse_args(args)
     sid, root = os.environ.get("CLAUDE_CODE_SESSION_ID"), cli._lead_root()
-    if a.done == bool((a.what or "").strip()):
+    alone = not a.done and a.what is None and not (a.event or a.slice)
+    if not alone and a.done == bool((a.what or "").strip()):
         cli.die('say what you chose to work on: mates own "<what>", or --done when that is over')
     if chats.transcript(sid) is None:
         cli.die("mates own runs in the Claude chat it is about, and this is none")
+    if alone:
+        return _state(sid, root)
     if a.done:
         done(sid)
         print("mates: this chat's work counts as what Wai asked for again")

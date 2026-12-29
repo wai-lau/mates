@@ -22,7 +22,9 @@ def switch_now(root):
     allowed), and a pace snooze when one is on (the retro for 2026-12-23 read rows
     written under a lifted rule as the switch contradicting itself). With it the followers `open` in
     every repo and the slots `free` at that moment, before this row, and `held`: why none was free
-    though the switch was on (the retro for 2026-12-26 could not tell why no follower ran)."""
+    though the switch was on (the retro for 2026-12-26 could not tell why no follower ran). `kept`
+    names the projects a slot was kept for, and `own` says that the count is for work the chat chose
+    itself (the retro for 2026-12-28 read 1 free of 2 with none open)."""
     import panes  # lazy: panes imports this module
     h = usage.read()
     rec = {"state": "endgame" if h.get("endgame") else "on" if h.get("on") else "off",
@@ -30,7 +32,10 @@ def switch_now(root):
     if h.get("followers") is not None:
         slots = panes.follower_slots(h, root=root)
         rec |= {"max": slots["max"], "open": sum(map(len, slots["open"].values())),
-                "free": slots["followers"]}  # max: how many could run at once
+                "free": slots["followers"],  # max: how many could run at once
+                "own": bool(slots.get("own"))}
+        if slots.get("kept"):
+            rec["kept"] = slots["kept"]
         if h.get("on") and not slots["followers"]:
             rec["held"] = usage.closed_why(slots)
     # the retro for 12-10 could not tell whether Claude-first was in force for a follower row
@@ -55,6 +60,20 @@ def start_row(recs, task_id):
 def _closes(recs, start_id):
     return [r for r in recs if r.get("for_task") == start_id and r.get("route") == "claude-subagent"
             and r.get("outcome") != "started"]
+
+
+def mark_resumed(rec, recs, start_id):
+    """The close `rec` of a resumed run gets `tokens_before`, the count its agent had when the run
+    before it closed: the notice counts all the agent holds in its context, not what the run added
+    (a re-review of one minute read 309k on 2026-12-28, and added 8k)."""
+    first = (start_row(recs, start_id) or {}).get("resumes")
+    if not first:
+        return
+    runs = {first} | {r["task_id"] for r in recs if r.get("resumes") == first}
+    before = [r["worker_tokens"] for r in recs if r.get("for_task") in runs
+              and isinstance(r.get("worker_tokens"), int) and r["worker_tokens"] > 0]
+    if before:
+        rec["tokens_before"] = before[-1]
 
 
 def refuse_second_close(recs, start_id):

@@ -395,7 +395,7 @@ def log_route(args):
     p.add_argument("--checked", type=str.strip, help="the check you ran yourself before this "
                    "row, on a follower's work (its own report is a claim) or your own")
     p.add_argument("--why", choices=WHY, help="the routing reason, from a short list "
-                   "(claude-first: the Claude-first rule while Claude usage is plentiful; "
+                   "(claude-first: only while `mates followers` says Claude first; "
                    "owner-rule: the owner allows no Qwen for this repo or this work)")
     a = p.parse_args(args)
     task_id = uuid.uuid4().hex[:12]
@@ -430,6 +430,7 @@ def log_route(args):
         _warn_unchecked(a)
     elif a.route == "claude-self":
         _warn_own_unchecked(a)
+        logwarn.warn_tests_kept(a, root, mine)
     rec = {"repo": root, "task_id": task_id, "summary": a.summary, "route": a.route,
            "reason": a.reason, "outcome": a.outcome}
     if a.model:
@@ -445,6 +446,7 @@ def log_route(args):
     if a.route == "claude-subagent" and a.outcome != "started" and a.for_task and any(
             r.get("task_id") == a.for_task and r.get("outcome") == "started" for r in recs):
         _close_tokens(rec, a.worker_tokens, a.tokens_why)
+        followerlog.mark_resumed(rec, recs, a.for_task)
         _close_model(rec, recs, a.for_task)
     elif a.tokens_why:
         print("mates: --tokens-why goes with a follower close (--for its start) that has no "

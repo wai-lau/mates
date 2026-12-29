@@ -145,3 +145,43 @@ def test_no_stale_note_without_old_starts():
     now = time.time()
     _old("/src/spire", "a", 2.9)
     assert followerlog.stale_starts(logrec.records(cli.LOG), now) == ""
+
+
+def test_a_resumed_runs_close_keeps_the_count_it_began_with(m, four):
+    """The notice counts the agent's whole context: 264k, 301k and 309k for one reviewer."""
+    first = _started_id(m)
+    _close(m, first, "task, haiku", "--worker-tokens", "264383")
+    assert "tokens_before" not in m.log()[-1]
+    for given, before in (("301155", 264383), ("309384", 301155)):
+        assert m.run(*START, "--resumes", first)[0] == 0
+        again = m.log()[-1]["task_id"]
+        other = _started_id(m)  # another follower's count in between is not this one's
+        _close(m, other, "task, haiku", "--worker-tokens", "5")
+        assert "tokens_before" not in m.log()[-1]
+        _close(m, again, "task", "--worker-tokens", given)
+        assert (m.log()[-1]["worker_tokens"], m.log()[-1]["tokens_before"]) == (int(given), before)
+
+
+def test_a_resumed_run_after_an_unmeasured_one_has_no_count_to_begin_with(m, four):
+    first = _started_id(m)
+    _close(m, first)
+    m.run(*START, "--resumes", first)
+    _close(m, m.log()[-1]["task_id"], "task", "--worker-tokens", "9")
+    assert "tokens_before" not in m.log()[-1]
+
+
+@pytest.mark.parametrize(("summary", "why", "first", "said"), [
+    ("42 tests for the search builder", "design", False, True),
+    ("three faults fixed and tests for the breaks", "no-check", False, True),
+    ("42 tests for the search builder", "design", True, False),
+    ("42 tests for the search builder", "visual", False, False),
+    ("deployed: 1,688 tests passed", "design", False, False),
+    ("the 2 tests that failed on a cloud box", "few-line", False, False)])
+def test_tests_the_lead_wrote_itself_name_the_check_qwen_could_have_had(
+        m, four, monkeypatch, summary, why, first, said):
+    import chat
+    monkeypatch.setattr(chat, "claude_first", lambda *a: first)
+    row = ("log-route", "claude-self", summary, "r", "--why", why, "--checked", "suite")
+    assert ("is a red check" in m.run(*row)[2]) is said
+    m.run("log-route", "claude-self", "docs", "r", "--why", "owner-rule", "--checked", "x")
+    assert "is a red check" not in m.run(*row)[2]

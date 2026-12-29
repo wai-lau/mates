@@ -75,6 +75,26 @@ def refuse_claude_first(a, root, mine, reasons):
             f"{', '.join(r for r in reasons if r != 'claude-first')}")
 
 
+WROTE_TESTS = re.compile(r"\b\d+ tests\b(?! (?:pass|fail|that))|\btests (?:for|from|written)\b",
+                         re.I)
+
+
+def warn_tests_kept(a, root, mine):
+    """One line when the lead kept the writing of tests that Qwen could have had (four repos on
+    2026-12-28, one because no red check could exist before the tests): the breaks nobody caught
+    are that check. Quiet while Claude comes first and where the owner allows no Qwen."""
+    import chat
+    import usage
+    if a.for_task or a.why not in ("design", "no-check", "few-line") \
+            or not WROTE_TESTS.search(a.summary) or any(r.get("why") == "owner-rule" for r in mine):
+        return
+    h = usage.read()
+    if "why" not in h and not chat.claude_first(root, h):
+        print("mates: for tests after a mutation run, choose the breaks that matter yourself; "
+              "running those breaks again is a red check, so next time Qwen can write the tests",
+              file=sys.stderr)
+
+
 def _warn_back_to_back(lead_tokens):
     """A row under 30 s after the previous one; with no lead tokens of its own (0, or the cost
     fields empty), say that the previous row took the whole window."""

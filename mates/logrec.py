@@ -12,6 +12,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           # worker_tokens: a Qwen row's OpenCode tokens; on a follower's close (log-route --for),
           # the follower's tokens from its completion notice, or the string "unmeasured"
           "worker_tokens", "compactions",
+          "tokens_before",  # a resumed follower's close: worker_tokens at the close before
           "verdict", "lead_tokens", "questions", "updates", "pane", "runtime", "restarted", "event", "n",
           "send_check",  # the command sent with `mates send --check` (check is blanked by a review's clearing)
           # the share of a task's work Qwen completed, 0-100, each part weighed by how hard it was (Wai,

@@ -1303,6 +1303,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `worker_stalled_s` | of those, seconds in silences of over 10 minutes with no OpenCode write (a hung stream, a timeout): infrastructure, not Qwen's work |
 | `worker_tokens`, `compactions` | summed over every OpenCode session in the worktree since the attempt began (`session.py:opencode_usage`) |
 | `worker_tokens` (follower close) | a `claude-subagent` row closing a `started` one: the follower's number, or `"unmeasured"` |
+| `tokens_before` (follower close) | on a resumed run: the number at the close before it; the difference is what the run added |
 | `model` (follower) | a `claude-subagent` start's `--model` (required); its close's `--model`, or the start's when none is given |
 | `answered_by` | the model the server had loaded at log time (`tasklog.py:answered_by`) |
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
@@ -1532,7 +1533,8 @@ those over 3 hours old as probably finished and says how to close them.
 The switch is the same for every project (owner rule, 2026-12-26). When Wai has snoozed the pace
 cap (`pace-snooze`), the line opens by saying so: the lead works on through the paced limits,
 and Claude followers still follow the switch. A follower row records the snooze as
-`snoozed_until` (`followerlog.py:switch_now`).
+`snoozed_until`, the projects a slot was kept for as `kept`, and whether the count was for the
+chat's own work as `own` (`followerlog.py:switch_now`).
 
 (Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window, 90 % since
 2026-12-08; the linear line and the dial since 2026-12-01.)
