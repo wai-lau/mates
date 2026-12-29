@@ -693,6 +693,11 @@ says the repo may run Qwen at any time: no lead overrode anything); `send` and `
 clock fresh meanwhile. `launch` starts the lead alone: no `qwen warm`, and each pane it would
 have opened stays closed with `closed_load` set, so `mates add` reopens it later.
 
+The 4 GB for Windows was checked against its own readings, one a minute, for the 71 loads from
+2026-12-15 to 12-24: of the 55 that began with 4 GB or more, none took Windows under 3.0 GB; of the
+16 let through below it, 9 took it under 2. So it stays as it is. A second copy of the model beside
+other work is another matter: on 2026-12-29 it took Windows from 7.1 to 1.8 GB in 49 seconds.
+
 A model already loaded is unloaded between replies once Windows has stayed under 4 GB free for 5
 minutes, then left alone for 30 (`unload_if_windows_short`, a `windows-unload` row). The hold-off
 is read from the `UNLOADED` file, so a restarted watcher keeps it.
