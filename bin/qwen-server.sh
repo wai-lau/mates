@@ -42,6 +42,9 @@ start_server() {
   mkdir -p "$STATE/locks"
   "$HERE/qwen-gpu-take"
   host=127.0.0.1:$(free_port)
+  # With this folder there, the model's place in a conversation can be saved to it and put back
+  # after a reload (llama-server's /slots; a test, 2026-12-29). Nothing is saved by itself.
+  [ -d "$STATE/slot-saves" ] && local -x LLAMA_ARG_SLOT_SAVE_PATH=$STATE/slot-saves
   OLLAMA_HOST=$host OLLAMA_MODELS=/usr/share/ollama/.ollama/models OLLAMA_NOPRUNE=1 \
   OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0 OLLAMA_SCHED_SPREAD=1 LLAMA_ARG_FIT_TARGET=1536,4096 \
   OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_KEEP_ALIVE=60m \

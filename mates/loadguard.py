@@ -274,6 +274,27 @@ def unload_model(hosts=None, http=_http):
         return f"could not unload the Qwen model ({type(e).__name__}: {e}); it unloads itself after its keep-alive"
 
 
+# A script here may use the loaded model once more, for a measurement that is not worth a load of
+# its own. Moved aside as it starts, so it runs once.
+QWEN_STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "qwen"
+BEFORE_UNLOAD = QWEN_STATE / "before-unload"
+
+
+def end_of_work(http=_http, start=subprocess.Popen):
+    """Qwen's work is over: unload the model, or run BEFORE_UNLOAD, which unloads it itself."""
+    with contextlib.suppress(Exception):  # whatever goes wrong here, the model is unloaded
+        if os.access(BEFORE_UNLOAD, os.X_OK):
+            hosts = ollama_hosts()
+            loaded = any(http(f"http://{h}/api/ps").get("models") for h in hosts)
+            if loaded and not in_flight(hosts):
+                script = BEFORE_UNLOAD.with_name("before-unload.started")
+                os.replace(BEFORE_UNLOAD, script)
+                start([str(script)], start_new_session=True, stdin=subprocess.DEVNULL,
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return f"{script} runs on the loaded Qwen model first, then unloads it"
+    return unload_model()
+
+
 # The model's fit (how many layers each card takes, with LLAMA_ARG_FIT_TARGET left free) is set
 # when it loads. When Windows later takes more of the display card (4.9 GB on 2026-12-01, against
 # 1.3 GB the day before), the card overfills and generation fell from 7 to 2.4 tokens/s (and to 0.4

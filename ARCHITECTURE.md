@@ -631,8 +631,12 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   in the middle of a task, mates unloads the model and the next load refits
   (`loadguard.refit_if_squeezed`, from the idle-pane watcher and `mates send`). When Qwen's
   work ends and no pane in any repo has a task, mates unloads it too
-  (`cli.py:unload_if_idle`). A new server refuses to start with under 12 GB of RAM available
-  (`QWEN_MIN_RAM_MB`), and `qwen stop` refuses while a qwen session is live
+  (`cli.py:unload_if_idle`). An executable `$STATE/before-unload` runs once in place of that
+  unload and does it itself (`loadguard.end_of_work`): for a measurement that is not worth a load
+  of its own. With a folder `$STATE/slot-saves`, a new server can save and restore the model's
+  place in a conversation there, for whoever asks its `/slots`. A new server refuses to start
+  with under 12 GB of RAM available (`QWEN_MIN_RAM_MB`), and `qwen stop` refuses while a qwen
+  session is live
   (`QWEN_STOP_ANYWAY=1` overrides).
   It asks the card only while a model is loaded and idle, from one watcher on the machine
   (`reaper.refit_lock`), with the Windows `nvidia-smi.exe` (`loadguard.nvidia_smi`): each run

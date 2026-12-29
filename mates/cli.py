@@ -94,7 +94,7 @@ def unload_if_idle(root, n):
     try:
         if _qwen_work_open(skip=(str(root), n)):
             return
-        print(f"mates: {loadguard.unload_model()}")
+        print(f"mates: {loadguard.end_of_work()}")
     except Exception as e:  # never fail the command that ended the work
         print(f"mates: could not unload the Qwen model ({e})", file=sys.stderr)
 
