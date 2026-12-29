@@ -8,6 +8,7 @@
 - When a task mixes judgement with a checkable part (a migration, a data transform, a sim option, a pinned value change), keep the judgement and send the checkable part with a contract; a bundle logged as judgement or small edits keeps all of it off Qwen.
 - A fix named by a review, diagnosis or owner ask (a lock, a cap with its value), or a port of a fix with tests, is settled: log design only for deciding; send the build to Qwen or a cheaper follower with red tests (yours, or the fix's own on the target base) as check; keep PR text and audits.
 - Before opening a Qwen pane in a repo, look for an owner rule about Qwen there; when the owner gives one, record it where the next lead will read it. A review of four diffs ran on Qwen for 46 minutes before the owner said that repo uses none.
+- For a split that must change no behaviour, build the old-against-new comparison first (outputs over many inputs, screenshots, computed rules) and see it catch a planted change; the move can then go to Qwen or a cheaper follower. Leads kept four such splits in one day.
 
 ### Checks
 
@@ -69,6 +70,7 @@
 - After reworking a change on review findings, resume the same reviewer on the new commit rather than starting a fresh one, and log it as a resumed run. Two such re-reviews took 12k and 23k tokens, against 86k and 120k for the first passes, and each still found a gap.
 - When followers check long docs against the code, split them by section, ask for the code line behind each mismatch, and decide for each which side is wrong; of 24 mismatches in one page, 2 were faults in the code. Two readers gave 55 points on one long doc, nearly all used.
 - Have an agent meant for another machine report its host name and working folder first, and give it the job only once they are not this machine's. One sent to a cloud machine ran here in a local worktree and used 60k tokens before it was stopped.
+- Give a reviewer that runs under a time limit narrow test commands, and have it write each finding to a file as it goes; one review ran into its 90-minute limit and left no report, so the whole run had to be repeated.
 
 ### Look and layout work
 
