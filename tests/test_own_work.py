@@ -234,3 +234,23 @@ def test_a_row_says_whose_work_the_free_slots_are_for(two, monkeypatch, capsys):
     row = followerlog.switch_now(root)
     assert (row["own"], row["kept"], row["free"], row["max"]) == (True, ["top"], 2, 3)
     assert "held" not in row
+
+
+def test_a_row_says_when_its_own_work_was_allowed(w, monkeypatch, capsys):
+    w.chat("low", status="busy")
+    w.plan(ladder=["low"], pie=[("low", 1)])
+    w.at("low", monkeypatch)
+    import followerlog
+    root, on = str(w.src / "low"), {"on": True, "day": 3, "followers": 2}
+    monkeypatch.setattr(usage, "read", lambda *a, **k: dict(on))
+    assert "own_since" not in followerlog.switch_now(root)
+    before = int(time.time())
+    assert _run(capsys, "own", "tidy the docs")[0] == 0
+    monkeypatch.setattr(usage, "read", lambda *a, **k: {"on": False, "day": 3, "followers": 0})
+    row = followerlog.switch_now(root)
+    assert (row["state"], row["own"]) == ("off", True) and "own_step" not in row
+    assert before <= ownwork.logrec.epoch(row["own_since"]) <= time.time()
+    _run(capsys, "own", "fix the 502", "--event", "502 for 12 viewers since 20:01")
+    assert followerlog.switch_now(root)["own_step"] is True
+    ownwork.done(w.sid("low"))
+    assert pie.plan().slices and "own_since" not in followerlog.switch_now(root)

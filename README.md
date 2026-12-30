@@ -158,6 +158,7 @@ prints a warning and lets the commit or push through.
 | `~/.claude/mates/` | mates state per repo and the task log (local only) |
 | `~/.local/state/mates/` | mates runtimes and check snapshots (only the owner, Wai, can write there) |
 | `~/.config/mates/qwen-always` | repos whose lead may use Qwen at any time, also while Claude comes first |
+| `~/.config/mates/qwen-never` | repos that use no Qwen, so that their log rows say so |
 | `~/.config/mates/private` | folders whose chats `mates chats` lists by state only, without what they say |
 | `~/.config/systemd/user/mates-retro.timer` | runs `mates retro` each night at 04:30 (units in `deploy/`) |
 

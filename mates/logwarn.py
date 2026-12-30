@@ -75,6 +75,51 @@ def refuse_claude_first(a, root, mine, reasons):
             f"{', '.join(r for r in reasons if r != 'claude-first')}")
 
 
+DROPPED = re.compile(r"\b(?:dropped (?:on|before|after)|reverted (?:on|before|after|as)"
+                     r"|withdrawn|abandoned|gave up|given up)\b", re.I)
+PENDING = re.compile(r"(?<!\bno )(?<!\bnone )(?<!\bnothing )(?<!\b0 )\b(?:still )?pending\b",
+                     re.I)
+
+
+def warn_unfinished(a, task_id):
+    """One line when an accepted row says that its work was dropped or that a check is still out
+    (on 2026-12-29 one of each was logged accepted)."""
+    if a.outcome != "accepted" or a.route not in ("claude-self", "claude-subagent"):
+        return
+    said = f"{a.summary}\n{a.checked or ''}"
+    fix = f'mates log-correct {task_id} "<what became of it>"'
+    if hit := PENDING.search(said):
+        print(f'mates: this accepted row says "{hit[0]}": log work once its checks have finished, '
+              f"or only the part already proved. When the rest is in: {fix}", file=sys.stderr)
+    if hit := DROPPED.search(said):
+        print(f'mates: this accepted row says "{hit[0]}": work that never went live is '
+              f"--outcome withdrawn. If that is this row: {fix}", file=sys.stderr)
+
+
+def explain_owner_rule(a, root):
+    """What `owner-rule` means, when it is chosen in a repo not marked as using no Qwen: the only
+    row with it on 2026-12-29 was about the owner's yes to a test."""
+    import cli
+    if a.why == "owner-rule" and not cli.loadguard.qwen_never(root):
+        print("mates: --why owner-rule says that the owner allows no Qwen for this work, and "
+              "nothing else she decided. If she allows none in this whole repo, add its path to "
+              f"{cli.loadguard.QWEN_NEVER}: every row then says so by itself, and --why gives the "
+              "reason that fits the work", file=sys.stderr)
+
+
+def warn_kept_from_followers(a, task_id, switch):
+    """One line when the lead kept new work while Claude comes first and slots are free: that work
+    is the followers' (five rows in the endgame of 2026-12-29, 98 or 99 slots free, no follower).
+    Quiet when the reason already speaks of followers, and for look-only work."""
+    if a.route != "claude-self" or a.for_task or a.why == "look-only" \
+            or not (switch.get("claude_first") and switch.get("free")) \
+            or re.search(r"\b(?:follower|subagent)s?\b", a.reason, re.I):
+        return
+    print("mates: Claude comes first now and follower slots are free, so work like this goes to "
+          "Claude subagents. Say in the reason why no follower did this piece; for this row: "
+          f'mates log-correct {task_id} "no follower: <why>"', file=sys.stderr)
+
+
 WROTE_TESTS = re.compile(r"\b\d+ tests\b(?! (?:pass|fail|that))|\btests (?:for|from|written)\b",
                          re.I)
 
@@ -84,9 +129,11 @@ def warn_tests_kept(a, root, mine):
     2026-12-28, one because no red check could exist before the tests): the breaks nobody caught
     are that check. Quiet while Claude comes first and where the owner allows no Qwen."""
     import chat
+    import cli
     import usage
     if a.for_task or a.why not in ("design", "no-check", "few-line") \
-            or not WROTE_TESTS.search(a.summary) or any(r.get("why") == "owner-rule" for r in mine):
+            or not WROTE_TESTS.search(a.summary) or cli.loadguard.qwen_never(root) \
+            or any(r.get("why") == "owner-rule" for r in mine):
         return
     h = usage.read()
     if "why" not in h and not chat.claude_first(root, h):

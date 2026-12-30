@@ -279,7 +279,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Work you do yourself: `mates log-route claude-self "<summary>" "<reason>" --why
   <visual|no-check|look-only|load|few-line|design|claude-first|owner-rule>` `--checked "<the check
   you ran, or none: why>"`. `claude-first` is refused unless `mates followers` says "Claude first".
-  `owner-rule`: Wai allows no Qwen for this repo or this work.
+  `owner-rule`: Wai allows no Qwen for this work, and nothing else she decided. A repo where she
+  allows none goes in `~/.config/mates/qwen-never`: its rows then say so by themselves.
 - Qwen's work that you finish and merge yourself (its diff applied, then fixed): close
   the task with `mates discard N --fixed --share P` (logged `accepted-with-fixes`, not
   escalated; P is the share, 0-100, of the task Qwen completed, each part weighed by how

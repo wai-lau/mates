@@ -48,6 +48,9 @@ GPU_BUSY_MAX = 80  # % utilisation of the display card by other work, with no Qw
 # decision, 2026-12-13): one repo path per line, local only, since the names are private.
 QWEN_ALWAYS = (Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
                / "mates" / "qwen-always")
+# Repos where the owner allows no Qwen, in the same form: their log rows say so (`no_qwen`), so the
+# retro does not read them as work kept from Qwen. Nothing is refused there.
+QWEN_NEVER = QWEN_ALWAYS.with_name("qwen-never")
 
 
 def _psi_some_avg60():
@@ -58,9 +61,19 @@ def _psi_some_avg60():
 
 
 def qwen_always(root):
-    """True when `root` is listed in QWEN_ALWAYS (a missing or unreadable file lists none)."""
+    """True when `root` is listed in QWEN_ALWAYS."""
+    return _listed(QWEN_ALWAYS, root)
+
+
+def qwen_never(root):
+    """True when `root` is listed in QWEN_NEVER."""
+    return _listed(QWEN_NEVER, root)
+
+
+def _listed(path, root):
+    """True when `root` is a line of the file `path` (a missing or unreadable one lists none)."""
     try:
-        lines = QWEN_ALWAYS.read_text().splitlines()
+        lines = path.read_text().splitlines()
     except OSError:
         return False
     want = os.path.realpath(str(root))

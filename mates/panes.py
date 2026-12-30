@@ -284,7 +284,7 @@ def follower_slots(h, now=None, root=None, starting=None):
     if h.get("followers") is not None:
         h["max"] = h["followers"]
         work = ownwork.mine(root)  # None: what the owner asked for, never held back
-        h["own"] = work and work["what"]
+        h["own"], h["own_work"] = work and work["what"], work
         mine, h["stop"] = pie.place(work, root) if work else (None, None)
         h["kept"] = pie.kept_for(root, mine, {r.get("repo") or "/" for r in rows}) if work else []
         h["followers"] = max(0, h["max"] - sum(map(len, ids.values())) - len(h["kept"]))
@@ -424,8 +424,8 @@ def log_route(args):
         if open_:
             cli.die(f"{a.route} rows started and not closed: {', '.join(open_)}. If this row closes one, "
                     f"add --for <its id>; log-route --outcome started for a new one")
-    if a.outcome == "accepted" and "pending" in a.summary.lower():
-        print("mates: an accepted close says pending; finish the review, then log it", file=sys.stderr)
+    logwarn.warn_unfinished(a, task_id)
+    logwarn.explain_owner_rule(a, root)
     if a.route == "claude-subagent" and a.outcome != "started":
         _warn_unchecked(a)
     elif a.route == "claude-self":
@@ -461,6 +461,9 @@ def log_route(args):
               file=sys.stderr)
     if a.route in ("claude-self", "claude-subagent"):  # a self row may say followers were off
         rec["followers"] = followerlog.switch_now(root)
+        logwarn.warn_kept_from_followers(a, task_id, rec["followers"])
+        if cli.loadguard.qwen_never(root):
+            rec["no_qwen"] = True
     # the lead's work since this repo's last log line; a takeover's since the line before its Qwen
     # task closed, since the lead fixes Qwen's diff before the discard (4 rows logged 0 on 11-18)
     since = logrec.last_ts(cli.LOG, root, skip_close_of=a.for_task)

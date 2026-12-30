@@ -1189,6 +1189,7 @@ keeping a snapshot on a ref (`panes.py:remove`).
 | `~/.local/state/mates/task-cap.lock`, `wait-<key>-<n>.lock` | the machine-wide task count; one `mates wait` per pane | `delegate.py` |
 | `~/.local/state/mates/brief/<key>/<n>/` | the brief and the lead's prices for pane n's side panel | `launch.py:brief_dir` |
 | `~/.config/mates/qwen-always` | repos whose lead may use Qwen at any time, one path a line | Wai |
+| `~/.config/mates/qwen-never` | repos where the owner allows no Qwen, one path a line | the lead, on Wai's word |
 | `~/.local/state/qwen/opencode/<key>/` | the repo's OpenCode state, shared by its worktrees | OpenCode, inside the sandbox |
 | `~/.config/qwen/copy-in`, `digests/` | the copy-in list and the CLAUDE.md digests | Wai, `bin/qwen` |
 | `mates/lead-lessons.md` in the mates checkout | the lessons | `retro.py:run_day` |
@@ -1308,6 +1309,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `flags` | the guard flags on Qwen's own changes (never the lead's commits since the send) |
 | `why`, `long_window` | a log-route row: the routing reason from the short list; `true` when the long-window warning fired |
 | `back_to_back` | a log-route row under 30 s after the previous one, with 0 lead tokens: that row took the window |
+| `no_qwen` | a log-route row: `true` in a repo listed in `~/.config/mates/qwen-never` (`loadguard.py:qwen_never`) |
 | `checked` | a log-route row: the check the lead ran before it (`--checked`), or `none: <why>` |
 | `questions`, `updates` | Qwen's questions with the answers; changes the lead sent mid-task |
 | `worker_wall_s` | seconds from the attempt's start to Qwen's last reply |
@@ -1338,11 +1340,15 @@ differs from the start's warns on stderr, naming both. An accepted `claude-subag
 `--checked` (the check the lead ran itself, recorded as `checked`), or any close of that route
 without it whose summary says "claims" or "claimed", warns on stderr and is still logged. So does
 an accepted `claude-self` row without `--checked`, unless its `--why` is `look-only`; `--checked
-"none: <why>"` says nothing could be checked. A follower's start is refused, with nothing logged,
-when no slot is free (`panes.py:_refuse_follower_start`: `usage.py:closed_why` of
-`follower_slots`, so followers off, day 1, a full window, or every slot taken by open starts in
-any repo; for work the chat chose itself also a slot kept for a chat that comes first:
-[The Envoy](#the-envoy)); the message names why
+"none: <why>"` says nothing could be checked. Three more lines on stderr, the row logged all the
+same (`logwarn.py`): an accepted row that says its work was dropped or a check is pending
+(`warn_unfinished`); `--why owner-rule` in a repo not marked as using no Qwen
+(`explain_owner_rule`); new work of the lead's own while Claude comes first and follower slots are
+free, unless its reason speaks of followers (`warn_kept_from_followers`). A follower's start is
+refused, with nothing logged, when no slot is free (`panes.py:_refuse_follower_start`:
+`usage.py:closed_why` of `follower_slots`, so followers off, day 1, a full window, or every slot
+taken by open starts in any repo; for work the chat chose itself also a slot kept for a chat
+that comes first: [The Envoy](#the-envoy)); the message names why
 and says to give the work to Qwen or do it itself. Every log-route line adds the lead's cost
 fields counted over every assistant message since this repo's last log line that measured the
 lead's tokens (`logrec.py:last_ts`: `lead_tokens` is a number, 0 included), or since the session
@@ -1547,7 +1553,8 @@ The switch is the same for every project (owner rule, 2026-12-26). When Wai has 
 cap (`pace-snooze`), the line opens by saying so: the lead works on through the paced limits,
 and Claude followers still follow the switch. A follower row records the snooze as
 `snoozed_until`, the projects a slot was kept for as `kept`, and whether the count was for the
-chat's own work as `own` (`followerlog.py:switch_now`).
+chat's own work as `own`, with `own_since`, when that work was allowed to start, and `own_step` for
+a step of the ladder (`followerlog.py:switch_now`).
 
 (Owner rules: followers since 2026-11-16, off above 75 % of the 5-hour window, 90 % since
 2026-12-08; the linear line and the dial since 2026-12-01.)

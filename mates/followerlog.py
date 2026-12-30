@@ -24,7 +24,10 @@ def switch_now(root):
     every repo and the slots `free` at that moment, before this row, and `held`: why none was free
     though the switch was on (the retro for 2026-12-26 could not tell why no follower ran). `kept`
     names the projects a slot was kept for, and `own` says that the count is for work the chat chose
-    itself (the retro for 2026-12-28 read 1 free of 2 with none open)."""
+    itself (the retro for 2026-12-28 read 1 free of 2 with none open). `own_since` is when `mates
+    own` allowed that work, and `own_step` marks a step of the ladder, which the pace line does not
+    hold back (the retro for 2026-12-29 could not tell work that the switch overtook from work that
+    should not have begun)."""
     import panes  # lazy: panes imports this module
     h = usage.read()
     rec = {"state": "endgame" if h.get("endgame") else "on" if h.get("on") else "off",
@@ -34,6 +37,10 @@ def switch_now(root):
         rec |= {"max": slots["max"], "open": sum(map(len, slots["open"].values())),
                 "free": slots["followers"],  # max: how many could run at once
                 "own": bool(slots.get("own"))}
+        if work := slots.get("own_work"):
+            rec["own_since"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(work["since"]))
+            if work["event"]:
+                rec["own_step"] = True
         if slots.get("kept"):
             rec["kept"] = slots["kept"]
         if h.get("on") and not slots["followers"]:

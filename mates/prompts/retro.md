@@ -41,10 +41,15 @@ Fields:
   counts the followers running in every repo just before this row, `free` the slots left, and `held`
   says why none was free though the switch was on. `kept` names the projects a slot was kept for;
   `own` is true when the count was for work the chat chose itself, false when for what Wai asked.
+  `own_since` is when `mates own` allowed that work to start: with the switch `off` on the row, it
+  went off while the work ran. `own_step` marks trouble that people felt then, which the pace line
+  never holds back.
   `uncapped_until` (only in rows up to 2026-12-26) means the owner had lifted the pace and day-1
   rules for that project then, so its followers on day 1 or over the pace line were allowed;
   `snoozed_until` means the owner had snoozed the pace cap.
 - `correction`: what the lead later found wrong in this row. It wins over the row's other fields.
+- `no_qwen`: the owner allows no Qwen in this repo, whatever `why` says. Never count such a row as
+  work kept from Qwen, or its repo among those that sent Qwen nothing.
 - `tokens_why`, on a follower's close: why it has no token count.
 - `tokens_before`, on the close of a resumed run: `worker_tokens` counts all that agent holds in its
   context, earlier runs included; this is the count when the run before closed. The difference is

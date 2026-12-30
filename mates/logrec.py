@@ -38,6 +38,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "repos",  # a restart row: every repo whose mates has started since that boot
           "back_to_back",  # true: 0 lead tokens, as the row under 30 s before took the window
           "chat_messages",  # a chat-result row: the messages sent since the pane's last one
+          "no_qwen",  # true: the owner allows no Qwen in this repo (loadguard.QWEN_NEVER)
           "why")  # the routing reason from a short list (panes.py:WHY)
 PILOT_FIELDS = ("arm", "full_diff_read", "lead_cache_read", "detail", "commit", "tree")
 AUTO_EVENTS = {"restart", "idle-close", "windows-unload"}  # mates' own rows, not the lead's work
