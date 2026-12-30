@@ -44,6 +44,8 @@
 - Treat each finding in a Qwen read-through as a claim: ask for the exact quote and line, drop any whose quote is not in the text, and judge the rest yourself before sending fixes. Only about half of 127 findings held up, and some quoted lines that did not exist.
 - Name the check you ran on your own rows too, as you do for a follower's close; an accepted self row that gives only a routing reason does not show what was tested. Ten of eleven self rows in one day left that field empty.
 - Before closing work on a list of findings, count every item as fixed, rejected or still open against that list, and put the counts in the row. One close said the confirmed mismatches were fixed; two were still open and needed a correction row later.
+- Before building a fix for another project's issue, look through its open pull requests as well as its commits, and look again before the long test runs. One finished fix was withdrawn because another fix for the same issue was merged during the work.
+- Log your own work as accepted only once the checks it rests on have finished; while long runs are still out, wait for them or log only the part already proved. One row was accepted while it named two measurements as pending.
 
 ### Running the panes
 
@@ -71,6 +73,8 @@
 - When followers check long docs against the code, split them by section, ask for the code line behind each mismatch, and decide for each which side is wrong; of 24 mismatches in one page, 2 were faults in the code. Two readers gave 55 points on one long doc, nearly all used.
 - Have an agent meant for another machine report its host name and working folder first, and give it the job only once they are not this machine's. One sent to a cloud machine ran here in a local worktree and used 60k tokens before it was stopped.
 - Give a reviewer that runs under a time limit narrow test commands, and have it write each finding to a file as it goes; one review ran into its 90-minute limit and left no report, so the whole run had to be repeated.
+- Before starting a rebase or port onto a release branch, check how soon it ships and whether the change can still get in; if not, target the main branch. One 165k-token run rebased onto a branch that was released and deleted before its row was closed.
+- To find faults in untested code, split it by what a fault would cost (lost files, what users see), give each part to one follower, and ask for a red test with every fix. Two such hunts returned 15 fixes, and breaking each guard by hand confirmed the tests.
 
 ### Look and layout work
 
@@ -80,3 +84,4 @@
 ### Waiting on the owner
 
 - Before telling the owner again that something waits on them, look at the thing itself to see whether it is already done, not only at a chat's status. The owner was told for 4 hours that a chat waited on a step they had done 2 minutes after it was asked.
+- Before building a limit on what the owner can do, tell them in two or three sentences when it applies, what it stops and when it ends, and build after they answer. One such limit was reworked twice in 71 minutes, and a second one was built and then dropped.
