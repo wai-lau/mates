@@ -142,3 +142,40 @@ def test_a_close_without_model_takes_the_starts(m, four):
                          "--worker-tokens", "100")
     assert code == 0 and "was logged with" not in err
     assert m.log()[-1]["model"] == "haiku"
+
+
+# --- why no follower may start (the retro for 2026-12-29) ----------------------------------
+
+def _head(used, five, days=6.0):
+    """headroom() `days` into the week."""
+    now = time.time()
+    reset = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now + (7 - days) * 86400))
+    return usage.headroom({"usage": {"seven_day": {"utilization": used, "resets_at": reset},
+                                     "five_hour": {"utilization": five}}}, now)
+
+
+def test_too_little_room_under_the_line_is_not_called_a_full_window():
+    why = usage.closed_why(_head(80.2, 8))  # the line is at 81.4
+    assert "window full" not in why and "1.2% under the line at 81.4%" in why
+    assert "needs 1.7% under it" in why
+
+
+def test_over_the_line_says_by_how_much():
+    assert "3.6% over the line at 81.4%" in usage.closed_why(_head(85, 8))
+
+
+def test_a_full_5_hour_window_is_named_as_the_reason():
+    why = usage.closed_why(_head(20, 85))
+    assert "5-hour window is too full: 85% used" in why and "81% or less" in why
+
+
+@pytest.mark.parametrize("five", [0, 25, 40, 60, 75, 81])
+def test_the_room_it_asks_for_is_what_the_switch_needs(five):
+    line = usage.RESERVE * 6 / 7
+    need = float(usage.closed_why(_head(line, five)).split("needs ")[1].split("%")[0])
+    assert _head(line - need, five)["on"]
+    assert not _head(line - need + 0.15, five)["on"]
+
+
+def test_the_highest_5_hour_use_it_names_still_allows_one():
+    assert _head(0, 81)["on"] and not _head(0, 82)["on"]

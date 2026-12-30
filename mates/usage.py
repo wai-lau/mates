@@ -201,8 +201,23 @@ def closed_why(h):
     if h.get("endgame"):
         return (f"window full: 7-day usage {h['used']:.1f}% (followers stop at {TOP}%), "
                 f"5-hour usage {h['five_hour']:.0f}%")
-    return (f"window full: 7-day usage {h['used']:.0f}% against the pace line "
-            f"{h['allowed']:.1f}%, 5-hour usage {h['five_hour']:.0f}%")
+    return _too_little(h)
+
+
+def _too_little(h):
+    """Why the switch allows no follower outside the endgame, and what one needs. A chat at 89% of
+    the week against a line of 90.3% was told "window full", and neither window was (2026-12-29)."""
+    five, share = h["five_hour"], 1 / (2 * MAX_FOLLOWERS)  # headroom rounds up from half a follower
+    span = FIVE_HOUR_MAX - FIVE_HOUR_EASY
+    if five > (most := FIVE_HOUR_MAX - share * span):
+        return (f"the 5-hour window is too full: {five:.0f}% used, and a follower needs it at "
+                f"{math.floor(most)}% or less")
+    left = h["allowed"] - h["used"]
+    need = DAY_SHARE * share / min(1.0, (FIVE_HOUR_MAX - five) / span)
+    where = (f"{math.floor(left * 10) / 10:.1f}% under" if left > 0 else f"{-left:.1f}% over")
+    return (f"too little room under the pace line: 7-day usage {h['used']:.0f}% is {where} the "
+            f"line at {h['allowed']:.1f}%, and a follower needs {math.ceil(need * 10) / 10:.1f}% "
+            f"under it (5-hour usage {five:.0f}%)")
 
 
 def _state(h, on):

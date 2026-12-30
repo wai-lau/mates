@@ -1535,7 +1535,9 @@ each chat that comes first; what Wai asked for is not limited so
 When none may start, the line opens with "off" and why, never "on" or "endgame"
 (`usage.py:closed_why`): "off (every slot taken: <open list>)" when the switch
 allows some but open starts take them all, and in the endgame "off (window full)"
-when the week has reached 99.5 % or the 5-hour window is full; that endgame line
+when the week has reached 99.5 % or the 5-hour window is full. Outside the endgame the reason says
+which limit holds and what a follower needs (`usage.py:_too_little`): 1.7% under the pace line
+with the 5-hour window up to 25% used, more as it fills, none above 81%. The endgame line
 drops "spend what is left at will", which read as leave to start one.
 `log-route claude-subagent --outcome started` is refused in the same cases (see
 [the audit log](#the-audit-log)); when open starts hold every slot, the refusal names
