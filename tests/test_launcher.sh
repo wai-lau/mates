@@ -169,6 +169,21 @@ check "second mates: says it is already running" 'grep -q "already running" "$T/
 check "second mates: no second lead or Qwen, no split" \
   '[ "$(count r1 claude)" = 1 ] && [ "$(count r1 qwen)" = 1 ] && [ "$(tx list-panes -t t3 | wc -l)" = 1 ] && [ "$(mates_windows "$K1" | wc -l)" = 1 ]'
 
+# --- test_tab_code: the owner's script names the tab before claude runs ----------------
+mkdir -p "$HOME/bin"
+cat > "$HOME/bin/tmux-tab-code" <<EOF
+#!/bin/sh
+live=\$(tmux show-options -pqv -t "\$TMUX_PANE" @mates-lead-live)
+echo "\$TMUX_PANE \$1 \$live" > "$T/tabcode.out"
+EOF
+chmod +x "$HOME/bin/tmux-tab-code"
+mkrepo r3t; K3T=$(key r3t); seedq r3t
+tx new-session -d -s t3t -x 200 -y 50 -c "$T/r3t" "$MATES"
+waitfor '[ "$(count r3t claude)" = 1 ]'
+check "tab code: called with the lead's pane and repo, before the lead is live" \
+  '[ "$(cat "$T/tabcode.out")" = "$(tagged "$K3T:lead") $T/r3t " ]'
+rm "$HOME/bin/tmux-tab-code"
+
 # --- test_exited_lead_restarted -------------------------------------------------------
 mkrepo r4; K4=$(key r4); seedq r4
 tx new-session -d -s t4 -x 200 -y 50 -c "$T/r4" "$MATES"

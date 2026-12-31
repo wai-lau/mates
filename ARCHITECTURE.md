@@ -622,6 +622,7 @@ mates finds panes by tmux user options, never by a stored pane id
 | `@mates-window=<key>` | the window | launch, start | this repo's mates window |
 | `@mates-qwen-live=1` | a Qwen pane | the pane wrapper (`launch.py:qwen_cmd`) | qwen is running in it |
 | `@mates-failed=1` | a Qwen pane | the pane wrapper | qwen exited with an error |
+| `@cc_title=<code>` | the lead pane | the owner's `~/bin/tmux-tab-code` | the project's three letters, for the tab; `mates chats` has them too |
 | `@mates-lead-live=1` | the lead pane | `bin/mates:run_lead` | the claude that `bin/mates` started is running |
 | `@mates-lead-pid=<pid>` | the lead pane | `launch.py:start` | the claude that `mates start` made the lead |
 

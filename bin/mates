@@ -129,6 +129,8 @@ run_lead() { # this pane becomes the lead: cli.py starts the Qwen panes, then cl
   mapfile -d '' -t argv < "$out"; rm -f "$out"
   cd "$ROOT" || die "cannot cd to $ROOT"
   tm set-option -p -u -t "$TMUX_PANE" @mates-lead-pid  # a lead `mates start` made, now gone
+  # The tab shows the project's three letters from the start (the owner's script; not for ~/src).
+  [ -x "$HOME/bin/tmux-tab-code" ] && "$HOME/bin/tmux-tab-code" "$ROOT"
   tm set-option -p -t "$TMUX_PANE" @mates-lead-live 1
   local rf="$HOME/.claude/.restart.$$" sid note i started crashes=()
   while :; do

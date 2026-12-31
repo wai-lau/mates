@@ -42,8 +42,25 @@ def test_the_overview_names_each_chat_its_state_words_and_what_waits(w, capsys):
     assert "waits on Wai: 1 (Open): Which colour? Long text." in out
     assert "waits on Wai: SOX-12 (Your checks): Look at it." in out
     assert "waits on Wai: NEW (Your checks): Not numbered yet?" in out
-    assert "page: https://example.test/a" in out
+    assert "example.test" not in out  # no link to a project's page (owner rule, 2026-12-31)
     assert "deep/beta\n  WAITING FOR WAI in its pane (dialog open)" in out
+
+
+def test_a_chat_goes_by_its_three_letters_too(w, capsys):
+    w.chat("alpha/sub")
+    (w.src / "gamma").mkdir()
+    (w.home / ".claude" / "issue-keys.json").write_text(json.dumps({
+        "CEO": {"dir": str(w.src)}, "DOT": {"dir": str(w.home)},
+        "GAM": {"dir": str(w.src / "gamma")},
+        "ALF": {"dir": str(w.src / "alpha"), "was": ["OLD"]}}))
+    assert "sub (ALF)  pid" in _run(capsys, "chats")[1]
+    for name in ("ALF", "alf", "sub", str(os.getpid())):
+        assert "1 of the chats running" in _run(capsys, "chats", name)[1]
+    assert chats._resolve("gam") == w.src / "gamma"
+    assert chats._code(str(w.src / "plain")) == ""
+    assert chats._resolve("OLD") == w.src / "alpha"
+    (w.home / ".claude" / "issue-keys.json").unlink()
+    assert chats._code(str(w.src / "gamma")) == ""
 
 
 def test_only_live_interactive_chats_below_src_count(w, capsys):

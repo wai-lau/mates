@@ -226,26 +226,35 @@ def _state(rec, now):
     return f"{word}, for {_ago(now - since / 1000)}" if isinstance(since, (int, float)) else word
 
 
-def _items_lines(folder, seen, pages):
+def _code(folder):
+    """The three letters the tmux tab of `folder`'s chat shows (~/.claude/issue.py code), or ""."""
+    import pie  # lazy: it imports modules that import this one
+    dirs = {str(Path(d).resolve()): k for k, d in pie.keys().items()}
+    for shared in (src(), Path.home()):  # The Envoy's and the dotfiles', no project below ~/src
+        dirs.pop(str(shared.resolve()), None)
+    return dirs.get(pie.project(folder, dirs), "")
+
+
+def _items_lines(folder, seen):
     """The lines naming what waits on the owner in `folder`'s doc; each doc once."""
     root, items = waiting_items(folder)
     if not items or root in seen:
         return []
     seen.add(root)
-    url = (pages.get(str(root)) or {}).get("url")
-    return [f"  waits on Wai: {i}" for i in items] + ([f"  page: {url}"] if url else [])
+    return [f"  waits on Wai: {i}" for i in items]
 
 
 def _named(names, recs, shut, top):
-    """The running and the closed chats that `names` mean: by whole name, folder or pid, else by a
-    part of the name or folder."""
+    """The running and the closed chats that `names` mean: by whole name, folder, pid or the
+    three letters of the project, else by a part of the name or folder."""
     words = {id(x): [str(Path(f).relative_to(top)).lower(), *more] for x, f, more in
-             [(r, r["cwd"], [str(r.get("name") or "").lower(), str(r["pid"])]) for r in recs]
-             + [(x, x[0], []) for x in shut]}
+             [(r, r["cwd"], [str(r.get("name") or "").lower(), str(r["pid"]),
+                               _code(r["cwd"]).lower()]) for r in recs]
+             + [(x, x[0], [_code(x[0]).lower()]) for x in shut]}
     hit = set()
     for n in names:
         found = ({i for i, w in words.items() if n in w}
-                 or {i for i, w in words.items() if any(n in x for x in w[:2])})
+                 or {i for i, w in words.items() if any(n in x for x in w[:1 + (len(w) > 2)])})
         if not found:
             cli.die(f"no chat in {top} is called {n!r}: mates chats lists them all")
         hit |= found
@@ -261,7 +270,7 @@ def chats(args):
     p.add_argument("names", nargs="*", help="part of a chat's name or folder, or its pid")
     names = [n.lower() for n in p.parse_args(args).names]
     now, top, seen = time.time(), src(), set()
-    pages, recs = _read_json(_claude() / "open-items-pages.json"), live()
+    recs = live()
     shut = closed({r["cwd"] for r in recs})
     if names:
         recs, shut = _named(names, recs, shut, top)
@@ -270,6 +279,8 @@ def chats(args):
     for r in recs:
         folder = Path(r["cwd"]).relative_to(top)
         name = _line(str(r.get("name") or "(no name)"), 60)
+        code = _code(r["cwd"])
+        name += f" ({code})" if code else ""
         print(f"\n{name}  pid {r['pid']}  {folder}\n  {_state(r, now)}{ownwork.shown(r)}")
         if private(r["cwd"]):
             print("  private folder: nothing of it is read here")
@@ -281,15 +292,16 @@ def chats(args):
         if ran:
             print(f"  Wai ran {ran[1]} in it {_ago(now - ran[2])} ago, after that: {GO_ON}")
         print(_wake_line(r, now), end="")
-        print("".join(x + "\n" for x in _items_lines(r["cwd"], seen, pages)), end="")
+        print("".join(x + "\n" for x in _items_lines(r["cwd"], seen)), end="")
     if shut:
         print("\nNot running (mates open <folder>):")
     idle = autoclose.closed()
     for folder, used in shut:
         by = f", closed by mates {_ago(now - idle[folder]['at'])} ago" if folder in idle else ""
-        print(f"  {Path(folder).relative_to(top)}, last used {_ago(now - used)} ago{by}")
+        code = f" ({_code(folder)})" if _code(folder) else ""
+        print(f"  {Path(folder).relative_to(top)}{code}, last used {_ago(now - used)} ago{by}")
         if not private(folder):
-            print("".join("  " + x + "\n" for x in _items_lines(folder, seen, pages)), end="")
+            print("".join("  " + x + "\n" for x in _items_lines(folder, seen)), end="")
     if os.environ.get("MATES_CEO") == "1":
         import watch
         watch.mark_seen({r.get("sessionId") for r in recs}, not names)
@@ -297,10 +309,13 @@ def chats(args):
 
 
 def _resolve(name):
-    """The folder `name` means: a path below ~/src, else the one project that has run a chat and
-    whose last part is that name."""
+    """The folder `name` means: a path below ~/src, else the project with those three letters, else
+    the one that has run a chat and whose last part is that name."""
+    import pie  # lazy: it imports modules that import this one
     top = src()
     path = (top / os.path.expanduser(name)).resolve()
+    if not path.is_dir():
+        path = Path(pie.keys().get(name.upper(), path)).resolve()
     if not path.is_dir():
         hits = {f for f, _ in closed(set()) if Path(f).name.lower() == name.lower()}
         if len(hits) != 1:
