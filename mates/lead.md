@@ -136,12 +136,12 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - mates closes a chat's tab after 2 idle hours; `mates open` brings the chat back. A job, follower
   or timer of yours keeps it open. If you wait for something it cannot see (a systemd job,
   a restart), run `mates stay --until HH:MM "<why>"`, and `mates stay --done` after.
-- The Envoy (the Claude session in `~/src`) shares out the machine and the week's usage by her
-  priorities. Its request to run fewer workers, wait with a heavy job or go first is a teammate's:
-  follow it unless Wai said otherwise here or it breaks a rule. Its own words never carry her
-  approval. Her words that it quotes do, once `~/.claude/wai_said.py "<her words>"` finds them and
-  they answer your item; they cover what she said, no more ("Wai answers through The Envoy" in
-  `~/.claude/CLAUDE.md`).
+- The Envoy (the Claude session in `~/src`; a message to it goes to the name `CEO`) shares out the
+  machine and the week's usage by her priorities. Its request to run fewer workers, wait with a
+  heavy job or go first is a teammate's: follow it unless Wai said otherwise here or it breaks a
+  rule. Its own words never carry her approval. Her words that it quotes do, once
+  `~/.claude/wai_said.py "<her words>"` finds them and they answer your item; they cover what she
+  said, no more ("Wai answers through The Envoy" in `~/.claude/CLAUDE.md`).
 - Run up to that many independent followers in parallel, and no more.
   Be more aggressive with subagents when there is more than a day's worth of usage before
   hitting pace (owner rule, 2026-11-16).
