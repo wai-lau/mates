@@ -5,10 +5,10 @@ never asked, and The Envoy spends nothing while there is nothing to say.
 News: a chat finished a turn (with the start of what it said), a new item waits on the owner, a
 chat has worked a long time without a word or only waits in a loop that may never end (jobs.py),
 work a chat chose itself may not go on or claims a step of the ladder (pie.py), a chat ended, a
-chat waits for the owner in its pane, there is room for work from the pie while she is away
-(room.py). A chat that ended or waits ends the wait at once; the rest are gathered for `--every`
-minutes, so a busy hour is a few wakes and not one per reply. What was reported is saved, so
-nothing is lost between two waits."""
+chat waits for the owner in its pane, there is room for work from the pie (room.py). A chat that
+ended or waits ends the wait at once; the rest are gathered for `--every` minutes, so a busy hour
+is a few wakes and not one per reply. What was reported is saved, so nothing is lost between two
+waits."""
 import json
 import os
 import time

@@ -479,8 +479,9 @@ there (`ceo.py:refuse`).
 - **Room for more** (`room.py`): the watch says so when no chat is on work of its own (again after
   an hour), or when some is and the machine sits idle (again after 3 hours), and names whose turn
   in the pie it is. Idle means under 50% of the cores in use over the last 10 minutes or so, or the
-  display card at 10% or less with 4 GB free. It stays silent while Wai has typed in any chat in
-  the last 30 minutes, past the pace line, and for a chat that is in a turn on her work.
+  display card at 10% or less with 4 GB free. While Wai has typed in any chat in the
+  last 30 minutes, only the first of the two is said. It stays silent past the pace line, and
+  passes over a chat that is in a turn on her work.
 - **Cloud boxes** (`cloud.py`; owner rule, 2026-12-27): as much heavy work as possible runs on
   Anthropic's cloud machines. `mates cloud` prints how and lists the boxes started here (kept in
   `~/.claude/mates/cloud.jsonl` for a week); `mates cloud start "<brief>"` runs

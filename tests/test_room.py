@@ -1,5 +1,5 @@
-"""Room for work from the pie (room.py): the CEO's watch says so while Wai is away and no chat is on
-any, or while the machine sits idle; and it says nothing in every other case."""
+"""Room for work from the pie (room.py): the CEO's watch says so while no chat is on any, or while
+the machine sits idle and Wai is away; and it says nothing in every other case."""
 
 # ruff: noqa: F811  (the fixtures are imported; tests take them as arguments by name)
 import json
@@ -59,10 +59,13 @@ def test_room_with_nobody_at_work_names_whose_turn_it_is(quiet):
 @pytest.mark.parametrize("ago, there", [(60, True), (room.AWAY_S - 60, True),
                                         (room.AWAY_S + 60, False)])
 @pytest.mark.parametrize("folder", ["tools", "."])  # also in the CEO's own chat
-def test_nothing_is_said_while_she_types_somewhere(quiet, folder, ago, there):
+def test_only_an_unused_pie_is_news_while_she_types_somewhere(quiet, folder, ago, there):
     if folder == ".":
         quiet.chat(".")
     _typed(quiet, folder, ago, after=3000)  # with 3 MB written since
+    assert list(room.news(NOW)) == ["room"]
+    quiet.chat("game", status="busy")
+    quiet.own("game", "tidy the docs")
     assert (room.news(NOW) == {}) is there
 
 

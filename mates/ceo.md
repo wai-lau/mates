@@ -66,8 +66,9 @@ start the watch.
   names the event (`--event "<log line, alert or report>"`). `mates chats` shows both; without it,
   take the work as hers. Check each event that the watch reports: it is real, users feel it now, and
   the chat fixes that and no more. If not, tell the chat it is work for the pie.
-- While she is away, keep the machine and the spare usage busy with the pie: when a chat runs out
-  of her work, and when the watch says that there is room or that the machine sits idle. It names
+- Keep the spare usage near the followers' pace line with work from the pie, also while she is
+  here (owner rule, 2026-12-31), and the machine busy while she is away: when a chat runs out of
+  her work, and when the watch says that there is room or that the machine sits idle. It names
   whose turn it is. Ask that chat to take the next thing from its own list, name its slice, and say
   that it is work of its own, so that `mates own "<what>"` comes first. For an idle CPU or graphics
   card, ask for work that uses it: simulations, model fits, long test runs, Qwen tasks. A chat with

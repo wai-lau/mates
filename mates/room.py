@@ -1,9 +1,10 @@
-"""Whether there is room for work from the pie while Wai is away (owner rule, 2026-12-26: keep the
-hardware as active as possible, with the right priorities).
+"""Whether there is room for work from the pie (owner rules: 2026-12-26, keep the hardware as active
+as possible, with the right priorities; 2026-12-31, keep the usage up with the followers' pace).
 
 `mates watch` asks every 10 minutes and wakes The Envoy, who hands the work out. It says nothing
-while she types in any chat, past the pace line, or when every chat with a slice is on what she
-asked for. It never names a step of the ladder: only something outside the chats fills one."""
+past the pace line, or when every chat with a slice is on what she asked for. While she types in
+any chat, only that no chat is on the pie is news: the rest of the machine is hers. It never names
+a step of the ladder: only something outside the chats fills one."""
 import json
 
 import chats
@@ -75,7 +76,7 @@ def news(now, told=()):
     """{"room" or "idle": the line for The Envoy}: no chat is on work from the pie, or some is and
     the machine has more to give. A key in `told` is not looked for."""
     cpu, p = cpu_used(now), pie.plan()  # first, so that the next call has an average
-    if not p.pie or pie.line() or not away(now):
+    if not p.pie or pie.line():
         return {}
     at_work = pie.at_work()
     own = [chats._line(str(r.get("name")), 60) for r, work, _, stop in at_work if work and not stop]
@@ -83,7 +84,7 @@ def news(now, told=()):
     hers = {pie.home(r["cwd"], p) for r, work, _, _ in at_work
             if not work and r.get("status") == "busy"}  # one with only a job running can take more
     turn = [pie.label(s) for s in pie.by_turn(pie.standing(now=now)) if s.folder not in hers]
-    if key in told or not turn:
+    if key in told or not turn or (own and not away(now)):
         return {}
     free = idle(cpu)
     if own and not free:

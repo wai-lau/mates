@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-31 | The watch tells The Envoy that no chat is on work from the pie also while the owner is there, again after an hour. That the machine sits idle is still said only while she is away. | The owner wants the usage to keep up with the followers' pace unless there is really nothing to do; the watch had kept silent for two hours because she was typing. |
 | 2026-12-31 | The retro's line to the lead no longer asks for the Open Items page, which is no longer updated. `mates chats` names finished tasks still in a doc's In progress. | The Envoy reads the docs; the page was what refused finished tasks. |
 | 2026-12-31 | The session keeps the name The Envoy; CEO is what its tab shows and what its items start with. Each launch gives it the name back, and a restart finds the newest conversation with either name. | The owner's choice, after a rename to CEO for a few hours: other chats reach it by the name in their rules. |
 | 2026-12-31 | A chat's tmux tab shows its project's three letters from the start, and `mates chats` and `mates open` know them too. Sessions keep their names. | Titles were long and came late; other chats and The Envoy's notes address chats by name. |
