@@ -167,7 +167,7 @@ def _kept(h):
 
 
 # Here because every lead reads this line before it starts work, also one started before the rule.
-CLOUD = " Heavy runs (simulations, long test suites) go to a cloud box, free: `mates cloud`."
+CLOUD = " Before a heavy run (simulations, a long test suite): `mates cloud` says where it goes."
 
 
 def whose(h):

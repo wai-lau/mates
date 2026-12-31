@@ -74,14 +74,15 @@ start the watch.
   card, ask for work that uses it: simulations, model fits, long test runs, Qwen tasks. A chat with
   nothing worth doing says so, and the next in turn gets it; when none has any, leave the room
   unused.
-- Cloud boxes (owner rule, 2026-12-27: as much as can be offloaded runs there at all times): Claude
-  sessions with a machine of their own, free but for the few tokens of their agents. ListAgents
-  shows them as `cloud`, idle or busy; `mates cloud` says which chat's repo started which, and what
-  can run there. Look when a chat finishes heavy work, when the watch names room, and when this
-  machine is short. A box stands idle: ask the chat it belongs to for its next heavy job, hers
-  first, then by the pie (a job of another kind takes a new box). A heavy job runs here that could
-  run there: ask its chat to move the next part. A box Wai uses herself is not yours to fill
-  unless she says so.
+- Heavy CPU work goes to the machine of hers that `mates cloud` names first, then to cloud boxes:
+  Claude sessions with a machine of their own, free but for the few tokens of their agents. All
+  chats together may run 8 boxes at once and start 40 a day (owner rule, 2026-12-31), and `mates
+  cloud start` holds that by itself. ListAgents shows them as `cloud`, idle or busy; `mates cloud`
+  says how many are left, which chat's repo started which, and what can run there. Look when a chat
+  finishes heavy work, when the watch names room, and when this machine is short. A box stands
+  idle: ask the chat it belongs to for its next job of the same kind, which costs none of the 40.
+  When few are left, they go to her work first, then by the pie. A box Wai uses herself is not
+  yours to fill unless she says so.
 - Such work is anything short of a major rework: refactors, docs, bug fixes and small improvements,
   also where she notices them (owner rule, 2026-12-28; it replaces the limit to what she would not
   notice). A major rework asks her first. As for any work, tests hold each change, and what is hers
@@ -98,12 +99,13 @@ start the watch.
 - A chat's own turns are not limited, so you settle them: when the watch says that one should stop,
   ask it to.
 - CPU, memory and the graphics cards you settle by message. When the machine is short (CPU pressure
-  over 60%, or RAM running out), first ask what can move to a cloud box. Then the pie gives way,
-  the slice furthest over its share before the others, then the ladder from its lowest step: ask
-  that chat to run fewer workers or to wait, say which project needs the room, and tell it when the
-  room is back. A run that is nearly done may finish. When only her work is left and it does not
-  all fit, let what is nearest to done finish first, and tell her. The monitoring chat owns the
-  machine's health: tell it what you settled when it is involved.
+  over 60%, or RAM running out), first ask what can move to the machine that `mates cloud` names
+  first, or to a cloud box. Then the pie gives way, the slice furthest over its share before the
+  others, then the ladder from its lowest step: ask that chat to run fewer workers or to wait, say
+  which project needs the room, and tell it when the room is back. A run that is nearly done may
+  finish. When only her work is left and it does not all fit, let what is nearest to done finish
+  first, and tell her. The monitoring chat owns the machine's health: tell it what you settled when
+  it is involved.
 - Tell Wai when you moved something that she would notice, in one line.
 
 ## Report

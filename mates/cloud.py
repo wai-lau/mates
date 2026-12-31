@@ -1,5 +1,5 @@
-"""`mates cloud`: heavy work on Anthropic's cloud machines (owner rule, 2026-12-27: as much as can
-be offloaded runs there at all times).
+"""`mates cloud`: heavy work on Anthropic's cloud machines, for what fits on no machine of the
+owner's, and at most so many boxes (owner rule, 2026-12-31; boxcap.py).
 
 A cloud session is a Claude session with a machine of its own (4 cores, 16 GB of memory, 30 GB of
 disk) and a fresh clone of the repo. The machine is free; only what its agent reads and writes
@@ -17,6 +17,7 @@ import subprocess
 import time
 from pathlib import Path
 
+import boxcap
 import boxends
 import chats
 import cli
@@ -40,8 +41,9 @@ UNTRUSTED = re.compile(r"rust this (?:folder|repository)")
 GITHUB = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 
 HOW = """\
-Heavy work goes to a cloud box by default when it can run there: simulations, fits, long test
-suites, builds. The box is free; only what its agent reads and writes counts as usage.
+A cloud box is for heavy work that fits on no machine of Wai's: simulations, fits, long test
+suites, builds. It is free; only what its agent reads and writes counts as usage. All chats together
+may run 8 at once and start 40 a day, so give one box as much as fits into its two hours.
 - Start one: mates cloud start --label "<what this one tests>" "<brief>" from a pushed branch of the
   repo. The brief: what to install, the command, what to report. The box has 4 cores,
   16 GB of memory, 30 GB of disk, Python, Node, Docker, and a fresh clone: no local files, no rules
@@ -49,7 +51,7 @@ suites, builds. The box is free; only what its agent reads and writes counts as 
 - Someone else's public repo works too, from its checkout: the box clones it by itself.
 - Use it again: ListAgents shows it as `cloud`, idle or busy. An idle one takes the same job on a
   newer commit by SendMessage, under its name; it may refuse any other from a chat, so start a new
-  box for that. Several jobs at once: several boxes.
+  box for that. A box used again is none of the 40, but one of the 8 while it works.
 - Only this command reaches a box: the Agent tool with isolation "remote" ran on this machine.
 - First job of a kind: run a small case in both places and compare before you mix results.
 - A run stops after 2 hours at the latest, and an idle box can lose its files: cut the work into
@@ -237,6 +239,12 @@ def _start(args):
     stop = work and pie.place(work, work["folder"])[1]  # the chat's project, not the folder here
     if stop:
         cli.die(f"this chat chose its work itself ({work['what']}), and that may not go on: {stop}")
+    with boxcap.place(cli.die):
+        return _run(a, brief, key, root, branch, elsewhere)
+
+
+def _run(a, brief, key, root, branch, elsewhere):
+    """Start the box and note it. The caller holds a place for it."""
     if not elsewhere:
         at, text = root, f"{brief}\n\n{rules(_may_push(root), key)}"
         run, log, said = _launch(at, a.model, text)
@@ -290,6 +298,15 @@ def _shown(r):
     return "no box", f"claude ended without one, and said: {said}"
 
 
+def _first():
+    """What the owner's file says of machines of her own that come before a box, or ""."""
+    try:
+        text = (Path.home() / ".config" / "mates" / "heavy-first").read_text().strip()
+    except OSError:
+        return ""
+    return f"{text}\n\n" if text else ""
+
+
 def cloud(args):
     """How to use a cloud box, and the ones started here; or start one."""
     if args[:1] == ["start"]:
@@ -298,9 +315,10 @@ def cloud(args):
         return _start(args[1:])
     usage = 'mates cloud | mates cloud start [--label "<...>"] [--model NAME] "<brief>"'
     cli._parser("cloud", usage).parse_args(args)
-    print(HOW)
+    print(_first() + HOW)
     everywhere = os.environ.get("MATES_CEO") == "1" or not cli._is_lead()
     now = time.time()
+    print(boxcap.line(now))
     rows = boxes(None if everywhere else cli._lead_root(), now, chat_id())
     end, rests = boxends.ends(rows), boxends.used(logrec.records(cli.LOG))
     print("Boxes started with this command in the last 7 days (ListAgents: which are idle):"

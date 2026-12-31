@@ -273,7 +273,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Room for Qwen | `mates/loadguard.py`, `mates/roomguard.py` | whether a load fits now, `--despite-load`, `--wait-room`, unloading the model |
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
-| Cloud boxes | `mates/cloud.py`, `mates/boxends.py` | `mates cloud`: starts and lists them; how each ended, which log row used it |
+| Cloud boxes | `mates/cloud.py`, `mates/boxcap.py`, `mates/boxends.py` | starts (8 at once, 40 a day) and lists them; how each ended, its log row |
 | Finished worktrees | `mates/worktrees.py` | `mates worktrees`: names them, or removes them |
 | The Envoy | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
 | Idle chats | `mates/shrink.py`, `autoclose.py` | shortening a big one, closing its tab after some hours |
@@ -482,24 +482,29 @@ there (`ceo.py:refuse`).
   display card at 10% or less with 4 GB free. While Wai has typed in any chat in the
   last 30 minutes, only the first of the two is said. It stays silent past the pace line, and
   passes over a chat that is in a turn on her work.
-- **Cloud boxes** (`cloud.py`; owner rule, 2026-12-27): as much heavy work as possible runs on
-  Anthropic's cloud machines. `mates cloud` prints how and lists the boxes started here (kept in
-  `~/.claude/mates/cloud.jsonl` for a week); `mates cloud start "<brief>"` runs
-  `claude --cloud` on haiku and adds fixed rules to the brief. It refuses a private folder, a folder
-  whose repo is the home folder's, a commit that is not on GitHub, and a chat's own work past the
-  pace line. The box may push its results only to a private repo of Wai's own; elsewhere it puts
-  them in its last message. Where claude does not trust the folder (it asks, and only Wai may
-  answer), or where only another remote than origin holds the commit, the box starts in mates' own
-  repo and clones the other one itself, when that is public. Claude goes on when it has not named
-  the box in 100 s: its words go to a file in `~/.claude/mates/cloud/`, and `mates cloud` reads the
-  name there later. No file says whether a box is idle: Claude's ListAgents tool does. `--label`
-  names what one box alone tests; without it the list shows the first part of the brief that differs
-  from the other boxes'. How a box ended (`boxends.py`) is read from what is here already: every
-  brief asks for a last commit and a last report line `Mates-Box: <key> done` or `failed`, and the
-  chat's own transcript holds what `list_events` showed of it. `mates log-route --boxes` names the
-  boxes a row rests on; it warns when one of them has no end on hand. The
-  rule is in `lead.md`, and `mates followers` names the command, so that chats started earlier hear
-  of it too. Measured 2026-12-27: mates' own suite took 68 s there.
+- **Cloud boxes** (`cloud.py`; owner rule, 2026-12-31): heavy work that fits on no machine of the
+  owner's runs on Anthropic's cloud machines, at most 8 boxes at once and 40 a day for all chats
+  together. `boxcap.py` counts what `mates cloud start` started since the rule, under a lock, and
+  refuses the next box with the time it may start. A box counts as running until its end is on
+  hand, and for 2 hours at most; the day is the local one; a box used again is no new one. Not
+  counted: a box started another way. What `~/.config/mates/heavy-first` says, such as the name of
+  a home server, is printed first. `mates cloud` prints how and lists the boxes started here (kept
+  in `~/.claude/mates/cloud.jsonl` for a week); `mates cloud start "<brief>"` runs `claude --cloud`
+  on haiku and adds fixed rules to the brief. It refuses a private folder, a folder whose repo is
+  the home folder's, a commit that is not on GitHub, and a chat's own work past the pace line. The
+  box may push its results only to a private repo of Wai's own; elsewhere it puts them in its last
+  message. Where claude does not trust the folder (it asks, and only Wai may answer), or where only
+  another remote than origin holds the commit, the box starts in mates' own repo and clones the
+  other one itself, when that is public. Claude goes on when it has not named the box in 100 s: its
+  words go to a file in `~/.claude/mates/cloud/`, and `mates cloud` reads the name there later. No
+  file says whether a box is idle: Claude's ListAgents tool does. `--label` names what one box
+  alone tests; without it the list shows the first part of the brief that differs from the other
+  boxes'. How a box ended (`boxends.py`) is read from what is here already: every brief asks for a
+  last commit and a last report line `Mates-Box: <key> done` or `failed`, and the chat's own
+  transcript holds what `list_events` showed of it. `mates log-route --boxes` names the boxes a row
+  rests on; it warns when one of them has no end on hand. The rule is in `lead.md`, and `mates
+  followers` names the command, so that chats started earlier hear of it too. Measured 2026-12-27:
+  mates' own suite took 68 s there.
 - **A chat's own turns, CPU, memory, long runs**: by message only: The Envoy asks
   a chat to use less; it never blocks, stops or slows another chat.
 - **What a message costs**: a chat's conversation stays cached for an hour after its last reply.

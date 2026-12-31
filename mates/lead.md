@@ -80,14 +80,16 @@ into your message, and run the command again with `--clear-box`; never wait on i
 
 ## Cloud boxes
 
-Keep as much heavy work as possible on cloud boxes, at all times (owner rule, 2026-12-27). A cloud
-box is a Claude session on a machine of its own, free but for the few tokens of its agent. A
-simulation, a fit, a build or a test suite of more than a few minutes goes there by default when it
-can run there, also when this machine has room. Before you start such a run here, run `mates cloud`:
-it says how, and what stays here (secrets, private data, the graphics cards, the live servers).
-An idle box of yours takes the same job on a newer commit; it may refuse any other from a chat, so
-start a new box for that. Give each box a `--label` that says what it alone tests, and name the
-boxes a log row rests on: `mates log-route ... --boxes <label or id>,<...>`, or `--boxes none`.
+A cloud box is a Claude session on a machine of its own, free but for the few tokens of its agent.
+All chats together may run 8 at once and start 40 a day (owner rule, 2026-12-31; it replaces the
+one to use them at all times): `mates cloud start` refuses the next one and says when it may start.
+Before a simulation, a fit, a build or a test suite of more than a few minutes, run `mates cloud`:
+it names the machine of Wai's that comes first, says how many boxes are left and how to use one,
+and what stays here (secrets, private data, the graphics cards, the live servers). When none is
+left, wait or run it here with few workers; never start a box another way. An idle box of yours
+takes the same job on a newer commit; it may refuse any other from a chat, so start a new box for
+that. Give each box a `--label` that says what it alone tests, and name the boxes a log row rests
+on: `mates log-route ... --boxes <label or id>,<...>`, or `--boxes none`.
 
 ## Claude followers
 

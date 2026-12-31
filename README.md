@@ -65,7 +65,7 @@ mates chats          # every chat running in ~/src and what waits on you (add a 
 mates open <folder>  # start the chat of a folder in ~/src
 mates autoclose on   # close a chat's tab after 2 idle hours (off, --hours N)
 mates stay --until 14:30 "<why>"  # not this chat, until then
-mates cloud          # how to run heavy work on a cloud machine, and the ones started here
+mates cloud          # heavy work on a cloud machine: how, how many are left, which were started
 mates worktrees      # finished git worktrees in ~/src; --remove removes them (every night too)
 ```
 
