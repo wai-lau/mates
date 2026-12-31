@@ -110,6 +110,10 @@ NARROW_PANEL = ("     earlier reply\n" * 20 + "  ┃\n  ┃  Ask any\n  ┃\n  �
                 + "\n" + PANEL_IDLE + "\n")
 
 
+ONLY_PANEL = " Todo\n [ ] Run the check command\n\n Context\n 40,450 tokens\n" + "\n" * 9 + (
+    " /home/wai/src/x/.claude/worktrees/\n mates-qwen-1:mates/qwen-1\n\n • OpenCode 1.19.5\n")
+
+
 def _panel_toggle_hook(m):
     """tmux send-keys C-x b: the first press shows the full-width chat, the second the squeeze."""
     wide = m.t / "wide-screen"
@@ -125,9 +129,12 @@ esac
     hook.chmod(0o755)
 
 
-def test_send_closes_a_squeezing_panel_then_reopens_it(m, monkeypatch):
+@pytest.mark.parametrize("screen", [NARROW_PANEL, ONLY_PANEL])
+def test_send_closes_a_squeezing_panel_then_reopens_it(m, monkeypatch, screen):
+    """ONLY_PANEL: a pane of 41 columns, where the panel covers the whole chat (2026-12-31)."""
     monkeypatch.setattr(cli, "PANEL_REDRAW_S", 0)
-    _capture(m, NARROW_PANEL)
+    monkeypatch.setattr(cli, "BOX_WAIT_S", 0)
+    _capture(m, screen)
     _panel_toggle_hook(m)
     code, _, err = m.run("send", 1, "--reason", "r", "--files", "a.txt", "SQUEEZED task")
     assert code == 0, err

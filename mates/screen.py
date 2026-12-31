@@ -177,8 +177,10 @@ _PANELS_CLOSED = set()
 
 def _chat_squeezed(lines):
     border = _box_border(lines)
-    if border is None or _panel_hidden(_footer(lines, border)):
-        return False  # no chat on screen, or its panel is already hidden
+    if border is None:  # no box at all: at 41 columns the panel covers the whole chat
+        return any(PANEL_OPEN.search(line) for line in lines)
+    if _panel_hidden(_footer(lines, border)):
+        return False
     return len(lines[border].strip()) < CHAT_MIN
 
 
