@@ -427,10 +427,12 @@ is set and `MATES_LEAD` is not, and there is no Qwen pane, reaper or audit row. 
 is found, resumed and restarted like a lead. Commands that work on one repo refuse
 there (`ceo.py:refuse`).
 
-- **Seeing the chats**: `chats.py` reads Claude Code's session records
-  (`~/.claude/sessions`), the last 1 MB of each transcript and each open-items
-  doc. No chat is asked, so it costs them nothing. An open item is shown with its number first,
-  `SOX-2 (Offers): ...`, so Wai can answer with it; a plain `3.` or a `NEW` one shows too.
+- **Seeing the chats**: `chats.py` reads Claude Code's session records (`~/.claude/sessions`), the
+  last 1 MB of each transcript and each open-items doc. No chat is asked, so it costs them
+  nothing. `mates open` takes the summary when Claude Code asks how to resume a long, old talk
+  (`chats.py:_take_summary`); any other question, a private folder and a running chat whose tab is
+  on screen stay Wai's. An open item is shown with its number first, `SOX-2 (Offers): ...`, so Wai
+  can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
   pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, a local
   command that Wai ran after a chat's last reply (`chats.py:last_local`: it starts no turn, so the

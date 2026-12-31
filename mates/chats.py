@@ -33,6 +33,8 @@ TAIL = 1 << 20     # how much of a transcript's end is read: some are hundreds o
 WAKE_SHOWN = 0.10  # dollars: below this, what a message costs is not worth a line
 OPEN_WAIT_S = 90   # claude updates itself before it starts
 NAME_SETTLE_S = 10  # a resumed chat starts under a passing name and takes its own seconds later
+DIALOG_S = 3    # a resumed chat draws its dialog up to this long after its record says waiting
+PRESSED_S = 15  # still asking this long after the dialog was answered: another question came
 # The claude() wrapper in ~/.zshrc: mates in a repo, the owner's own launcher for some folders.
 CHAT_CMD = "exec zsh -ic claude"
 STATES = {"busy": "working", "shell": "idle, a background job is running", "idle": "idle"}
@@ -347,28 +349,80 @@ def _resolve(name):
     return path
 
 
-def _settled(path, end):
-    """The record of the chat that comes up in `path`, once it takes messages (its socket is there)
-    and has kept its name and conversation for NAME_SETTLE_S, or once it asks something in its pane.
-    At `end`: (what there is by then, or None, False)."""
-    was, since, rec = None, 0, None
+def _resume_dialog(lines):
+    """Whether the bottom of a captured pane holds Claude Code's dialog at the resume of a big old
+    conversation: the mark \u276f on the first choice and the full session below it. The same words
+    higher up, quoted in a talk, do not count."""
+    at = [i for i, x in enumerate(lines) if x.lstrip().startswith("\u276f")]
+    below = [x.strip() for x in lines[at[-1]:at[-1] + 2]] if at else []
+    return len(below) == 2 and below[0].startswith("\u276f 1. Resume from summary") \
+        and below[1].startswith("2. Resume full session")
+
+
+def _take_summary(rec):
+    """Whether the chat stood at that dialog and mates pressed Enter there, on the choice marked in
+    it. The dialog is drawn up to DIALOG_S after the record says waiting. Any other question, and
+    every one in a private folder, whose screen is never read, is left to the owner."""
+    import leadwake  # lazy, both: they import this module
+    import shrink
+    if rec.get("waitingFor") != "dialog open" or private(rec["cwd"]):
+        return False
+    pane, end = shrink.pane_of(rec), time.time() + DIALOG_S
+    while pane:
+        try:
+            lines = leadwake.plain(cli._tmux_out("capture-pane", "-e", "-p", "-t", pane))
+            if _resume_dialog(lines):
+                cli._tmux_out("send-keys", "-t", pane, "Enter")
+                return True
+        except (RuntimeError, OSError):
+            return False  # the pane is gone
+        if time.time() >= end:
+            return False
+        time.sleep(1)
+    return False
+
+
+def _on_screen(rec):
+    """Whether a client shows the chat's tmux window: the owner may be answering there. True also
+    when that cannot be told."""
+    import shrink  # lazy: it imports this module
+    pane = shrink.pane_of(rec)
+    try:
+        return not pane or cli._tmux_out("display-message", "-p", "-t", pane, "#{window_id}") \
+            .strip() in cli._tmux_out("list-clients", "-F", "#{window_id}").split()
+    except (RuntimeError, OSError):
+        return True
+
+
+def _settled(path, end, took=False):
+    """(the record of the chat that comes up in `path`, whether it is up, whether mates took its
+    summary): up once it takes messages (its socket is there) and has kept its name and conversation
+    for NAME_SETTLE_S, or once it asks something in its pane that is hers to answer. `took`: mates
+    has just answered the resume dialog. At `end`: what there is by then, or None."""
+    was, since, rec, pressed = None, 0, None, time.time() if took else None
     while time.time() < end:
         rec = next((x for x in live() if x["cwd"] == str(path) and x.get("name")), None)
         if rec and rec.get("status") == "waiting":
-            return rec, True
-        now = (rec["pid"], rec.get("sessionId"), rec["name"]) if rec else None
+            if pressed is None:
+                if not _take_summary(rec):
+                    return rec, True, False
+                pressed = time.time()
+            elif time.time() - pressed >= PRESSED_S:  # another question came
+                return rec, True, True
+        now = (rec["pid"], rec.get("sessionId"), rec["name"], rec.get("status") == "waiting") \
+            if rec else None
         if now != was:
             was, since = now, time.time()
-        elif rec and time.time() - since >= NAME_SETTLE_S \
+        elif rec and not now[-1] and time.time() - since >= NAME_SETTLE_S \
                 and Path(rec.get("messagingSocketPath") or "/nowhere").is_socket():
-            return rec, True
+            return rec, True, pressed is not None
         time.sleep(1)
-    return rec, False
+    return rec, False, pressed is not None
 
 
 def start(path, tab):
-    """Start the chat of `path` in a new window of the tmux session `tab`: (the window's number, its
-    record once it is up, whether it takes messages), see _settled."""
+    """Start the chat of `path` in a new window of the tmux session `tab`: (the window's number,
+    then what _settled says of the chat)."""
     r = layout._tmux("new-window", "-d", "-P", "-F", "#{window_index}",
                      "-t", f"={tab}:", "-c", str(path), CHAT_CMD)
     if r.returncode != 0:
@@ -378,28 +432,36 @@ def start(path, tab):
 
 def open_(args):
     """Start the chat of one folder in a new tmux window (its last conversation comes back) and wait
-    until it can be messaged, under the name it keeps."""
+    until it can be messaged, under the name it keeps. A chat that already runs is only helped past
+    the resume dialog, when its tab is not on screen."""
     p = cli._parser("open", "mates open <folder in ~/src>")
     p.add_argument("folder")
     path = _resolve(p.parse_args(args).folder)
     here = next((r for r in live() if r["cwd"] == str(path)), None)
-    if here:
+    if here and not (here.get("status") == "waiting" and not _on_screen(here)
+                     and _take_summary(here)):
         cli.die(f"{path.name} already has a chat, {here.get('name')!r} (pid {here['pid']}): "
                 "message that one")
-    pane = os.environ.get("TMUX_PANE") or cli.die("mates open runs inside a tmux pane")
-    r = layout._tmux("display", "-p", "-t", pane, "#{session_name}")
-    if r.returncode != 0 or not r.stdout.strip():
-        cli.die(f"cannot find this pane's tmux session: {r.stderr.strip()}", 3)
-    window, rec, up = start(path, r.stdout.strip())
-    if rec:
-        print(f"mates: opened {_line(str(rec['name']), 60)!r} (pid {rec['pid']}) in {path}, "
-              f"tmux window {window}")
-        if up and rec.get("status") != "waiting":
-            return 0
-        print(f"mates: but it is {_state(rec, time.time())}" if up else
-              f"mates: but it takes no messages after {OPEN_WAIT_S} s: see mates chats before you "
-              "write to it, as its name may still change")
+    if here:
+        where, (rec, up, took) = "", _settled(path, time.time() + OPEN_WAIT_S, took=True)
+    else:
+        pane = os.environ.get("TMUX_PANE") or cli.die("mates open runs inside a tmux pane")
+        r = layout._tmux("display", "-p", "-t", pane, "#{session_name}")
+        if r.returncode != 0 or not r.stdout.strip():
+            cli.die(f"cannot find this pane's tmux session: {r.stderr.strip()}", 3)
+        window, rec, up, took = start(path, r.stdout.strip())
+        where = f", tmux window {window}"
+    if not rec:
+        print(f"mates: no chat answered in {path}{where} in {OPEN_WAIT_S} s: it may be asking Wai "
+              "something (whether to trust the folder)")
         return 1
-    print(f"mates: tmux window {window} is open in {path}, but no chat answered in "
-          f"{OPEN_WAIT_S} s: it may be asking Wai something (whether to trust the folder)")
+    print(f"mates: opened {_line(str(rec['name']), 60)!r} (pid {rec['pid']}) in {path}{where}")
+    if took:
+        print("mates: its talk was long and old, so it came back from its summary; the whole talk "
+              "stays in its transcript")
+    if up and rec.get("status") != "waiting":
+        return 0
+    print(f"mates: but it is {_state(rec, time.time())}" if up else
+          f"mates: but it takes no messages after {OPEN_WAIT_S} s: see mates chats before you "
+          "write to it, as its name may still change")
     return 1

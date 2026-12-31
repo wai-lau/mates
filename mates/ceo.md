@@ -142,7 +142,9 @@ start the watch.
   `mates stay <folder> --until HH:MM "<why>"`.
 - No chat running for that folder: `mates open <folder>` starts it (its last conversation comes
   back), then message it. Open one only when there is work for it, one at a time: each takes memory
-  and usage.
+  and usage. When Claude Code asks how to resume a long, old talk, mates takes the summary and says
+  so: such a chat knows only the outline, so give it the context its task needs. Also run
+  `mates open` for a chat that already stands at that question. Any other question is Wai's.
 - Work that spans projects: split it by owner, name each chat to the others where they meet, and
   settle the order yourself.
 - A question a chat asks you: answer it when the answer is a fact, a priority between projects or
