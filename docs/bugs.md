@@ -11,11 +11,6 @@ server" failed once in a `scripts/test` run started while ruff and shellcheck we
 running; six runs on their own and the next `scripts/test` passed. Likely the 1 s race
 window under CPU load. Watch for a repeat before widening the window.
 
-## 2026-11-13: `answered_by` names the loaded model, not the one that answered
-
-The audit log's `answered_by` is the model the server has loaded when the row is written
-(`tasklog.answered_by`), so it is empty after an unload and wrong after a switch.
-
 ## 2026-11-13: OpenCode loops on "no user query found in messages"; wait says idle
 
 Not seen since: Ollama's log (`serve.log`, from 11-11 on) has the error only on

@@ -1,14 +1,11 @@
 import contextlib
 import hashlib
-import http.client
-import json
 import os
 import sqlite3
 import stat
 import subprocess
 import sys
 import time
-import urllib.request
 import uuid
 from pathlib import Path
 
@@ -129,39 +126,20 @@ def _clear_review(task):
     task.update(checked_tree=None, check_cmd=None, diffed_tree=None, flags=[])
 
 
-def answered_by():
-    """[<model>] that the Ollama server `qwen host` names has loaded now ([] if none),
-    or None when there is no server."""
-    try:
-        r = subprocess.run([cli.session._qwen(), "host"], capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    host = r.stdout.strip()
-    if r.returncode != 0 or not host:
-        return None
-    try:
-        with urllib.request.urlopen(f"http://{host}/api/ps", timeout=5) as resp:
-            models = json.load(resp).get("models") or []
-        name = models[0].get("name") or models[0].get("model") if models else None
-    except (OSError, ValueError, AttributeError, http.client.HTTPException):
-        return None
-    return [name] if name else []
-
-
 def _costs(root, entry, t):
     """The cost fields of the attempt on entry's task `t` that just finished."""
     now = time.time()
-    tokens = compactions = last = stalled = None
+    tokens = compactions = last = stalled = models = None
     try:  # every session in the worktree: a pane restart or a lost session id still counts
         db = cli.session.opencode_db(root)
         tokens, compactions, last = cli.session.opencode_usage(entry["worktree"], db, t["attempt_ts"])
         stalled = cli.session.opencode_stalls(entry["worktree"], db, t["attempt_ts"])  # hung streams, timeouts
+        models = cli.session.opencode_models(entry["worktree"], db, t["attempt_ts"])
     except (OSError, subprocess.CalledProcessError, sqlite3.Error) as e:
         print(f"mates: cannot read Qwen's tokens: {e}", file=sys.stderr)
     # finish: Qwen's last reply in this attempt; with none (Wai's own work), now
     rec = {"worker_wall_s": round(max(0.0, (last or now) - t["attempt_ts"]), 1), "worker_stalled_s": stalled,
-           "worker_tokens": tokens,
-           "compactions": compactions, "answered_by": answered_by()}
+           "worker_tokens": tokens, "compactions": compactions, "answered_by": models}
     state = cli.session.load(root) or {}
     # the lead's work on this attempt: since the send (lead_since is set there), split by kind
     rec.update(cli.session.lead_cost_fields(cli.session.transcript_path(root, state), entry["n"],

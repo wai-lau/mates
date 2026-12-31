@@ -245,6 +245,28 @@ def opencode_usage(worktree, db, since):
     return tokens, compactions, last
 
 
+def opencode_models(worktree, db, since):
+    """The sorted, distinct model names of the assistant messages `opencode_usage` counts: the
+    same worktree, the same top-level sessions, the same `since` (epoch s). A message whose
+    `modelID` is missing, not a string, or empty names no model. [] with none or no database;
+    an unreadable database raises, as in `opencode_usage`."""
+    if not Path(db).exists():
+        return []
+    with _ro(db) as con:  # a failure is sqlite3.Error: the callers say what they do about it
+        rows = con.execute("SELECT m.data FROM session s JOIN message m ON m.session_id = s.id "
+                           "WHERE s.directory = ? AND s.parent_id IS NULL AND m.time_created >= ?",
+                           (str(worktree), int(since * 1000))).fetchall()
+    models = set()
+    for (raw,) in rows:
+        data = _data(raw)
+        if data is None or data.get("role") != "assistant":
+            continue
+        name = data.get("modelID")
+        if isinstance(name, str) and name.strip():
+            models.add(name)
+    return sorted(models)
+
+
 STALL_GAP_S = 600  # a silence longer than this is a stall: a streaming reply writes far more often
 
 

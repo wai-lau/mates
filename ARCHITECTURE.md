@@ -1355,7 +1355,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `worker_tokens` (follower close) | a `claude-subagent` row closing a `started` one: the follower's number, or `"unmeasured"` |
 | `tokens_before` (follower close) | on a resumed run: the number at the close before it; the difference is what the run added |
 | `model` (follower) | a `claude-subagent` start's `--model` (required); its close's `--model`, or the start's when none is given |
-| `answered_by` | the model the server had loaded at log time (`tasklog.py:answered_by`) |
+| `answered_by` | the sorted, distinct `modelID` of the attempt's assistant messages (`session.py:opencode_models`); null when the database cannot be read |
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
 
 Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`, `pane` (an `event`:

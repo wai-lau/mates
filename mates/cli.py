@@ -393,7 +393,6 @@ _snapshot_commit = tasklog._snapshot_commit
 _reset_worktree = tasklog._reset_worktree
 _task = tasklog._task
 _clear_review = tasklog._clear_review
-answered_by = tasklog.answered_by
 _costs = tasklog._costs
 log_attempt, own_flags = tasklog.log_attempt, tasklog.own_flags
 MAX_ATTEMPTS = tasklog.MAX_ATTEMPTS

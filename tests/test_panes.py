@@ -254,67 +254,45 @@ def test_lead_tokens_counts_only_this_pane(tmp_path):
 
 
 def test_log_line_has_cost_fields(m):
-    import http.server
-    import threading
-
-    class PS(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": "qwen-x:latest", "model": "qwen-x:latest"}]}).encode()
-            self.send_response(200 if self.path == "/api/ps" else 404)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *a):
-            pass
-
-    srv = http.server.HTTPServer(("127.0.0.1", 0), PS)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    try:
-        (m.t / "host").write_text(f"127.0.0.1:{srv.server_address[1]}\n")
-        now = time.time()
-        d = session.PROJECTS_DIR / m.key
-        d.mkdir(parents=True)
-        m.on_enter_creates_session("ses_1")
-        m.send()
-        t0 = m.task()["attempt_ts"]
-        assert m.state()["qwens"][0]["lead_since"] == pytest.approx(t0, abs=1)  # the window opens at the send
-        (d / "lead-sid.jsonl").write_text("".join(json.dumps(x) + "\n" for x in [
-            {"type": "custom-title", "customTitle": "mates repo"},
-            _asst(t0 - 100, "m0", "mates wait 1", _usage(5000, 0, 5000, 0)),  # before the send: not this attempt
-            _asst(t0 + 1, "m1", "mates send 1 --reason r 'fix a.txt'", _usage(10, 100, 5, 1000)),
-            _asst(t0 + 2, "m2", "mates diff 2", _usage(999, 0, 0, 0)),
-            _asst(t0 + 3, "m3", "mates check 1 -- true", _usage(1, 2, 3, 40))]))
-        m.msg("ses_1", "assistant", t0 - 50, completed_s=t0 - 49, finish="stop", tokens=(1000, 1000))  # earlier
-        m.msg("ses_1", "user", t0 + 0.5)
-        m.msg("ses_1", "assistant", t0 + 1, completed_s=t0 + 3, finish="tool-calls", tokens=(100, 20))
-        m.msg("ses_1", "assistant", t0 + 4, completed_s=t0 + 6, finish="stop", tokens=(50, 5))
-        _checked_and_diffed(m)
-        assert m.run("merge", 1)[0] == 0
-        (rec,) = m.log()
-        assert rec["worker_tokens"] == 175
-        assert rec["worker_wall_s"] == pytest.approx(6.0, abs=0.11)
-        assert rec["answered_by"] == ["qwen-x:latest"]
-        assert (rec["lead_tokens"], rec["lead_cache_read"]) == (115 + 6, 1040)
-        assert (rec["lead_input"], rec["lead_cache_write"], rec["lead_output"]) == (11, 102, 8)
-        assert rec["lead_tokens"] == rec["lead_input"] + rec["lead_cache_write"] + rec["lead_output"]
-        assert (rec["pane"], rec["questions"], rec["tree"], rec["full_diff_read"]) == (1, [], rec["tree"], True)
-        assert m.state()["qwens"][0]["lead_since"] >= now
-        # no server: answered_by is null; the lead's earlier commands were counted already
-        (m.t / "host").unlink()
-        m.on_enter_creates_session("ses_2")  # the next task's session: ses_1's tokens are not counted again
-        m.send("next")
-        st = m.state()  # the next attempt starts after the first one's (fake, future-dated) replies
-        st["qwens"][0]["task"]["attempt_ts"] = t0 + 10
-        st["qwens"][0]["lead_since"] = t0 + 10
-        session.save(str(m.root), st)
-        assert m.run("discard", 1, "--share", "0")[0] == 0
-        rec2 = m.log()[-1]
-        assert rec2["answered_by"] is None and (rec2["lead_tokens"], rec2["lead_cache_read"]) == (0, 0)
-        assert rec2["worker_tokens"] == 0 and rec2["outcome"] == "escalated"
-    finally:
-        srv.shutdown()
-        srv.server_close()
+    now = time.time()
+    d = session.PROJECTS_DIR / m.key
+    d.mkdir(parents=True)
+    m.on_enter_creates_session("ses_1")
+    m.send()
+    t0 = m.task()["attempt_ts"]
+    assert m.state()["qwens"][0]["lead_since"] == pytest.approx(t0, abs=1)  # the window opens at the send
+    (d / "lead-sid.jsonl").write_text("".join(json.dumps(x) + "\n" for x in [
+        {"type": "custom-title", "customTitle": "mates repo"},
+        _asst(t0 - 100, "m0", "mates wait 1", _usage(5000, 0, 5000, 0)),  # before the send: not this attempt
+        _asst(t0 + 1, "m1", "mates send 1 --reason r 'fix a.txt'", _usage(10, 100, 5, 1000)),
+        _asst(t0 + 2, "m2", "mates diff 2", _usage(999, 0, 0, 0)),
+        _asst(t0 + 3, "m3", "mates check 1 -- true", _usage(1, 2, 3, 40))]))
+    m.msg("ses_1", "assistant", t0 - 50, completed_s=t0 - 49, finish="stop", tokens=(1000, 1000))  # earlier
+    m.msg("ses_1", "user", t0 + 0.5)
+    m.msg("ses_1", "assistant", t0 + 1, completed_s=t0 + 3, finish="tool-calls", tokens=(100, 20))
+    m.msg("ses_1", "assistant", t0 + 4, completed_s=t0 + 6, finish="stop", tokens=(50, 5))
+    _checked_and_diffed(m)
+    assert m.run("merge", 1)[0] == 0
+    (rec,) = m.log()
+    assert rec["worker_tokens"] == 175
+    assert rec["worker_wall_s"] == pytest.approx(6.0, abs=0.11)
+    assert rec["answered_by"] == []  # these replies name no model
+    assert (rec["lead_tokens"], rec["lead_cache_read"]) == (115 + 6, 1040)
+    assert (rec["lead_input"], rec["lead_cache_write"], rec["lead_output"]) == (11, 102, 8)
+    assert rec["lead_tokens"] == rec["lead_input"] + rec["lead_cache_write"] + rec["lead_output"]
+    assert (rec["pane"], rec["questions"], rec["tree"], rec["full_diff_read"]) == (1, [], rec["tree"], True)
+    assert m.state()["qwens"][0]["lead_since"] >= now
+    # the lead's earlier commands were counted already
+    m.on_enter_creates_session("ses_2")  # the next task's session: ses_1's tokens are not counted again
+    m.send("next")
+    st = m.state()  # the next attempt starts after the first one's (fake, future-dated) replies
+    st["qwens"][0]["task"]["attempt_ts"] = t0 + 10
+    st["qwens"][0]["lead_since"] = t0 + 10
+    session.save(str(m.root), st)
+    assert m.run("discard", 1, "--share", "0")[0] == 0
+    rec2 = m.log()[-1]
+    assert rec2["answered_by"] == [] and (rec2["lead_tokens"], rec2["lead_cache_read"]) == (0, 0)
+    assert rec2["worker_tokens"] == 0 and rec2["outcome"] == "escalated"
 
 
 # --- `mates add` evens out the Qwen panes (owner rule, 2026-11-16: split the Qwen panes horizontally, not
