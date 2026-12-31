@@ -187,6 +187,22 @@ def test_one_watcher_on_the_machine_looks_at_the_card_and_the_idle_chats(m, monk
     assert m.run("reap", "--watch")[0] == 0 and looks
 
 
+@pytest.mark.parametrize("does, event", [
+    ("refit_if_squeezed", "refit"), ("unload_if_windows_short", "windows-unload")])
+def test_the_watcher_logs_each_unload(m, monkeypatch, does, event):
+    """A refit left no trace: on 2026-12-31 a loaded model was gone and nothing said why."""
+    noted = []
+    monkeypatch.setattr(cli.loadguard, "note_unload", lambda: noted.append(1))
+    monkeypatch.setattr(cli.loadguard, "refit_if_squeezed", lambda: None)
+    monkeypatch.setattr(cli.loadguard, does, lambda *a: "down to 350 MiB")
+    m.lead_pane()
+    _count_reap_cycles(m, monkeypatch)
+    assert m.run("reap", "--watch")[0] == 0
+    row = m.log()[-1]
+    assert (row["event"], row["reason"]) == (event, "down to 350 MiB")
+    assert bool(noted) is (event == "windows-unload")  # only that one holds Qwen off afterwards
+
+
 def test_merge_restarts_the_idle_clock(m):
     m.send()
     _checked_and_diffed(m)
@@ -306,17 +322,16 @@ def test_a_watcher_run_in_process_never_replaces_itself(tmp_path, monkeypatch):
     assert execs == []
 
 
-def test_a_windows_unload_row_names_the_pane_in_use(m, monkeypatch, tmp_path):
+def test_a_windows_unload_row_names_the_pane_in_use(m):
     import reaper
-    monkeypatch.setattr(cli.loadguard, "UNLOADED", tmp_path / "u.json")
     st = m.state()
     st["qwens"][0]["chat_ts"] = time.time() - 60
     session.save(str(m.root), st)
-    reaper._log_windows_unload("/elsewhere", "Windows had under 4096 MB free for 5 minutes")
+    reaper._log_unload("/elsewhere", "windows-unload", "Windows short of memory",
+                       "Windows had under 4096 MB free for 5 minutes")
     row = m.log()[-1]
     assert row["repo"] == str(m.root) and row["pane"] == 1 and row["cut_off"] is False
     assert row["panes_in_use"] == [f"{m.root.name}:1"]
-    assert cli.loadguard.recent_unload() == 0
 
 
 def test_the_unload_row_skips_the_hand_entry_and_names_the_newest_pane(m, monkeypatch, tmp_path):

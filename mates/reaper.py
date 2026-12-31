@@ -69,10 +69,10 @@ def reap(args):
                 end = time.time() + cli.REAP_POLL_S
                 while time.time() < end:  # the refit needs a gap between requests: look often
                     if _holds(card) and (note := cli.loadguard.refit_if_squeezed()):
-                        print(f"mates: {note}", file=sys.stderr)
+                        _log_unload(root, "refit", "the display card is full", note)
                     if _holds(card) and (note := cli.loadguard.unload_if_windows_short(short)):
-                        print(f"mates: {note}", file=sys.stderr)
-                        _log_windows_unload(root, note)
+                        cli.loadguard.note_unload()
+                        _log_unload(root, "windows-unload", "Windows short of memory", note)
                     if _holds(card) and (names := shrink.tick(idle, time.time())):
                         print(f"mates: shortened idle chats: {', '.join(names)}", file=sys.stderr)
                     if _holds(card):
@@ -158,15 +158,15 @@ def _panes_in_use():
     return [(r, n) for _, r, n in sorted(used, key=lambda u: -u[0])]
 
 
-def _log_windows_unload(root, note):
-    """One row per unload, logged under the repo whose pane was in use (the watcher's own repo
-    when none was). It happens only between replies, so no reply is cut off."""
-    cli.loadguard.note_unload()
+def _log_unload(root, event, why, note):
+    """One row per unload the watcher made (what it prints goes nowhere), under the repo whose
+    pane was in use (the watcher's own when none was). It happens only between replies, so no
+    reply is cut off."""
     used = _panes_in_use()
     logrec.write(cli.LOG, {"repo": used[0][0] if used else str(root),
                            "task_id": uuid.uuid4().hex[:12],
-                           "summary": "unloaded the model: Windows short of memory",
-                           "event": "windows-unload", "route": "pane", "reason": note,
+                           "summary": f"unloaded the model: {why}",
+                           "event": event, "route": "pane", "reason": note,
                            "outcome": "closed", "pane": used[0][1] if len(used) == 1 else None,
                            "panes_in_use": [f"{os.path.basename(r)}:{n}" for r, n in used],
                            "cut_off": False})

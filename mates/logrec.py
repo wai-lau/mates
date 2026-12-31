@@ -33,7 +33,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "resumes",  # a follower start: the start row of the run it resumes (log-route --resumes)
           "pieces",  # a chat-result row: the pieces the chat finished (also checked, qwen_share)
           "tokens_why",  # a follower close with no token count: why there is none
-          "panes_in_use", "cut_off",  # a windows-unload row: the panes it affected; a reply cut off
+          "panes_in_use", "cut_off",  # an unload's row: the panes it met; a reply cut off
           "reply_s",  # an interrupt row: seconds since the lead's last message to the pane
           "repos",  # a restart row: every repo whose mates has started since that boot
           "back_to_back",  # true: 0 lead tokens, as the row under 30 s before took the window
@@ -42,7 +42,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "boxes",  # the ids of the cloud boxes the row rests on (log-route --boxes, boxends.py)
           "why")  # the routing reason from a short list (panes.py:WHY)
 PILOT_FIELDS = ("arm", "full_diff_read", "lead_cache_read", "detail", "commit", "tree")
-AUTO_EVENTS = {"restart", "idle-close", "windows-unload"}  # mates' own rows, not the lead's work
+AUTO_EVENTS = {"restart", "idle-close", "windows-unload", "refit"}  # mates' own, not the lead's
 REQUIRED = ("repo", "task_id", "summary", "route", "reason", "outcome")
 # runtime: a `mates runtime` build; pane: a pane event (idle close); parallel: toggle `mates parallel on|off`
 ROUTES = {"qwen", "claude-subagent", "claude-self", "runtime", "pane", "parallel"}

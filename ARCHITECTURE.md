@@ -663,7 +663,8 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   (`LLAMA_ARG_FIT_TARGET=1536,4096`), and a 60-minute keep-alive. The fit is fixed at load, so
   when the display card later drops under 400 MB free and no request is being answered, even
   in the middle of a task, mates unloads the model and the next load refits
-  (`loadguard.refit_if_squeezed`, from the idle-pane watcher and `mates send`). When Qwen's
+  (`loadguard.refit_if_squeezed`, from the idle-pane watcher, which logs a `refit` row, and
+  `mates send`). When Qwen's
   work ends and no pane in any repo has a task, mates unloads it too
   (`cli.py:unload_if_idle`). An executable `$STATE/before-unload` runs once in place of that
   unload and does it itself (`loadguard.end_of_work`): for a measurement that is not worth a load
@@ -1358,76 +1359,74 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
 
 Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`, `pane` (an `event`:
-`idle-close`, `windows-unload`, `despite-load`, `interrupt`, `chat`, `chat-result`, `restart`: the
-machine booted at `ts`, one row per boot, whose `repos` names every repo where mates has started
-since, `boots.py`; the retro's stretches with no rows name it), and `claude-self` or
-`claude-subagent` from `mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model
-NAME] [--worker-tokens N | --tokens-why "<reason>"] [--for TASK_ID] [--share P] [--resumes ID]
-[--checked "<check>"] [--why W]`. A log-route line adds `model` (the follower's model),
-`worker_tokens` (the follower's own tokens, from its completion notice) and `for_task` (the Qwen
-task a takeover finishes, or the `started` row this one closes) when given. A follower's close (a
-`claude-subagent` row whose `--for` names a `started` row) always carries `worker_tokens`: without
-`--worker-tokens` it is logged as `"unmeasured"` with a stderr line asking for the number from the
-follower's completion notice, and so is `--worker-tokens 0` on accepted work (a follower that
-failed or was withdrawn may never have run: its 0 stands). `--tokens-why` says why there is no
-count, kept as `tokens_why`, in place of the warning. A follower's start must give `--model`,
-recorded as `model`; its close without `--model` copies the start's, and one whose `--model`
-differs from the start's warns on stderr, naming both. An accepted `claude-subagent` close without
-`--checked` (the check the lead ran itself, recorded as `checked`), or any close of that route
-without it whose summary says "claims" or "claimed", warns on stderr and is still logged. So does
-an accepted `claude-self` row without `--checked`, unless its `--why` is `look-only`; `--checked
-"none: <why>"` says nothing could be checked. Three more lines on stderr, the row logged all the
-same (`logwarn.py`): an accepted row that says its work was dropped or a check is pending
-(`warn_unfinished`); `--why owner-rule` in a repo not marked as using no Qwen
-(`explain_owner_rule`); new work of the lead's own while Claude comes first and follower slots are
-free, unless its reason speaks of followers (`warn_kept_from_followers`). A follower's start is
-refused, with nothing logged, when no slot is free (`panes.py:_refuse_follower_start`:
-`usage.py:closed_why` of `follower_slots`, so followers off, day 1, a full window, or every slot
-taken by open starts in any repo; for work the chat chose itself also a slot kept for a chat
-that comes first: [The Envoy](#the-envoy)); the message names why
-and says to give the work to Qwen or do it itself. Every log-route line adds the lead's cost
+`idle-close`, `windows-unload`, `refit`, `despite-load`, `interrupt`, `chat`, `chat-result`,
+`restart`: the machine booted at `ts`, one row per boot, whose `repos` names every repo where mates
+has started since, `boots.py`; the retro's stretches with no rows name it), and `claude-self` or
+`claude-subagent` from `mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model NAME]
+[--worker-tokens N | --tokens-why "<reason>"] [--for TASK_ID] [--share P] [--resumes ID] [--checked
+"<check>"] [--why W]`. A log-route line adds `model` (the follower's model), `worker_tokens` (the
+follower's own tokens, from its completion notice) and `for_task` (the Qwen task a takeover
+finishes, or the `started` row this one closes) when given. A follower's close (a `claude-subagent`
+row whose `--for` names a `started` row) always carries `worker_tokens`: without `--worker-tokens`
+it is logged as `"unmeasured"` with a stderr line asking for the number from the follower's
+completion notice, and so is `--worker-tokens 0` on accepted work (a follower that failed or was
+withdrawn may never have run: its 0 stands). `--tokens-why` says why there is no count, kept as
+`tokens_why`, in place of the warning. A follower's start must give `--model`, recorded as `model`;
+its close without `--model` copies the start's, and one whose `--model` differs from the start's
+warns on stderr, naming both. An accepted `claude-subagent` close without `--checked` (the check
+the lead ran itself, recorded as `checked`), or any close of that route without it whose summary
+says "claims" or "claimed", warns on stderr and is still logged. So does an accepted `claude-self`
+row without `--checked`, unless its `--why` is `look-only`; `--checked "none: <why>"` says nothing
+could be checked. Three more lines on stderr, the row logged all the same (`logwarn.py`): an
+accepted row that says its work was dropped or a check is pending (`warn_unfinished`); `--why
+owner-rule` in a repo not marked as using no Qwen (`explain_owner_rule`); new work of the lead's
+own while Claude comes first and follower slots are free, unless its reason speaks of followers
+(`warn_kept_from_followers`). A follower's start is refused, with nothing logged, when no slot is
+free (`panes.py:_refuse_follower_start`: `usage.py:closed_why` of `follower_slots`, so followers
+off, day 1, a full window, or every slot taken by open starts in any repo; for work the chat chose
+itself also a slot kept for a chat that comes first: [The Envoy](#the-envoy)); the message names
+why and says to give the work to Qwen or do it itself. Every log-route line adds the lead's cost
 fields counted over every assistant message since this repo's last log line that measured the
 lead's tokens (`logrec.py:last_ts`: `lead_tokens` is a number, 0 included), or since the session
 began when there is none. Lines that measure none (a chat, its result, an interrupt, a Qwen start,
-an `unmeasured` line) are passed over, so the tokens before them reach the next line that
-measures. The transcript is this lead's own session, named by `CLAUDE_CODE_SESSION_ID`
+an `unmeasured` line) are passed over, so the tokens before them reach the next line that measures.
+The transcript is this lead's own session, named by `CLAUDE_CODE_SESSION_ID`
 (`panes.py:lead_transcript`), else the title lookup. `lead_measure` says which window was used:
-`since the previous row`, `since the session began`, or `unmeasured` (no transcript found; the
-cost fields are then null). A `claude-self` or `claude-subagent` row whose window spans over an
-hour (`LONG_WINDOW_S`) gets a warning to log the work in between first, so one small task does not
-carry hours of unlogged work (not a follower's close measured from its own start); the row records
-that the warning fired as `long_window: true` (absent otherwise). A takeover's window starts
-before its Qwen task's closing line, since the lead fixes Qwen's diff before it discards. That
-window can include tokens a Qwen row already counted, so compare rows, do not sum them. A
-`claude-subagent` or `claude-self` line also records `followers`: the `mates followers` switch
-(`on`, `off` or `endgame`), the usage day (1-7), whether Claude-first was in force
-(`claude_first`) and how far usage was under the pace line (`under_pace`, % of the week) when it
-was logged. A follower logs `--outcome started` at launch and its close names that row with
-`--for`; while a started row is open, a same-route line without `--for` is refused, so no follower
-is counted twice. A start is closed once: a second close is refused (`followerlog.py`). A count
-that comes later goes into the close row with `mates log-tokens ID N`; that, a fix after a merge
-and a repo added to a restart row are the only changes made to a logged row (`logrec.py:amend`,
-under the lock every append takes). A resumed run logs its own start with `--resumes ID` (field
-`resumes`), so it holds a slot; with nothing logged since that run closed, a reminder asks for the
-lead's rework. A close whose summary shares no word with its start's warns that it may name the
-wrong row. A takeover `--for` an escalated Qwen task prints a pointer to `discard --fixed`. A fix
-made after the merge is logged `--for <task id> --share P` and changes the merged row to
-`accepted-with-fixes` with that share (`takeover.py`); without `--share` it is refused, and so is
-a `claude-self` row within 60 s of a merge that says neither `--for <id>` nor `--for none`. Two
-more stderr checks, neither of which refuses the row: a row whose summary equals this repo's
-previous row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint listing
-the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`, `few-line`, `design`,
-`claude-first` (the Claude-first rule while Claude usage is plentiful), `owner-rule` (Wai allows no
-Qwen for that repo or work), `ops` (a release, a service step, noting an answer of
-hers), and is recorded as `why`; the free-text reason stays.
-`claude-first` on new work while Claude does not come first in that
-repo is refused, with the reasons that fit (`logwarn.py:refuse_claude_first`); a row for finished
-work passes when Claude came first at the row before it. `mates log` ends with one line listing
-the follower `started` rows of every repo that no later row closes, each as its repo and id
-("warrz 6710e3362ea9"), with no age limit (only `mates followers` keeps the 24 hour window), so a
-lead can close a dropped one. A row logged under 30 s after the previous one warns to log each
-task when it ends; when its lead tokens come out 0 or unmeasured, the warning says the previous
-row took the whole window. `mates log` skips lines that are not JSON objects.
+`since the previous row`, `since the session began`, or `unmeasured` (no transcript found; the cost
+fields are then null). A `claude-self` or `claude-subagent` row whose window spans over an hour
+(`LONG_WINDOW_S`) gets a warning to log the work in between first, so one small task does not carry
+hours of unlogged work (not a follower's close measured from its own start); the row records that
+the warning fired as `long_window: true` (absent otherwise). A takeover's window starts before its
+Qwen task's closing line, since the lead fixes Qwen's diff before it discards. That window can
+include tokens a Qwen row already counted, so compare rows, do not sum them. A `claude-subagent` or
+`claude-self` line also records `followers`: the `mates followers` switch (`on`, `off` or
+`endgame`), the usage day (1-7), whether Claude-first was in force (`claude_first`) and how far
+usage was under the pace line (`under_pace`, % of the week) when it was logged. A follower logs
+`--outcome started` at launch and its close names that row with `--for`; while a started row is
+open, a same-route line without `--for` is refused, so no follower is counted twice. A start is
+closed once: a second close is refused (`followerlog.py`). A count that comes later goes into the
+close row with `mates log-tokens ID N`; that, a fix after a merge and a repo added to a restart row
+are the only changes made to a logged row (`logrec.py:amend`, under the lock every append takes). A
+resumed run logs its own start with `--resumes ID` (field `resumes`), so it holds a slot; with
+nothing logged since that run closed, a reminder asks for the lead's rework. A close whose summary
+shares no word with its start's warns that it may name the wrong row. A takeover `--for` an
+escalated Qwen task prints a pointer to `discard --fixed`. A fix made after the merge is logged
+`--for <task id> --share P` and changes the merged row to `accepted-with-fixes` with that share
+(`takeover.py`); without `--share` it is refused, and so is a `claude-self` row within 60 s of a
+merge that says neither `--for <id>` nor `--for none`. Two more stderr checks, neither of which
+refuses the row: a row whose summary equals this repo's previous row's warns; a `claude-self` or
+`claude-subagent` row without `--why` gets a hint listing the choices. `--why` is one of `visual`,
+`no-check`, `look-only`, `load`, `few-line`, `design`, `claude-first` (the Claude-first rule while
+Claude usage is plentiful), `owner-rule` (Wai allows no Qwen for that repo or work), `ops` (a
+release, a service step, noting an answer of hers), and is recorded as `why`; the free-text reason
+stays. `claude-first` on new work while Claude does not come first in that repo is refused, with
+the reasons that fit (`logwarn.py:refuse_claude_first`); a row for finished work passes when Claude
+came first at the row before it. `mates log` ends with one line listing the follower `started` rows
+of every repo that no later row closes, each as its repo and id ("warrz 6710e3362ea9"), with no age
+limit (only `mates followers` keeps the 24 hour window), so a lead can close a dropped one. A row
+logged under 30 s after the previous one warns to log each task when it ends; when its lead tokens
+come out 0 or unmeasured, the warning says the previous row took the whole window. `mates log`
+skips lines that are not JSON objects.
 
 A lead that writes a lot and logs nothing is reminded: `launch` puts a `UserPromptSubmit` hook in
 the `--settings` of every lead it starts (`logremind.py:settings`; not of The Envoy or a chat that
