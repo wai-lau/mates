@@ -273,7 +273,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Room for Qwen | `mates/loadguard.py`, `mates/roomguard.py` | whether a load fits now, `--despite-load`, `--wait-room`, unloading the model |
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
-| Cloud boxes | `mates/cloud.py` | `mates cloud`: starts and lists them |
+| Cloud boxes | `mates/cloud.py`, `mates/boxends.py` | `mates cloud`: starts and lists them; how each ended, which log row used it |
 | Finished worktrees | `mates/worktrees.py` | `mates worktrees`: names them, or removes them |
 | The Envoy | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
 | Idle chats | `mates/shrink.py`, `autoclose.py` | shortening a big one, closing its tab after some hours |
@@ -489,7 +489,12 @@ there (`ceo.py:refuse`).
   answer), or where only another remote than origin holds the commit, the box starts in mates' own
   repo and clones the other one itself, when that is public. Claude goes on when it has not named
   the box in 100 s: its words go to a file in `~/.claude/mates/cloud/`, and `mates cloud` reads the
-  name there later. No file says whether a box is idle: Claude's ListAgents tool does. The
+  name there later. No file says whether a box is idle: Claude's ListAgents tool does. `--label`
+  names what one box alone tests; without it the list shows the first part of the brief that differs
+  from the other boxes'. How a box ended (`boxends.py`) is read from what is here already: every
+  brief asks for a last commit and a last report line `Mates-Box: <key> done` or `failed`, and the
+  chat's own transcript holds what `list_events` showed of it. `mates log-route --boxes` names the
+  boxes a row rests on; it warns when one of them has no end on hand. The
   rule is in `lead.md`, and `mates followers` names the command, so that chats started earlier hear
   of it too. Measured 2026-12-27: mates' own suite took 68 s there.
 - **A chat's own turns, CPU, memory, long runs**: by message only: The Envoy asks
@@ -1403,7 +1408,8 @@ more stderr checks, neither of which refuses the row: a row whose summary equals
 previous row's warns; a `claude-self` or `claude-subagent` row without `--why` gets a hint listing
 the choices. `--why` is one of `visual`, `no-check`, `look-only`, `load`, `few-line`, `design`,
 `claude-first` (the Claude-first rule while Claude usage is plentiful), `owner-rule` (Wai allows no
-Qwen for that repo or work) and is recorded as `why`; the free-text reason stays.
+Qwen for that repo or work), `ops` (a release, a service step, noting an answer of
+hers), and is recorded as `why`; the free-text reason stays.
 `claude-first` on new work while Claude does not come first in that
 repo is refused, with the reasons that fit (`logwarn.py:refuse_claude_first`); a row for finished
 work passes when Claude came first at the row before it. `mates log` ends with one line listing
@@ -1623,8 +1629,9 @@ For each day, `retro.py:_prompt` builds the prompt from:
 - the stretches of over 4 hours in which a lead logged nothing though it worked, each with its
   active minutes, the tokens it wrote and when it was reminded to log (`retrogaps.py:gap_lines`;
   under 5,000 tokens is left out, and so is The Envoy, which only routes);
-- the cloud boxes started that day (`cloud.py:day_lines`), so that it can judge the rule on heavy
-  work: `mates cloud start` notes them itself, no lead has to say where a run went;
+- the cloud boxes started that day (`boxends.py:day_lines`), so that it can judge the rule on
+  heavy work: `mates cloud start` notes them itself, no lead has to say where a run went. Each line
+  has the box's label, how it ended and the log rows that rest on it;
 - where mates got in the leads' way that day: `mates feedback` lines and every refusal of a lead
   command (`feedback.py:day_rows`);
 - the briefs and answers the leads sent to Qwen that day in each logged repo,

@@ -240,6 +240,6 @@ def test_own_work_is_placed_by_the_chats_project_not_by_the_folder_it_starts_fro
 def test_the_retro_reads_which_boxes_were_started_that_day(box, capsys):
     assert _run(capsys, "cloud", "start", "run the sims")[0] == 0
     at = time.gmtime(cloud.boxes()[0]["at"])
-    (line,) = cloud.day_lines(time.strftime("%Y-%m-%d", at))
-    assert line == f"{time.strftime('%H:%M', at)} game: run the sims"
-    assert cloud.day_lines("2026-11-19") == []
+    (line,) = cloud.boxends.day_lines(time.strftime("%Y-%m-%d", at))
+    assert line == f"{time.strftime('%H:%M', at)} game: run the sims (no end seen)"
+    assert cloud.boxends.day_lines("2026-11-19") == []

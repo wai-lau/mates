@@ -81,7 +81,10 @@ hours: a few minutes of work in a long stretch is no lapse.
 from the first prompt after its chat started): a long stretch with a reminder in it was ignored.
 
 A section "Cloud boxes started" may follow: the runs that leads sent to a cloud machine that day,
-from `mates cloud start` itself. A later job sent to the same box by message is not in it.
+from `mates cloud start` itself: its label, or the part of the brief that tells it from the others,
+how it ended, and the log rows that name it (a row's `boxes`). "no end seen" means that nobody here
+has read its result or fetched its branch, not that it failed. A later job sent to the same box by
+message is not in it.
 
 `qwen_share` (when a task ends): the share, 0-100, of the task Qwen completed, each
 part weighed by difficulty (merge logs 100). Judge Qwen by it, not by the outcome alone.

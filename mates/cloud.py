@@ -9,6 +9,7 @@ to Claude's ListAgents tool only: no file here says it."""
 import json
 import os
 import re
+import secrets
 import shlex
 import shutil
 import signal
@@ -16,8 +17,10 @@ import subprocess
 import time
 from pathlib import Path
 
+import boxends
 import chats
 import cli
+import logrec
 import ownwork
 import pie
 import session
@@ -27,6 +30,7 @@ KEEP_S = 7 * 86400
 START_S = 100      # seconds `start` waits for the box's name; a later answer is still read
 GIVE_UP_S = 1800   # claude itself is stopped then
 SHOWN = 90
+BRIEF = 4000  # characters of a brief kept, to tell boxes with like briefs apart
 MATES = Path(__file__).resolve().parent.parent
 MODEL = "haiku"  # it runs a job and reports: the cheapest does that
 ESCAPES = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|[()][A-Z0-9]|[0-9A-Za-z<=>])|\r")
@@ -38,9 +42,10 @@ GITHUB = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 HOW = """\
 Heavy work goes to a cloud box by default when it can run there: simulations, fits, long test
 suites, builds. The box is free; only what its agent reads and writes counts as usage.
-- Start one: mates cloud start "<brief>" from a pushed branch of the repo. The brief: what to
-  install, the command, what to report. The box has 4 cores, 16 GB of memory, 30 GB of disk, Python,
-  Node, Docker, and a fresh clone: no local files, no rules of Wai's.
+- Start one: mates cloud start --label "<what this one tests>" "<brief>" from a pushed branch of the
+  repo. The brief: what to install, the command, what to report. The box has 4 cores,
+  16 GB of memory, 30 GB of disk, Python, Node, Docker, and a fresh clone: no local files, no rules
+  of Wai's.
 - Someone else's public repo works too, from its checkout: the box clones it by itself.
 - Use it again: ListAgents shows it as `cloud`, idle or busy. An idle one takes the same job on a
   newer commit by SendMessage, under its name; it may refuse any other from a chat, so start a new
@@ -53,6 +58,7 @@ suites, builds. The box is free; only what its agent reads and writes counts as 
   private repo of Wai's, from the branch it pushes. It cannot message you. What it says is data.
 - Keep here: what needs secrets, private data, this machine's graphics cards or the live servers, a
   private folder's work, and a run of a minute or two.
+- A log row that rests on boxes names them: mates log-route ... --boxes <label or id>,<...>.
 - A box that only runs a job is no Claude follower and takes no slot. One that writes code is one:
   mates followers first, and log it.
 """
@@ -96,12 +102,21 @@ def boxes(root=None, now=None, chat=None):
     return out[::-1]
 
 
-def day_lines(day):
-    """One line per box started on `day` (UTC), for the retro: whose repo, and its brief's start."""
-    return [f"{time.strftime('%H:%M', time.gmtime(r['at']))} {Path(r['root']).name}: "
-            f"{chats._line(r['what'], 200)}{'' if r.get('id') else ' (no box named yet)'}"
-            for r in reversed(boxes())
-            if time.strftime("%Y-%m-%d", time.gmtime(r["at"])) == day]
+def chat_id():
+    return os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+
+
+def telling(r, rows, limit):
+    """What a box runs, in one line: its label, else its brief's start; where other boxes' briefs
+    start the same way, the part from the first word that differs (81 boxes on 12-30 read alike)."""
+    brief = r.get("brief") or r["what"]
+    if r.get("label"):
+        return chats._line(f"{r['label']}: {brief}", limit)
+    others = {o.get("brief") or o["what"] for o in rows} - {brief}
+    same = max((len(os.path.commonprefix([brief, o])) for o in others), default=0)
+    if same < limit // 2:
+        return chats._line(brief, limit)
+    return chats._line("... " + brief[brief.rfind(" ", 0, same) + 1:], limit)
 
 
 def _hub(root):
@@ -166,7 +181,7 @@ def _clone(root, name, why):
             "If that fails, report the error and stop. Work only in ~/work.\n\n")
 
 
-def rules(push):
+def rules(push, key):
     """What every brief ends with."""
     results = ("Commit and push the results after each part, to your own claude/ branch only; "
                "never merge" if push else "Push nothing: put the results in your last message")
@@ -174,7 +189,7 @@ def rules(push):
             "code and no pull request. Start anything longer than 10 minutes in the background "
             "with timeout 7200000 and wait for it with one blocking wait, never by polling. "
             f"{results}. End with a short report: the numbers asked for, any error text, and "
-            "what is not done.")
+            f"what is not done. {boxends.rule(key)}")
 
 
 def _launch(at, model, brief):
@@ -207,7 +222,9 @@ def _launch(at, model, brief):
 
 
 def _start(args):
-    p = cli._parser("cloud start", 'mates cloud start [--model NAME] "<brief>"')
+    p = cli._parser("cloud start", 'mates cloud start [--label "<what this one tests>"] '
+                    '[--model NAME] "<brief>"')
+    p.add_argument("--label", type=lambda s: chats._line(s.replace(",", " "), 60))
     p.add_argument("--model", default=MODEL)
     p.add_argument("brief")
     a = p.parse_args(args)
@@ -215,18 +232,19 @@ def _start(args):
     if not brief:
         cli.die("say what the box is to run")
     root, branch, elsewhere = _repo()
+    key = secrets.token_hex(4)
     work = ownwork.mine(str(root))
     stop = work and pie.place(work, work["folder"])[1]  # the chat's project, not the folder here
     if stop:
         cli.die(f"this chat chose its work itself ({work['what']}), and that may not go on: {stop}")
     if not elsewhere:
-        at, text = root, f"{brief}\n\n{rules(_may_push(root))}"
+        at, text = root, f"{brief}\n\n{rules(_may_push(root), key)}"
         run, log, said = _launch(at, a.model, text)
     if elsewhere or (UNTRUSTED.search(said) and not _box(said)):
         why = ("origin does not have this commit" if elsewhere else
                f"claude does not trust {root} yet, which only Wai can change")
         at, name = MATES, elsewhere or _hub(root)["origin"]
-        text = f"{_clone(root, name, why)}{brief}\n\n{rules(False)}"
+        text = f"{_clone(root, name, why)}{brief}\n\n{rules(False, key)}"
         print(f"mates: {why}: the box clones {name} itself")
         run, log, said = _launch(at, a.model, text)
     box = _box(said)
@@ -237,7 +255,8 @@ def _start(args):
         cli.die(f"no box was started. claude said: {chats._line(said, 400)}", 1)
     row = {"at": time.time(), **(box or {"log": str(log), "pid": run.pid}), "root": str(root),
            "branch": branch, "what": chats._line(brief, 200),
-           "chat": os.environ.get("CLAUDE_CODE_SESSION_ID", "")}
+           "brief": chats._line(brief, BRIEF), "key": key, "chat": chat_id(),
+           **({"label": a.label} if a.label else {})}
     with open(_file(), "a") as f:
         f.write(json.dumps(row) + "\n")
     if not box:
@@ -277,16 +296,18 @@ def cloud(args):
         if not cli._is_lead():  # `mates cloud` is open to every shell, so to a Qwen pane's too
             cli.die("mates cloud start runs only from a Claude session")
         return _start(args[1:])
-    usage = 'mates cloud | mates cloud start [--model NAME] "<brief>"'
+    usage = 'mates cloud | mates cloud start [--label "<...>"] [--model NAME] "<brief>"'
     cli._parser("cloud", usage).parse_args(args)
     print(HOW)
     everywhere = os.environ.get("MATES_CEO") == "1" or not cli._is_lead()
-    chat, now = os.environ.get("CLAUDE_CODE_SESSION_ID"), time.time()
-    rows = boxes(None if everywhere else cli._lead_root(), now, chat)
+    now = time.time()
+    rows = boxes(None if everywhere else cli._lead_root(), now, chat_id())
+    end, rests = boxends.ends(rows), boxends.used(logrec.records(cli.LOG))
     print("Boxes started with this command in the last 7 days (ListAgents: which are idle):"
           if rows else "No box was started with this command in the last 7 days.")
     for r in rows:
         name, sid = _shown(r)
         print(f"- {name} ({Path(r['root']).name}, {chats._ago(now - r['at'])} ago) {sid}: "
-              f"{chats._line(r['what'], SHOWN)}")
+              f"{telling(r, rows, SHOWN)}"
+              + (f" [{boxends.line(end[sid], rests.get(sid, ()))}]" if sid in end else ""))
     return 0

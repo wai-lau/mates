@@ -13,6 +13,7 @@ import time
 import uuid
 from pathlib import Path
 
+import boxends
 import cli
 import followerlog
 import gitsafe
@@ -333,7 +334,7 @@ from logwarn import (  # noqa: E402 (moved)
 )
 
 WHY = ("visual", "no-check", "look-only", "load", "few-line", "design", "claude-first",
-       "owner-rule")
+       "owner-rule", "ops")
 LONG_WINDOW_S = 3600  # a self row measuring more than this likely holds other, unlogged work
 
 
@@ -374,7 +375,7 @@ def log_route(args):
                                 usage='mates log-route <route> "<summary>" "<reason>" [--outcome accepted|started|...] '
                                       '[--model NAME] [--worker-tokens N] '
                                       '[--for TASK_ID [--share P]] '
-                                      '[--resumes ID] '
+                                      '[--resumes ID] [--boxes LABEL|ID,...] '
                                       '[--checked "<the check you ran>"] '
                                       f"[--why {'|'.join(WHY)}]")
     p.add_argument("route", choices=sorted(logrec.ROUTES - {"qwen", "runtime", "pane"}))  # those come from their commands
@@ -396,7 +397,9 @@ def log_route(args):
                    "row, on a follower's work (its own report is a claim) or your own")
     p.add_argument("--why", choices=WHY, help="the routing reason, from a short list "
                    "(claude-first: only while `mates followers` says Claude first; "
-                   "owner-rule: the owner allows no Qwen for this repo or this work)")
+                   "owner-rule: the owner allows no Qwen for this repo or this work; ops: a "
+                   "release, a service step, noting the owner's answer)")
+    p.add_argument("--boxes", help="the cloud boxes this row rests on: labels or ids, by comma")
     a = p.parse_args(args)
     task_id = uuid.uuid4().hex[:12]
     root = cli._lead_root()
@@ -441,6 +444,7 @@ def log_route(args):
         rec["resumes"] = a.resumes
     if a.checked:
         rec["checked"] = a.checked
+    boxends.note(a, rec, root)
     if a.worker_tokens is not None:
         rec["worker_tokens"] = a.worker_tokens
     if a.route == "claude-subagent" and a.outcome != "started" and a.for_task and any(

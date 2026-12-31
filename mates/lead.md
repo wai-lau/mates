@@ -86,7 +86,8 @@ simulation, a fit, a build or a test suite of more than a few minutes goes there
 can run there, also when this machine has room. Before you start such a run here, run `mates cloud`:
 it says how, and what stays here (secrets, private data, the graphics cards, the live servers).
 An idle box of yours takes the same job on a newer commit; it may refuse any other from a chat, so
-start a new box for that.
+start a new box for that. Give each box a `--label` that says what it alone tests, and name the
+boxes a log row rests on: `mates log-route ... --boxes <label or id>,<...>`.
 
 ## Claude followers
 
@@ -281,10 +282,13 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   `--withdrawn --cause "<why>"` when something outside Qwen ended it (CPU load, a restart, a
   change of plan): that is not a Qwen failure.
 - Work you do yourself: `mates log-route claude-self "<summary>" "<reason>" --why
-  <visual|no-check|look-only|load|few-line|design|claude-first|owner-rule>` `--checked "<the check
-  you ran, or none: why>"`. `claude-first` is refused unless `mates followers` says "Claude first".
+  <visual|no-check|look-only|load|few-line|design|claude-first|owner-rule|ops>`
+  `--checked "<the check you ran, or none: why>"`.
+  `claude-first` is refused unless `mates followers` says "Claude first".
   `owner-rule`: Wai allows no Qwen for this work, and nothing else she decided. A repo where she
-  allows none goes in `~/.config/mates/qwen-never`: its rows then say so by themselves.
+  allows none goes in `~/.config/mates/qwen-never`: its rows then say so by themselves. `ops`: a
+  release, a service step, noting Wai's answer; `no-check` and `design` are for work that Qwen
+  could have had with a check or a settled design.
 - Qwen's work that you finish and merge yourself (its diff applied, then fixed): close
   the task with `mates discard N --fixed --share P` (logged `accepted-with-fixes`, not
   escalated; P is the share, 0-100, of the task Qwen completed, each part weighed by how
