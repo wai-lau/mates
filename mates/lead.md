@@ -87,7 +87,7 @@ can run there, also when this machine has room. Before you start such a run here
 it says how, and what stays here (secrets, private data, the graphics cards, the live servers).
 An idle box of yours takes the same job on a newer commit; it may refuse any other from a chat, so
 start a new box for that. Give each box a `--label` that says what it alone tests, and name the
-boxes a log row rests on: `mates log-route ... --boxes <label or id>,<...>`.
+boxes a log row rests on: `mates log-route ... --boxes <label or id>,<...>`, or `--boxes none`.
 
 ## Claude followers
 

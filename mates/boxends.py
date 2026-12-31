@@ -103,8 +103,9 @@ def _end(r, commits, looks):
 def ends(rows):
     """{box id: (outcome, when)} for these boxes."""
     commits = {root: _commits(root) for root in {r["root"] for r in rows}}
-    looks = {chat: _looks(chat) for chat in {r.get("chat") for r in rows if r.get("chat")}}
-    return {r["id"]: _end(r, commits[r["root"]], looks.get(r.get("chat"), {}).get(r["id"], []))
+    here = cloud.chat_id()  # for an old record, which names no chat
+    looks = {chat: _looks(chat) for chat in {r.get("chat") or here for r in rows}}
+    return {r["id"]: _end(r, commits[r["root"]], looks[r.get("chat") or here].get(r["id"], []))
             for r in rows if r.get("id")}
 
 

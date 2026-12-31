@@ -151,3 +151,10 @@ def test_a_row_that_speaks_of_boxes_is_asked_for_them(two, capsys):
         r["at"] -= 3 * 86400
     two.keep()
     assert "--boxes" not in _row(capsys, summary="the Server box")[2]
+
+
+def test_a_record_that_names_no_chat_is_read_in_this_one(two, capsys):
+    two.rows[0].pop("chat")
+    two.keep()
+    _look(two, A, OVER.format(""))
+    assert _state() == "ended"

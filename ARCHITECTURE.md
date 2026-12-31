@@ -823,7 +823,8 @@ in this order, when:
    the way `mates add` does (`_widen`: the lead gives way, never below a third of the window);
 5. the input box holds text (`input_text`): the refusal prints it, and the same
    command with `--clear-box` deletes it (Backspace presses) and goes on. A box that cannot be
-   read, as in a pane opened a moment ago, is read again for up to 30 s first (`_read_box`);
+   read is read again for up to 30 s first, and until the pane is 2 minutes old, as qwen may
+   still be freeing the card for the model (`_read_box`);
 6. parallel is off and another pane in this repo has an open task;
 7. the worktree has work that is not merged (`worktree_dirty`); the entry keeps
    `send_refused`, and a chat sent while that work is still there warns that it goes
