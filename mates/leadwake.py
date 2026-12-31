@@ -64,9 +64,11 @@ def type_into(pane, text):
 
 def command(args):
     """`mates wake`: a script (a timer, a log watcher) sends an idle lead to what it found. Exit
-    0: typed; 1: not now, try again later. Claude Code records a typed line as the owner's, so it
+    0: typed; 1: not now, try again later. A chat that mates closed for being idle is opened first,
+    so that no alert is lost by that. Claude Code records a typed line as the owner's, so it
     starts with "[mates wake from NAME]": then no chat takes it for her words, nor does
     ownwork.typed. The Envoy's chat is refused, as her answers are looked up there."""
+    import autoclose  # lazy: it imports this module
     p = cli._parser("wake", 'mates wake <folder in ~/src> "<line>" --from NAME')
     p.add_argument("folder")
     p.add_argument("line")
@@ -80,6 +82,9 @@ def command(args):
     if not a.line.strip() or len(" ".join(a.line.split())) > LINE_MAX:
         cli.die(f"the line has 1 to {LINE_MAX} characters: put the details in a file and name it")
     root = chats._resolve(a.folder)
+    row = autoclose.closed().get(str(root))
+    if row and not any(r["cwd"] == str(root) for r in chats.live()):
+        chats.start(root, row["tmux"])
     if wake(root, line):
         print(f"mates: woke the chat of {root}")
         return 0

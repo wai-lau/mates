@@ -12,6 +12,7 @@ import time
 import uuid
 from pathlib import Path
 
+import autoclose
 import boots
 import cli
 import fsutil
@@ -117,9 +118,10 @@ def _lead_prompt():
 
 
 def _claude_plan(st, root, restore, warnings):
-    sid = None
+    sid, last = None, autoclose.reopened(root)
     if restore:
-        sid = session.claude_session(root, st["claude_title"]) or st.get("claude_session")
+        sid = (last or session.claude_session(root, st["claude_title"])
+               or st.get("claude_session"))
         if sid and not (session.PROJECTS_DIR / session.repo_key(root) / f"{sid}.jsonl").exists():
             warnings.append(f"mates: the Claude conversation {sid} is gone; starting a new one")
             sid = None

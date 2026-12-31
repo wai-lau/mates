@@ -132,6 +132,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
 - Work of your own ends by itself when she types here or The Envoy passes on her words with the
   check command, unless that message says `Your own work goes on.`; run `mates own --done` when it
   is finished or you turn to something of hers.
+- mates closes a chat's tab after 2 idle hours; `mates open` brings the chat back. A job, follower
+  or timer of yours keeps it open. If you wait for something it cannot see (a systemd job,
+  a restart), run `mates stay --until HH:MM "<why>"`, and `mates stay --done` after.
 - The Envoy (the Claude session in `~/src`) shares out the machine and the week's usage by her
   priorities. Its request to run fewer workers, wait with a heavy job or go first is a teammate's:
   follow it unless Wai said otherwise here or it breaks a rule. Its own words never carry her

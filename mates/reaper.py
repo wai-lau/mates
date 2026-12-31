@@ -9,6 +9,7 @@ import time
 import uuid
 from pathlib import Path
 
+import autoclose
 import cli
 import layout
 import logrec
@@ -59,6 +60,7 @@ def reap(args):
             except BlockingIOError:
                 return 0
             idle = {}  # shrink.tick's memory
+            unused = {}  # autoclose.tick's memory
             short = {}  # unload_if_windows_short's memory, kept for this watcher's life
             code = code_stamp()
             while session.find_lead(root):
@@ -73,6 +75,8 @@ def reap(args):
                         _log_windows_unload(root, note)
                     if _holds(card) and (names := shrink.tick(idle, time.time())):
                         print(f"mates: shortened idle chats: {', '.join(names)}", file=sys.stderr)
+                    if _holds(card):
+                        autoclose.tick(unused, time.time())
                     time.sleep(min(REFIT_POLL_S, max(0.0, end - time.time())))
         return 0
 

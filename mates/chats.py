@@ -194,7 +194,8 @@ def unnumbered(item):
 
 def closed(running):
     """[(folder, last used)] for the mates leads below ~/src that have run and are not running now,
-    newest first."""
+    and the other chats that mates closed itself; newest first."""
+    import autoclose  # lazy: it imports this module
     top, out = src(), []
     for f in session.STATE_DIR.glob("*.json"):
         st = _read_json(f)
@@ -204,6 +205,8 @@ def closed(running):
             continue
         talk = session.PROJECTS_DIR / session.repo_key(root) / f"{st.get('claude_session')}.jsonl"
         out.append((str(root.resolve()), (talk if talk.exists() else f).stat().st_mtime))
+    known = {f for f, _ in out} | set(running)
+    out += [(f, r["at"]) for f, r in autoclose.closed().items() if f not in known]
     return sorted(out, key=lambda x: -x[1])
 
 
@@ -252,7 +255,8 @@ def _named(names, recs, shut, top):
 def chats(args):
     """Print every running chat below ~/src: its name, pid, folder, state, last words and what waits
     on the owner; then the chats that can be opened. With names, only those chats."""
-    import ownwork  # lazy: it imports this module
+    import autoclose  # lazy, both: they import this module
+    import ownwork
     p = cli._parser("chats", "mates chats [NAME ...]")
     p.add_argument("names", nargs="*", help="part of a chat's name or folder, or its pid")
     names = [n.lower() for n in p.parse_args(args).names]
@@ -280,8 +284,10 @@ def chats(args):
         print("".join(x + "\n" for x in _items_lines(r["cwd"], seen, pages)), end="")
     if shut:
         print("\nNot running (mates open <folder>):")
+    idle = autoclose.closed()
     for folder, used in shut:
-        print(f"  {Path(folder).relative_to(top)}, last used {_ago(now - used)} ago")
+        by = f", closed by mates {_ago(now - idle[folder]['at'])} ago" if folder in idle else ""
+        print(f"  {Path(folder).relative_to(top)}, last used {_ago(now - used)} ago{by}")
         if not private(folder):
             print("".join("  " + x + "\n" for x in _items_lines(folder, seen, pages)), end="")
     if os.environ.get("MATES_CEO") == "1":
@@ -327,6 +333,16 @@ def _settled(path, end):
     return rec, False
 
 
+def start(path, tab):
+    """Start the chat of `path` in a new window of the tmux session `tab`: (the window's number, its
+    record once it is up, whether it takes messages), see _settled."""
+    r = layout._tmux("new-window", "-d", "-P", "-F", "#{window_index}",
+                     "-t", f"={tab}:", "-c", str(path), CHAT_CMD)
+    if r.returncode != 0:
+        cli.die(f"tmux could not open a window: {r.stderr.strip()}", 3)
+    return r.stdout.strip(), *_settled(path, time.time() + OPEN_WAIT_S)
+
+
 def open_(args):
     """Start the chat of one folder in a new tmux window (its last conversation comes back) and wait
     until it can be messaged, under the name it keeps."""
@@ -341,12 +357,7 @@ def open_(args):
     r = layout._tmux("display", "-p", "-t", pane, "#{session_name}")
     if r.returncode != 0 or not r.stdout.strip():
         cli.die(f"cannot find this pane's tmux session: {r.stderr.strip()}", 3)
-    r = layout._tmux("new-window", "-d", "-P", "-F", "#{window_index}",
-                     "-t", f"={r.stdout.strip()}:", "-c", str(path), CHAT_CMD)
-    if r.returncode != 0:
-        cli.die(f"tmux could not open a window: {r.stderr.strip()}", 3)
-    window = r.stdout.strip()
-    rec, up = _settled(path, time.time() + OPEN_WAIT_S)
+    window, rec, up = start(path, r.stdout.strip())
     if rec:
         print(f"mates: opened {_line(str(rec['name']), 60)!r} (pid {rec['pid']}) in {path}, "
               f"tmux window {window}")

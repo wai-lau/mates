@@ -275,7 +275,8 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
 | Cloud boxes | `mates/cloud.py` | `mates cloud`: starts and lists them |
 | Finished worktrees | `mates/worktrees.py` | `mates worktrees`: names them, or removes them |
-| The Envoy | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `shrink.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
+| The Envoy | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
+| Idle chats | `mates/shrink.py`, `autoclose.py` | shortening a big one, closing its tab after some hours |
 | The wall's texts | `mates/wall.py`, `away.py` | types what comes from the wall's keyboard into The Envoy's chat; the guard for those from away |
 | Layout | `mates/layout.py` | splits and sizes panes |
 | Safe git | `mates/gitsafe.py` | git on worktrees without trusting their files |
@@ -410,7 +411,9 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `open FOLDER` | yes | start a project's chat in a new tmux window, and wait until it takes messages | `chats.py:open_` |
 | `priority` | yes | show who goes first and who uses what, or save a new ladder and pie | `priority.py:priority` |
 | `own "WHAT"` | no | say that this chat turns to work it chose itself (`--event`: a step of the ladder); `--done`: no longer | `ownwork.py:own` |
-| `wake FOLDER "LINE" --from NAME` | scripts only | type one line into the idle chat of a folder; exit 1: not now | `leadwake.py:command` |
+| `wake FOLDER "LINE" --from NAME` | scripts only | type a line into the idle chat of a folder (opened if mates closed it) | `leadwake.py:command` |
+| `autoclose [on [--hours N] \| off]` | yes | close idle chats or not; why each one stays | `autoclose.py:command` |
+| `stay [FOLDER] --until HH:MM "WHY"` | yes | keep this chat (or that folder's) open; `--hours N`, `--done` | `autoclose.py:stay` |
 | `wall-say [--home] [--check]` | the wall's service only | type the text on stdin into The Envoy's chat; exit 1 not now, 2 bad, 3 unsure | `wall.py:command` |
 | `watch` | The Envoy only | wait until the chats have news, print it | `watch.py:watch` |
 
@@ -506,6 +509,23 @@ there (`ceo.py:refuse`).
   box or scrolled back, one whose pane she used in the last 5 minutes, private folders and the
   CEO's chat. Each one done is a line in `~/.claude/mates/shrunk.jsonl`. Earlier messages stay
   in the transcript and in the pane's scrollback.
+- **Idle chats are closed** (`autoclose.py`; owner rule, 2026-12-30: after 2 hours). The same
+  watcher types `/exit` into a chat that nobody used for that long, and a process of its own then
+  closes the empty shell left in the tab: the watcher may end with that tab. Off until
+  `mates autoclose on`, which writes the hours to `~/.config/mates/autoclose`. A chat stays open
+  while it works, asks something or has a background job, a follower, an open Qwen pane, a timer of
+  its own (read from its transcript: such timers live in its process) or a process it left at work.
+  It also stays when its tab is on screen or scrolled back or has words in its input box, when
+  `mates stay` holds it (`~/.claude/mates/stay.json`, at most 72 hours at a time), and when
+  `mates open` could not bring it back: a folder that is no repo, or one with two chats. Never
+  closed: The Envoy's chat, and a private folder's, as its timers cannot be seen. An open item for
+  Wai does not hold a chat. mates' own `/compact` does not count as use. `mates autoclose` prints
+  the reason for each chat.
+  What was closed is in `~/.claude/mates/autoclosed.json` until it is open again, and for good in
+  `autoclosed.jsonl`. From it `mates chats` lists the chat under "Not running", `mates watch` keeps
+  silent on its end, `mates wake` opens it for an alert, and the next start brings back that very
+  conversation (`launch.py:_claude_plan`). A message from another chat or from the phone app does
+  not reach a closed chat.
 - **The wall's keyboard** (`wall.py`; owner rule, 2026-12-29): F2 on the wall switches its chat
   between Exec and The Envoy. The wall's service, not mates', runs `mates wall-say` with the text on
   stdin; the wall gets no key to this machine. Each text is typed as a person would, so it counts as

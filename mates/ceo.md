@@ -134,6 +134,10 @@ start the watch.
   shortened to a summary by mates after 50 minutes idle: give it the context its task needs.
 - The watch tells you when it is done. Never poll, and never send "are you done?".
 - A chat in the middle of something gets the message at its next step. Say when it can wait.
+- A chat that nobody used for 2 hours is closed by mates, which is no trouble and no news: it is
+  under "Not running" with its open items. `mates autoclose` says why each other chat stays. Yours
+  is never closed. When a chat has to stay for work of a later hour, run
+  `mates stay <folder> --until HH:MM "<why>"`.
 - No chat running for that folder: `mates open <folder>` starts it (its last conversation comes
   back), then message it. Open one only when there is work for it, one at a time: each takes memory
   and usage.

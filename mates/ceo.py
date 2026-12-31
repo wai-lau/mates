@@ -21,7 +21,7 @@ FIRST = ("[mates] You have just been started. Run `mates chats` and `mates prior
          "what waits on her and what is going on, then start `mates watch` in the background.")
 # the rest work on a repo
 COMMANDS = {"launch", "chats", "open", "watch", "priority", "followers", "feedback",
-            "cloud", "wall-say"}
+            "cloud", "wall-say", "autoclose", "stay"}
 
 
 def is_root(folder):

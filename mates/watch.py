@@ -13,6 +13,7 @@ import json
 import os
 import time
 
+import autoclose
 import chats
 import cli
 import jobs
@@ -215,7 +216,9 @@ def watch(args):
         over = ended(seen, snap, now, gone)
         if now - shares_at >= SHARES_S:
             shares, shares_at = _own_work(now), now
-        found = news(seen, snap, now, over) + [(False, line) for line in shares.values()]
+        shut = {r["session"] for r in autoclose.closed().values()}  # by mates itself: no news
+        found = news(seen, snap, now, [s for s in over if s not in shut])
+        found += [(False, line) for line in shares.values()]
         if not seen:
             _save_seen(_merged({}, snap))
         first = (first or now) if found else None
