@@ -129,9 +129,33 @@ def line(end, rows=(), clock=time.localtime):
 
 
 def _named(word, rows):
-    """The boxes `word` names: an id, the end of one, or a label (a batch may share one)."""
-    return [r["id"] for r in rows if word in (r["id"], r.get("label"))
-            or (len(word) >= SHORT_ID and r["id"].endswith(word))]
+    """The ids `word` names: an id, the end of one, a label, or the name Claude gave a box, each
+    in any case. A label may be shared by a batch; a name counts only when one box has it."""
+    low = word.lower()
+    ids = [r["id"] for r in rows if word == r["id"]
+           or (len(word) >= SHORT_ID and r["id"].endswith(word))
+           or low == (r.get("label") or "").lower()]
+    if ids:
+        return ids
+    named = [r["id"] for r in rows if low == (r.get("name") or "").lower()]
+    return named if len(named) == 1 else []
+
+
+def _refusal(word, rows):
+    """Why `word` named no box: every box it could have meant, or the newest boxes with a label
+    or name, so the next try can name one."""
+    named = [r["id"] for r in rows if word.lower() == (r.get("name") or "").lower()]
+    if len(named) > 1:
+        ends = ", ".join(i[-SHORT_ID:] for i in named)
+        return f"{len(named)} boxes are called {word!r}: {ends} (mates cloud lists them)"
+    tip = (f"no box {word!r} was started here in the last 7 days: name its label, its id or the "
+           f"last {SHORT_ID} characters of it (mates cloud lists them)")
+    if not rows:
+        return tip
+    listing = ", ".join(
+        f"{r['id'][-SHORT_ID:]} ({r.get('label') or r.get('name')})"
+        if r.get("label") or r.get("name") else r["id"][-SHORT_ID:] for r in rows[:3])
+    return f"{tip}; newest first: {listing}"
 
 
 def note(a, rec, root):
@@ -145,10 +169,11 @@ def note(a, rec, root):
                   "(mates cloud lists them)", file=sys.stderr)
         return
     ids = []
-    for word in filter(None, (w.strip() for w in a.boxes.split(","))):
-        ids += _named(word, rows) or cli.die(
-            f"no box {word!r} was started here in the last 7 days: name its label, its id or the "
-            f"last {SHORT_ID} characters of it (mates cloud lists them)")
+    words = [w.strip() for w in a.boxes.split(",") if w.strip()]
+    if len(words) == 1 and words[0].lower() == "none":
+        return  # the row rests on no box: nothing is stored, nothing is asked
+    for word in words:
+        ids += _named(word, rows) or cli.die(_refusal(word, rows))
     rec["boxes"] = list(dict.fromkeys(ids))
     state = ends([r for r in rows if r["id"] in rec["boxes"]])
     open_ = [i[-SHORT_ID:] for i in rec["boxes"] if state[i][0] in ("at work", "unknown")]
