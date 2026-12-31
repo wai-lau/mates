@@ -2,7 +2,7 @@
 
 Open bugs in `mates` (the lead/Qwen pane launcher), newest first. A bug that gets
 fixed leaves this list; its fix commit says what changed. Last checked against the
-code: 2026-12-26.
+code: 2026-12-30.
 
 ## 2026-11-17: test_qwen_bin.sh's two-callers race flaked once under load
 
@@ -41,13 +41,3 @@ starts a repo's panes 5 s apart (`PANE_STAGGER_S`), which avoids the race it was
 in. Nothing retries the start if the lock is hit another way.
 
 - **Wanted:** `qwen` retries a start that fails with "database is locked".
-
-## 2026-11-11: after a crash, nothing says an open task's reply died
-
-The pane that holds an open task comes back after a WSL restart with its old transcript
-and generates nothing, because the reply in flight died with the server. The task still
-reads open and `mates wait` prints `idle`. The way on is `mates answer N --sendback`
-with the brief restated whole.
-
-- **Wanted:** a launch names the open tasks that have no reply running and no
-  `done.md`.

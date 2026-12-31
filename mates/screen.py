@@ -90,6 +90,18 @@ def _pane_started(pane):
         return 0
 
 
+def idle_line(q, db, pane, sid):
+    """What `wait` prints for an idle pane. A task whose reply was cut off by a restart of the pane
+    or the machine gets a second line: the pane is back with its old chat, and nothing goes on."""
+    last = session.opencode_mid_reply(sid, db) if q.get("task") else None
+    if last is None or last >= _pane_started(pane):
+        return "idle"
+    n = q["n"]
+    return (f"idle\nmates: Qwen pane {n} started again in the middle of this task's reply, so "
+            "nothing runs there now; its edits are kept. To go on, send the goal, files and check "
+            f'whole: mates answer {n} --sendback "<text>"')
+
+
 def busy(q, db, pane, since=0, sid=None, lines=None):
     """The one busy rule (send, answer, check, wait). The spinner on screen means busy.
     Without it, with the input box on screen and mates' last paste over PASTE_GRACE_S old,

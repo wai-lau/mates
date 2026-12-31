@@ -902,7 +902,8 @@ discard, runtime and the reaper:
    is not completed, or ended a step in tool calls without an error), written by
    the OpenCode now in the pane (after its process started) and within the last
    65 min (`MID_REPLY_S`, just past OpenCode's one-hour `headerTimeout`). A screen capture can miss the spinner between steps;
-   a killed pane's unfinished reply must not read busy.
+   a killed pane's unfinished reply must not read busy. `mates wait` then prints `idle`
+   with a second line that says the reply was cut off and how to go on (`screen.idle_line`).
 3. Otherwise OpenCode's database decides (`session.py:opencode_state`): idle if
    the newest message since the paste is a finished assistant reply that does
    not end in tool calls and is not a compaction; idle if nothing in the session

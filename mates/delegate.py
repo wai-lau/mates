@@ -376,8 +376,7 @@ def wait(args):
         # capture can miss the spinner (OpenCode mid-redraw) while the database is quiet for
         # minutes between steps on the shared slot.
         # A protocol file counts once OpenCode is not replying right now (check's busy rule):
-        # Qwen writes done.md and then keeps replying for a while, and check refuses meanwhile.
-        # Without one, idle means no reply is running since the paste.
+        # Qwen writes done.md, then replies on for a while. Without one: no reply since the paste.
         found = [(word, name, *f) for name, word in (("question.md", "question"), ("done.md", "done"))
                  if (f := cli._unsafe(cli.read_protocol_file, q["worktree"], name)) is not None]
         lines = cli._screen(hit[0])
@@ -407,7 +406,8 @@ def wait(args):
             return 0
         stopped = 0 if still else stopped + 1
         if stopped >= 2:
-            print(f"{found[0][0]}: {cli.shown(found[0][2])}" if found else "idle")
+            print(f"{found[0][0]}: {cli.shown(found[0][2])}" if found
+                  else cli.screen.idle_line(q, db, hit[0], sid))
             if found:
                 cli._notify(root, a.n, found[0][0], cli.shown(found[0][2]))
             return 0

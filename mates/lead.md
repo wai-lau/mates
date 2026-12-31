@@ -269,7 +269,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   `mates wait` says stalled with the CPU free; when its line says Qwen is starved, wait for
   the load to drop instead): `mates discard N --share P` and do the task yourself
   (`answer --sendback` refuses a third attempt).
-- After a crash or pane restart Qwen's edits stay but its chat may not: send
+- After a crash or pane restart Qwen's edits stay but its chat may not, and `mates wait` says
+  "started again" under `idle`: send
   `mates answer N --sendback` with the goal, files and check restated whole (that
   counts as an attempt). To start clean, `mates discard N` and send the brief from
   its file. A task that crashes twice: discard it and do it yourself.

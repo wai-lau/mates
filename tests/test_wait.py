@@ -295,14 +295,36 @@ def test_a_reply_a_killed_pane_left_reads_idle(m):
     try:
         (m.t / "pane-pid").write_text(f"{proc.pid}\n")
         assert cli.busy(_q1(m), m.db, "%1") is False
+        lines = m.run("wait", 1, "--timeout", "5")[1].splitlines()
+        assert lines[0] == "idle" and len(lines) == 2
+        assert "started again" in lines[1] and "mates answer 1 --sendback" in lines[1]
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+@pytest.mark.parametrize("task, reply", [
+    (True, {"completed_ago": 50, "finish": "stop"}),  # it had answered before the restart
+    (False, {})])  # a chat: no task to send again
+def test_a_restarted_pane_with_nothing_cut_off_is_only_idle(m, task, reply):
+    _mid_step(m, **reply)
+    if not task:
+        st = m.state()
+        st["qwens"][0]["task"] = None
+        session.save(str(m.root), st)
+    proc = subprocess.Popen(["sleep", "60"])
+    try:
+        (m.t / "pane-pid").write_text(f"{proc.pid}\n")
         assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
     finally:
         proc.kill()
         proc.wait()
 
 
-def test_a_reply_quiet_for_half_an_hour_reads_idle(m):
+def test_a_reply_quiet_for_half_an_hour_reads_idle(m, monkeypatch):
     _mid_step(m, ago=cli.MID_REPLY_S + 60)
+    # the pane is older than the reply, so no restart cut it off
+    monkeypatch.setattr(cli.screen, "_pane_started", lambda pane: time.time() - 2 * cli.MID_REPLY_S)
     assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
 
 
