@@ -1,8 +1,7 @@
-"""Wake a repo's idle Claude lead with one line typed into its pane. A doc the lead must keep in
-step (the Open Items page of OPEN-QUESTIONS.md) can change with no lead turn to follow: the
-nightly retro writes it at 04:30. The lead's prompt hook then names the call that updates the
-page (owner rule, 2026-12-23: the page is kept up to date by rule). Typed only into an idle lead
-whose input box is empty, so it never mixes with Wai's typing or cuts into a reply."""
+"""Wake a repo's idle Claude lead with one line typed into its pane. A doc with work for the lead
+(new offers in OPEN-QUESTIONS.md) can change with no lead turn to follow: the nightly retro writes
+it at 04:30. Typed only into an idle lead whose input box is empty, so it never mixes with Wai's
+typing or cuts into a reply."""
 import os
 import re
 

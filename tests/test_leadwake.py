@@ -70,7 +70,8 @@ def test_the_retro_wakes_the_lead_only_when_the_doc_changed(tmp_path, monkeypatc
     rt.line("2026-11-10")
     rt.reply(proposals=["one thing"])
     code, out, _ = rt.run("--date", "2026-11-10")
-    assert code == 0 and len(rt.woken) == 1 and "Open Items page" in rt.woken[0]
+    assert code == 0 and len(rt.woken) == 1 and "OPEN-QUESTIONS.md changed" in rt.woken[0]
+    assert "page" not in rt.woken[0]  # it is no longer updated (owner rule, 2026-12-31)
     assert "woke the mates lead" in out
     # owner rule, 2026-12-24: offers are built unasked, but for the ones that could backfire
     assert "check each one's evidence" in rt.woken[0] and "could backfire" in rt.woken[0]

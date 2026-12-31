@@ -46,6 +46,16 @@ def test_the_overview_names_each_chat_its_state_words_and_what_waits(w, capsys):
     assert "deep/beta\n  WAITING FOR WAI in its pane (dialog open)" in out
 
 
+def test_the_overview_names_finished_tasks_left_in_a_doc(w, capsys):
+    w.chat("alpha")
+    w.doc("alpha", "# A\n\n## In progress\n\n| Disk | Done. |\n")
+    assert "finished" not in _run(capsys, "chats")[1]  # the owner's script is not there
+    (w.home / ".claude" / "open_items.py").write_text(
+        "import sys\nassert sys.argv[1] == 'finished' and 'Disk' in open(sys.argv[2]).read()\n"
+        "print('Disk')\n")
+    assert "  finished, but still in its list of work: Disk\n" in _run(capsys, "chats")[1]
+
+
 def test_a_chat_goes_by_its_three_letters_too(w, capsys):
     w.chat("alpha/sub")
     (w.src / "gamma").mkdir()

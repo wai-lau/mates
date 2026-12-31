@@ -8,6 +8,8 @@ transcripts and docs are never read here."""
 import json
 import os
 import re
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -236,13 +238,28 @@ def _code(folder):
     return dirs.get(pie.project(folder, dirs), "")
 
 
+def _finished(root):
+    """The tasks under In progress in `root`'s doc that say they are over, as the owner's
+    ~/.claude/open_items.py finds them; none without that script."""
+    try:
+        r = subprocess.run([sys.executable, str(_claude() / "open_items.py"), "finished",
+                            str(root / "OPEN-QUESTIONS.md")], capture_output=True, text=True,
+                           timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return r.stdout.splitlines() if r.returncode == 0 else []
+
+
 def _items_lines(folder, seen):
-    """The lines naming what waits on the owner in `folder`'s doc; each doc once."""
+    """The lines naming what waits on the owner in `folder`'s doc, and the finished tasks its chat
+    left in it; each doc once."""
     root, items = waiting_items(folder)
-    if not items or root in seen:
+    if root is None or root in seen:
         return []
     seen.add(root)
-    return [f"  waits on Wai: {i}" for i in items]
+    over = [_line(x, ITEM_SHOWN) for x in _finished(root)]
+    return [f"  waits on Wai: {i}" for i in items] + [
+        f"  finished, but still in its list of work: {x}" for x in over]
 
 
 def _named(names, recs, shut, top):

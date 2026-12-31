@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-31 | The retro's line to the lead no longer asks for the Open Items page, which is no longer updated. `mates chats` names finished tasks still in a doc's In progress. | The Envoy reads the docs; the page was what refused finished tasks. |
 | 2026-12-31 | The session of The Envoy is named CEO, and The Envoy still counts as its name. A restart looks for the newest conversation with either name. | The owner renamed it; with one name looked for, the next restart would have brought back an older conversation. |
 | 2026-12-31 | A chat's tmux tab shows its project's three letters from the start, and `mates chats` and `mates open` know them too. Sessions keep their names. | Titles were long and came late; other chats and The Envoy's notes address chats by name. |
 | 2026-12-31 | `mates chats` no longer prints the link of a project's open-items page. | What waits on the owner reaches her through The Envoy alone. |
