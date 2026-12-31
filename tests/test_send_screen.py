@@ -273,6 +273,16 @@ def test_a_box_never_drawn_is_refused_after_the_wait(m, monkeypatch, capsys):
     assert sum(naps) == screen.BOX_WAIT_S and "cannot be read" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("age, waits", [(5, 115), (100, screen.BOX_WAIT_S),
+                                        (9999, screen.BOX_WAIT_S)])
+def test_a_pane_that_is_still_starting_gets_more_time(m, monkeypatch, capsys, age, waits):
+    naps = _screens(monkeypatch, None)
+    monkeypatch.setattr(screen, "_pane_started", lambda pane: time.time() - age)
+    with pytest.raises(SystemExit):
+        screen._box_guard(1, "%1", False)
+    assert sum(naps) == waits and f"for up to {waits} s" in capsys.readouterr().err
+
+
 def test_text_that_shows_up_while_waiting_is_not_pasted_over(m, monkeypatch, capsys):
     _screens(monkeypatch, None, "half a sentence")
     with pytest.raises(SystemExit):

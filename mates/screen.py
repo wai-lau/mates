@@ -170,7 +170,8 @@ BSPACE_CHUNK = 200  # keys per tmux send-keys call
 # closes the panel (Ctrl+X B) for this command; send and answer reopen it when they finish.
 CHAT_MIN = 30
 PANEL_REDRAW_S = 0.6
-BOX_WAIT_S = 30  # how long _read_box waits for a pane just opened to draw its input box
+BOX_WAIT_S = 30  # how long _read_box waits for an input box that cannot be read
+START_WAIT_S = 120  # and at least until the pane is this old: qwen first frees the card
 _PANELS_CLOSED = set()
 
 
@@ -210,22 +211,24 @@ def _reopening_panels(fn):
 
 
 def _read_box(n, pane):
-    """(the text in the input box, whether it took a wait). A pane opened a moment ago has not drawn
-    its box yet (the retro for 12-25: refused, then fine 20 s later), so an unreadable one is
-    read again for up to BOX_WAIT_S; None when it still cannot be read. A chat squeezed by the
-    side panel gets the panel closed first (send and answer reopen it)."""
-    waited = 0
+    """(the text in the input box, whether it took a wait). A pane opened a moment ago has not
+    drawn its box yet (the retro for 12-25: refused, then fine 20 s later), so an unreadable one is
+    read again for up to BOX_WAIT_S, and until the pane is START_WAIT_S old; None when it still
+    cannot be read. A chat squeezed by the side panel gets the panel closed first (send and answer
+    reopen it)."""
+    waited, limit = 0, cli.BOX_WAIT_S
     while True:
         if pane not in _PANELS_CLOSED and _chat_squeezed(_screen(pane)):
             cli._tmux_out("send-keys", "-t", pane, "C-x", "b")
             _PANELS_CLOSED.add(pane)
             time.sleep(cli.PANEL_REDRAW_S)
         text = input_text(pane)
-        if text is not None or waited >= cli.BOX_WAIT_S:
+        if text is not None or waited >= limit:
             return text, waited > 0
         if not waited:
+            limit = max(limit, round(_pane_started(pane) + START_WAIT_S - time.time()))
             print(f"mates: the input box of Qwen pane {n} cannot be read yet; trying for up to "
-                  f"{cli.BOX_WAIT_S} s", file=sys.stderr)
+                  f"{limit} s", file=sys.stderr)
         time.sleep(1)
         waited += 1
 
@@ -251,8 +254,8 @@ def _box_guard(n, pane, clear):
             return
         cli.die(f"Qwen pane {n} still has text in its input box after --clear-box; not pasting over it")
     if text is None:
-        cli.die(f"Qwen pane {n}: the input box cannot be read after "
-                f"{cli.BOX_WAIT_S} s (not pasting over what may be typed); try again")
+        cli.die(f"Qwen pane {n}: the input box still cannot be read (not pasting "
+                "over what may be typed); try again")
     cli.die(f"Qwen pane {n} has text in its input box (Wai may be typing); not pasting over it. "
         f"Its text:\n{cli.shown(text)[:BOX_TEXT_SHOWN]}\n"
         "Carry anything that matters into your own message, then run the same command again "
