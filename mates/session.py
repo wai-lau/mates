@@ -286,9 +286,9 @@ def transcript_path(root, state):
     p = PROJECTS_DIR / repo_key(root) / f"{sid}.jsonl" if sid else None
     return p if p is not None and p.exists() else None
 
-def claude_session(root, title):
+def claude_session(root, *titles):
     """The newest transcript under ~/.claude/projects/<repo-key>/ whose last
-    custom-title is `title` (follows /clear and resumed forks), or None."""
+    custom-title is one of `titles` (follows /clear and resumed forks), or None."""
     files = glob.glob(str(PROJECTS_DIR / repo_key(root) / "*.jsonl"))
     for f in sorted(files, key=os.path.getmtime, reverse=True):
         last = None
@@ -305,7 +305,7 @@ def claude_session(root, title):
                         last = d.get("customTitle") or ""
         except OSError:
             continue
-        if last == title:
+        if last in titles:
             return Path(f).stem
     return None
 

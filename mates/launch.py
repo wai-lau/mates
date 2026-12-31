@@ -117,10 +117,12 @@ def _lead_prompt():
     return b"".join(f.read_bytes() for f in files).decode("utf-8", "replace").rstrip("\n")  # as "$(cat ...)"
 
 
-def _claude_plan(st, root, restore, warnings):
+def _claude_plan(st, root, restore, warnings, names=()):
+    """claude's arguments for its conversation: the one of `root` that has the saved title or, when
+    the owner renamed it, one of `names`; else a new one."""
     sid, last = None, autoclose.reopened(root)
     if restore:
-        sid = (last or session.claude_session(root, st["claude_title"])
+        sid = (last or session.claude_session(root, st["claude_title"], *names)
                or st.get("claude_session"))
         if sid and not (session.PROJECTS_DIR / session.repo_key(root) / f"{sid}.jsonl").exists():
             warnings.append(f"mates: the Claude conversation {sid} is gone; starting a new one")

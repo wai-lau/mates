@@ -4,6 +4,7 @@ The owner's decisions about mates, newest first: what was decided and why.
 
 | When | Decision | Why |
 |---|---|---|
+| 2026-12-31 | The session of The Envoy is named CEO, and The Envoy still counts as its name. A restart looks for the newest conversation with either name. | The owner renamed it; with one name looked for, the next restart would have brought back an older conversation. |
 | 2026-12-31 | A chat's tmux tab shows its project's three letters from the start, and `mates chats` and `mates open` know them too. Sessions keep their names. | Titles were long and came late; other chats and The Envoy's notes address chats by name. |
 | 2026-12-31 | `mates chats` no longer prints the link of a project's open-items page. | What waits on the owner reaches her through The Envoy alone. |
 | 2026-12-29 | Whether Qwen's place in a conversation survives a reload is tested on Qwen's own server, right after real work ends. | A second copy for a test does not fit in memory: a run on 12-29 took Windows from 7.1 to 1.8 GB free. |

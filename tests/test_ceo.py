@@ -259,7 +259,7 @@ def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, c
 
     argv = launch()
     assert "MATES_CEO=1" in argv and "MATES_LEAD=1" not in argv and f"MATES_ROOT={w.src}" in argv
-    assert argv[argv.index("-n") + 1] == "The Envoy" and argv[-3:] == ["--", ceo.FIRST, ""]
+    assert argv[argv.index("-n") + 1] == "CEO" and argv[-3:] == ["--", ceo.FIRST, ""]
     given = json.loads(argv[argv.index("--settings") + 1])
     assert given["hooks"] == away.settings()["hooks"]  # and not the reminder to log
     prompt = argv[argv.index("--append-system-prompt") + 1]
@@ -267,11 +267,16 @@ def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, c
     sid = argv[argv.index("--session-id") + 1]
     p = session.PROJECTS_DIR / session.repo_key(w.src) / f"{sid}.jsonl"
     p.parent.mkdir(parents=True)
-    p.write_text('{"type":"custom-title","customTitle":"The Envoy"}\n')
-    state = session.load(w.src)  # one from before the session got this name
-    session.save(w.src, {**state, "claude_title": "CEO", "claude_session": None})
-    again = launch("--lead-only")
-    assert again[again.index("--resume") + 1] == sid and ceo.FIRST in again
+    old = p.with_name("0" * 36 + ".jsonl")
+    # the owner renamed the session: an older one still has the other name
+    for new_name, old_name in (("CEO", "The Envoy"), ("The Envoy", "CEO")):
+        old.write_text(f'{{"type":"custom-title","customTitle":"{old_name}"}}\n')
+        os.utime(old, (1, 1))
+        p.write_text(f'{{"type":"custom-title","customTitle":"{new_name}"}}\n')
+        state = session.load(w.src)
+        session.save(w.src, {**state, "claude_title": old_name, "claude_session": None})
+        again = launch("--lead-only")
+        assert again[again.index("--resume") + 1] == sid and ceo.FIRST in again
     assert ceo.FIRST not in launch("--", "hello")
     monkeypatch.setenv("MATES_RELAUNCH", "1")  # bin/mates adds its own note
     assert "--" not in launch("--lead-only")

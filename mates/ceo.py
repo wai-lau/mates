@@ -52,7 +52,8 @@ def start(args):
     root, warnings = str(chats.src()), []
     old = session.load(root)
     state = {**(copy.deepcopy(old) if old else session.new_state(root)), "claude_title": TITLE}
-    session_args = launch._claude_plan(state, root, old is not None and not fresh, warnings)
+    session_args = launch._claude_plan(state, root, old is not None and not fresh, warnings,
+                                       chats.CEO)
     for w in warnings:
         print(w, file=sys.stderr)
     session.tag_pane(pane, root, "lead")
