@@ -22,6 +22,8 @@
 - Make a check fail when a tool it calls is missing, and see it fail on a pane that lacks the tool; a lint wrapper printed zero warnings when its linter was absent, so a prose task merged on the grep half of its check alone.
 - When reading one piece of a repeated series shows a fault its check missed, add that fault to the check for every piece still to come. Run-on sentences got past one prose check; with sentence length added, 1 of the next 12 tasks was sent back, against 3 of the 4 before.
 - When the deliverable is tests, the check is a list of guards to break: write it yourself, and require each break to turn a test red. With it, test writing can go to Qwen or a cheaper follower; five such jobs in one day were kept as having no check, though all were judged that way.
+- Before reading 'no change' from a simulation or benchmark, count how often it used the changed part; if hardly ever, make it use that part and measure again. A simulated player bought the upgrade under test 9 times in 65 games, so its unchanged result said nothing.
+- Before timing a service, make every measured request new so that no cache answers it, and ask whether the times fit the work done. One speech test measured 1.2 to 1.4 s a line from cached lines; fresh lines took 9.3 to 13.8 s.
 
 ### Writing briefs
 
@@ -57,6 +59,7 @@
 - When memory is short and the owner wants Qwen, wait in the background for lasting room rather than forcing the load at each retry; five forced loads in 48 seconds, at 3.4 to 4.0 GB free, went out while one send was retried past other refusals.
 - Keep timed CPU measurements and Qwen tasks apart: Qwen runs partly on the CPU, so each can slow the other and blur the timings. One small Qwen edit took three hours while followers ran timed comparisons for part of that time.
 - Give every background wait a time limit and an end for failure as well as success, and see its end pattern match a real line of output before leaving it. One wait looped for 2.5 hours after its job had finished, because its pattern could never match.
+- Before leaving a job to start by itself overnight, rehearse it whole from the same launcher with a small stand-in, and try its start conditions with made-up readings. One overnight test did not run, and its start rules were fixed and rehearsed only the next day.
 
 ### Claude followers
 
