@@ -144,7 +144,11 @@ def test_a_full_refusal_names_starts_probably_finished(m, four):
 def test_no_stale_note_without_old_starts():
     now = time.time()
     _old("/src/spire", "a", 2.9)
+    _old("/src/spire", "b", 24.1)  # holds no slot any more: closing it frees nothing
     assert followerlog.stale_starts(logrec.records(cli.LOG), now) == ""
+    _old("/src/spire", "c", 23.9)
+    said = followerlog.stale_starts(logrec.records(cli.LOG), now)
+    assert "spire c (23.9 h)" in said and "spire b" not in said
 
 
 def test_a_resumed_runs_close_keeps_the_count_it_began_with(m, four):

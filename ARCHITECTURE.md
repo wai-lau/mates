@@ -1548,7 +1548,7 @@ with the 5-hour window up to 25% used, more as it fills, none above 81%. The end
 drops "spend what is left at will", which read as leave to start one.
 `log-route claude-subagent --outcome started` is refused in the same cases (see
 [the audit log](#the-audit-log)); when open starts hold every slot, the refusal names
-those over 3 hours old as probably finished and says how to close them.
+those 3 to 24 hours old as probably finished and says how to close them (older ones hold no slot).
 
 The switch is the same for every project (owner rule, 2026-12-26). When Wai has snoozed the pace
 cap (`pace-snooze`), the line opens by saying so: the lead works on through the paced limits,

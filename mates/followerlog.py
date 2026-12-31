@@ -135,10 +135,12 @@ def warn_other_task(summary, start):
 
 
 def stale_starts(recs, now=None):
-    """One sentence naming each open start over STALE_START_S old and how to close it, or ""."""
+    """One sentence naming each open start over STALE_START_S old that still holds a slot, and how
+    to close it, or "". One past the last day holds none, so closing it frees nothing: six of those,
+    up to 27 days old, stood in every refusal (2026-12-28)."""
     now = time.time() if now is None else now
     old = []
-    for r in logrec.open_followers(recs):
+    for r in logrec.open_followers(recs, since=now - cli.panes.FOLLOWER_START_MAX_AGE_S):
         age = now - (logrec.epoch(r.get("ts")) or now)
         if age > STALE_START_S:
             old.append(f"{Path(r.get('repo') or '?').name} {r.get('task_id')} ({age / 3600:.1f} h)")
