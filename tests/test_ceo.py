@@ -269,7 +269,7 @@ def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, c
 
     argv = launch()
     assert "MATES_CEO=1" in argv and "MATES_LEAD=1" not in argv and f"MATES_ROOT={w.src}" in argv
-    assert argv[argv.index("-n") + 1] == "CEO" and argv[-3:] == ["--", ceo.FIRST, ""]
+    assert argv[argv.index("-n") + 1] == "The Envoy" and argv[-3:] == ["--", ceo.FIRST, ""]
     given = json.loads(argv[argv.index("--settings") + 1])
     assert given["hooks"] == away.settings()["hooks"]  # and not the reminder to log
     prompt = argv[argv.index("--append-system-prompt") + 1]
@@ -287,6 +287,7 @@ def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, c
         session.save(w.src, {**state, "claude_title": old_name, "claude_session": None})
         again = launch("--lead-only")
         assert again[again.index("--resume") + 1] == sid and ceo.FIRST in again
+        assert again[again.index("-n") + 1] == "The Envoy"  # a restart gives the name back
     assert ceo.FIRST not in launch("--", "hello")
     monkeypatch.setenv("MATES_RELAUNCH", "1")  # bin/mates adds its own note
     assert "--" not in launch("--lead-only")

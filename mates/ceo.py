@@ -54,6 +54,8 @@ def start(args):
     state = {**(copy.deepcopy(old) if old else session.new_state(root)), "claude_title": TITLE}
     session_args = launch._claude_plan(state, root, old is not None and not fresh, warnings,
                                        chats.CEO)
+    if "-n" not in session_args:  # a resumed one, which may have been renamed
+        session_args += ["-n", TITLE]
     for w in warnings:
         print(w, file=sys.stderr)
     session.tag_pane(pane, root, "lead")

@@ -20,10 +20,11 @@ import logrec
 import openitems
 import session
 
-# The names of The Envoy's session: a new one gets the first (the owner's choice, 2026-12-31).
+# The names of The Envoy's session: it gets the first at each launch, and the second is only what
+# its tab and its items are called (the owner's choice, 2026-12-31).
 # Each counts, but only of a chat in ~/src itself or as Claude Code's own word for who sent a
 # message.
-CEO = ("CEO", "The Envoy")
+CEO = ("The Envoy", "CEO")
 SHOWN = 240        # characters of a chat's last message
 ITEM_SHOWN = 160   # characters of an open item
 COMMAND = re.compile(r"\s*(?:<command-message>[^<]*</command-message>\s*)?"
