@@ -351,8 +351,8 @@ def with_check(text, check):
 def warn_missing_check_files(root, base, cmd):
     """Warn (stderr) about each file path in a send's --check that is not on the base commit: a check
     red only because its file is missing is red for the wrong reason."""
-    for tok in cmd.split():
-        if tok[0] in "-$" or not ("/" in tok or tok.endswith((".py", ".sh", ".js", ".mjs", ".ts"))):
+    for tok in (t.strip("();&|\"'") for t in cmd.split()):
+        if tok[:1] in "-$" or not ("/" in tok or tok.endswith((".py", ".sh", "js", ".ts"))):
             continue
         if cli.git_lead(root, "cat-file", "-e", f"{base}:{tok}", check=False).returncode != 0:
             print(f"mates: the check names {tok}, which is not on the base commit; it may be red only "

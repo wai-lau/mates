@@ -4,6 +4,7 @@
 import time
 
 import cli
+import panes
 import session
 
 from cli_harness import _env  # noqa: F401  (autouse: the isolated environment every test runs in)
@@ -244,3 +245,13 @@ def test_send_reminds_after_two_attempts(m):
     assert "attempt 2" in err and "discard 1" in err
     assert m.task()["attempts"] == 2
     assert [r["outcome"] for r in m.log()] == ["sent-back"]
+
+
+def test_a_file_in_the_checks_brackets_is_not_called_missing(m, capsys):
+    (m.root / "there.py").write_text("x = 1\n")
+    m.git("add", "there.py")
+    m.git("commit", "-qm", "a file")
+    cmd = '[ $(wc -l < there.py) -le 500 ] && (python3 "there.py"; python3 gone.py)'
+    panes.warn_missing_check_files(str(m.root), "HEAD", cmd)
+    err = capsys.readouterr().err
+    assert err.count("the check names") == 1 and "names gone.py," in err
