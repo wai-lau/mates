@@ -3,6 +3,7 @@
 import http.server
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -138,6 +139,21 @@ def test_a_restore_loads_the_model_first_and_uses_the_place_up(q):
     assert _files() == []
     q.loaded = None
     assert place.restore(q.host, MODEL) is None and len(q.calls) == 2
+
+
+def test_a_slow_load_is_not_given_up(q, monkeypatch):
+    """One took over 150 s from the disk: given up at 150 s, it began again from the start."""
+    _saved(q)
+    limits, http = {}, place._http
+
+    def note(url, body=None, timeout=10):
+        limits[url.rsplit("/", 1)[1]] = timeout
+        return http(url, body, timeout)
+    monkeypatch.setattr(place, "_http", note)
+    assert place.restore(q.host, MODEL)
+    relay = (Path(place.__file__).parent.parent / "bin" / "qwen-relay").read_text()
+    cut = int(re.search(r'"restore", to, str\(model\)\], timeout=(\d+)', relay)[1])
+    assert 600 <= limits["generate"] < cut
 
 
 def test_nothing_is_loaded_without_a_place_that_fits(q):

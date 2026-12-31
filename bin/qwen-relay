@@ -341,7 +341,8 @@ def restore_place(prog, to, raw):
     """Run `prog` for the model a chat request names. The request goes on whatever comes of it."""
     try:
         model = json.loads(raw.split(b"\r\n\r\n", 1)[1])["model"]
-        subprocess.run([sys.executable, "-I", prog, "restore", to, str(model)], timeout=300,
+        # its limit is longer than place.py's own for a load (LOAD_S): cut off, a load is lost
+        subprocess.run([sys.executable, "-I", prog, "restore", to, str(model)], timeout=1000,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as e:
         print(f"qwen-relay: no saved place put back: {type(e).__name__}", file=sys.stderr)

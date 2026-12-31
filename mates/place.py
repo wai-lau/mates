@@ -20,6 +20,9 @@ import loadguard
 
 FOLDER = loadguard.QWEN_STATE / "slot-saves"  # never created: without it nothing is saved
 KEEP_S = 172800  # two days: an older place is thrown away
+# A load took 17 s from the file cache and over 150 s from the disk (2026-12-31). Giving up
+# throws the load away, and the request that needs the model starts it all over.
+LOAD_S = 900
 BIN = "place.bin"
 NOTE = "place.json"
 
@@ -155,7 +158,7 @@ def _restore(host, model):
         if _loaded(host) is not None:  # a request that came first loaded it: its place is newer
             _throw_away()
             return None
-        _http(f"http://{host}/api/generate", {"model": model}, timeout=150)  # loads it; up to 2 min
+        _http(f"http://{host}/api/generate", {"model": model}, timeout=LOAD_S)
         ps = _loaded(host)
         if ps is None or ps[1] != note.get("digest"):
             _throw_away()  # a model that changed under its name gets no old place
