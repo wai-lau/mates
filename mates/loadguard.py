@@ -270,7 +270,9 @@ def _http(url, body=None):
 
 def unload_model(hosts=None, http=_http):
     """Unload every model loaded on Qwen's Ollama (its model name comes from /api/ps, so it is
-    right whatever QWEN_MODEL was). Returns one line saying what happened; never raises."""
+    right whatever QWEN_MODEL was), its place in the conversation saved first (place.py). Returns
+    one line saying what happened; never raises."""
+    import place  # it reads this module
     try:
         hosts = ollama_hosts() if hosts is None else hosts
         if not hosts:
@@ -280,6 +282,8 @@ def unload_model(hosts=None, http=_http):
             for m in http(f"http://{host}/api/ps").get("models") or []:
                 name = m.get("name") or m.get("model")
                 if name:
+                    if not in_flight([host]):  # a save waits for the reply that runs
+                        place.save(host)
                     http(f"http://{host}/api/generate", {"model": name, "keep_alive": 0})
                     names.append(name)
         return f"unloaded the Qwen model ({', '.join(names)}) from memory" if names else "no Qwen model loaded"
@@ -287,29 +291,18 @@ def unload_model(hosts=None, http=_http):
         return f"could not unload the Qwen model ({type(e).__name__}: {e}); it unloads itself after its keep-alive"
 
 
-# A script here may use the loaded model once more, for a measurement that is not worth a load of
-# its own. Moved aside as it starts, so it runs once.
 QWEN_STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "qwen"
-BEFORE_UNLOAD = QWEN_STATE / "before-unload"
 LAST_REPLY_S = 30  # Qwen may still be writing the end of its last reply when its task is closed
 
 
-def end_of_work(http=_http, start=subprocess.Popen, sleep=time.sleep):
-    """Qwen's work is over: unload the model, or run BEFORE_UNLOAD, which unloads it itself."""
+def end_of_work(sleep=time.sleep):
+    """Qwen's work is over: unload the model, once its last reply has ended."""
     with contextlib.suppress(Exception):  # whatever goes wrong here, the model is unloaded
-        if os.access(BEFORE_UNLOAD, os.X_OK):
-            hosts = ollama_hosts()
-            loaded = any(http(f"http://{h}/api/ps").get("models") for h in hosts)
-            for _ in range(LAST_REPLY_S if loaded else 0):
-                if not in_flight(hosts):
-                    break
-                sleep(1)
-            if loaded and not in_flight(hosts):
-                script = BEFORE_UNLOAD.with_name("before-unload.started")
-                os.replace(BEFORE_UNLOAD, script)
-                start([str(script)], start_new_session=True, stdin=subprocess.DEVNULL,
-                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                return f"{script} runs on the loaded Qwen model first, then unloads it"
+        hosts = ollama_hosts()
+        for _ in range(LAST_REPLY_S):
+            if not in_flight(hosts):
+                break
+            sleep(1)
     return unload_model()
 
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Byte relay between TCP and a unix socket, for the qwen sandbox.
 
-  qwen-relay out --sock S --to 127.0.0.1:PORT [--slots DIR [--priority]]
+  qwen-relay out --sock S --to 127.0.0.1:PORT [--slots DIR [--priority]] [--take PROG]
+                 [--place PROG]
                                                    (outside: unix socket -> Ollama, chat API only)
   qwen-relay in  --sock S --listen 127.0.0.1:11434 (inside, no network: TCP -> unix socket)
   qwen-relay clip --sock S --run PROG               (outside: each connection's bytes -> PROG's stdin)
@@ -39,6 +40,7 @@ import contextlib
 import fcntl
 import functools
 import ipaddress
+import json
 import os
 import re
 import socket
@@ -335,6 +337,16 @@ def ready_socket(path):
     return s
 
 
+def restore_place(prog, to, raw):
+    """Run `prog` for the model a chat request names. The request goes on whatever comes of it."""
+    try:
+        model = json.loads(raw.split(b"\r\n\r\n", 1)[1])["model"]
+        subprocess.run([sys.executable, "-I", prog, "restore", to, str(model)], timeout=300,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as e:
+        print(f"qwen-relay: no saved place put back: {type(e).__name__}", file=sys.stderr)
+
+
 async def pipe(r, w):
     try:
         while (b := await r.read(65536)):
@@ -357,6 +369,8 @@ async def main():
     ap.add_argument("--slots", help="out: the folder all model relays share for Wai's priority")
     ap.add_argument("--priority", action="store_true", help="out: Wai's own qwen: goes before the followers")
     ap.add_argument("--take", help="out: program run before each chat request (bin/qwen-gpu-take)")
+    ap.add_argument("--place", help="out: Python program, run as `PROG restore HOST:PORT MODEL` "
+                    "before each chat request (mates/place.py)")
     ap.add_argument("--grace", type=float, default=PRIORITY_GRACE_S, help=argparse.SUPPRESS)  # tests
     a = ap.parse_args()
     if a.mode == "clip":
@@ -390,6 +404,8 @@ async def main():
                 uw.close()
                 w.close()
                 return
+            if a.place and raw.startswith(CHAT):
+                await asyncio.to_thread(restore_place, a.place, a.to, raw)
             uw.write(raw)
             try:
                 await uw.drain()

@@ -426,3 +426,43 @@ def test_peer_uid_names_the_listeners_owner():
     finally:
         c.close()
         srv.close()
+
+
+# --- the saved place in the conversation goes back before the request that loads the model
+
+@pytest.mark.parametrize("prog", ["works", "fails", "is missing"])
+def test_a_chat_request_waits_for_the_saved_place(private_dir, prog):
+    log = private_dir / "log"
+
+    class Up(socketserver.BaseRequestHandler):
+        def handle(self):
+            self.request.settimeout(5)
+            what = self.request.recv(65536).split(b" HTTP", 1)[0].decode()
+            with open(log, "a") as f:
+                f.write(what + "\n")
+            self.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+
+    up = _Upstream(("127.0.0.1", 0), Up)
+    threading.Thread(target=up.serve_forever, daemon=True).start()
+    to = f"127.0.0.1:{up.server_address[1]}"
+    sock, place = private_dir / "o.sock", private_dir / "p.py"
+    if prog != "is missing":
+        place.write_text(f"import sys, time\ntime.sleep(0.3)\nopen({str(log)!r}, 'a').write("
+                         f"' '.join(sys.argv[1:]) + '\\n')\nsys.exit({int(prog == 'fails')})\n")
+    p = subprocess.Popen([sys.executable, "-I", str(RELAY), "out", "--sock", str(sock), "--to", to,
+                          "--place", str(place)], stderr=subprocess.DEVNULL)
+    try:
+        while not sock.exists():
+            time.sleep(0.05)
+        chat = b'{"model":"q:latest","messages":[]}'
+        assert _http(sock, _post(b"/v1/chat/completions", chat)).endswith(b"ok")
+        assert _http(sock, _post(b"/v1/chat/completions", b"not json")).endswith(b"ok")
+        assert _http(sock, b"GET /api/version HTTP/1.1\r\n\r\n").endswith(b"ok")
+    finally:
+        p.kill()
+        p.wait()
+        up.shutdown()
+        up.server_close()
+    put_back = [] if prog == "is missing" else [f"restore {to} q:latest"]
+    assert log.read_text().splitlines() == [
+        *put_back, "POST /v1/chat/completions", "POST /v1/chat/completions", "GET /api/version"]

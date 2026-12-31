@@ -13,7 +13,9 @@ trap cleanup EXIT
 mkdir -p "$T/stub" "$T/state" "$T/config"
 stub() { printf '#!/bin/sh\n%s\n' "$2" > "$T/stub/$1"; chmod +x "$T/stub/$1"; }
 stub pgrep 'exit 1'
-stub ollama "touch '$T/ollama-started'; sleep 3"  # no exec: pkill -f finds it by path
+# no exec: pkill -f finds it by path
+stub ollama "touch '$T/ollama-started'; echo \"\$LLAMA_ARG_SLOT_SAVE_PATH\" > '$T/slot-path'
+sleep 3"
 stub curl "echo \"\$*\" >> '$T/curl.log'; exit 0"
 stub systemctl "echo \"\$*\" >> '$T/systemctl.log'; exit 0"
 stub claude 'exit 1'

@@ -95,6 +95,19 @@ def save(host):
     model loaded an earlier place is left alone; a failed save leaves no place behind."""
     if not FOLDER.is_dir():
         return None
+    with contextlib.suppress(OSError), _lock():
+        return _save(host)
+
+
+@contextlib.contextmanager
+def _lock():
+    """One save or restore at a time: a restore clears away a place that has no note yet."""
+    with open(FOLDER / "place.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def _save(host):
     try:
         loaded = _loaded(host)
         if loaded is None:
@@ -123,8 +136,7 @@ def restore(host, model):
     Two callers at once: the second waits on a lock file, then finds nothing to do."""
     if not FOLDER.is_dir():
         return None
-    with contextlib.suppress(OSError), open(FOLDER / "place.lock", "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with contextlib.suppress(OSError), _lock():
         return _restore(host, model)
 
 
@@ -163,10 +175,14 @@ def _restore(host, model):
 
 
 def main(argv):
+    """`restore HOST MODEL` for the model relay and `qwen warm`, `save HOST` for `qwen stop`."""
+    line = None
     if len(argv) == 3 and argv[0] == "restore":
         line = restore(argv[1], argv[2])
-        if line:
-            print(line, file=sys.stderr)
+    elif len(argv) == 2 and argv[0] == "save":
+        line = save(argv[1])
+    if line:
+        print(f"qwen: {line}", file=sys.stderr)
     return 0  # wrong arguments are no failure for the relay that runs this
 
 

@@ -666,10 +666,13 @@ into `-` (`session.py:repo_key`), the rule `~/.claude/projects` uses.
   (`loadguard.refit_if_squeezed`, from the idle-pane watcher, which logs a `refit` row, and
   `mates send`). When Qwen's
   work ends and no pane in any repo has a task, mates unloads it too
-  (`cli.py:unload_if_idle`). An executable `$STATE/before-unload` runs once in place of that
-  unload and does it itself (`loadguard.end_of_work`): for a measurement that is not worth a load
-  of its own. With a folder `$STATE/slot-saves`, a new server can save and restore the model's
-  place in a conversation there, for whoever asks its `/slots`. A new server refuses to start
+  (`cli.py:unload_if_idle`), once its last reply has ended (`loadguard.end_of_work`).
+  Before an unload the model's place in the conversation is saved to `$STATE/slot-saves`
+  (`place.py`), and the model relay puts it back after the next load, before the request that
+  needs it (`--place`). Measured 2026-12-31 on a text of 34,146 tokens: reading it again took
+  54.9 s, putting it back 0.2 s, and the answer was the same; the file is 446 MB. One place is
+  kept, for two days at most, and used once. Nothing is saved when Ollama unloads the model by
+  itself after its 60 idle minutes. A new server refuses to start
   with under 12 GB of RAM available (`QWEN_MIN_RAM_MB`), and `qwen stop` refuses while a qwen
   session is live
   (`QWEN_STOP_ANYWAY=1` overrides).

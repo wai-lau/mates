@@ -367,6 +367,9 @@ for _ in $(seq 20); do [ -e "$T/ollama-started" ] && break; sleep 0.1; done
 check "warm starts the (stub) server" '[ -e "$T/ollama-started" ]'
 for _ in $(seq 20); do grep -q api/generate "$T/curl.log" 2>/dev/null && break; sleep 0.1; done
 check "warm asks the server to load the model" 'grep -q api/generate "$T/curl.log"'
+check "the server may keep places in conversations, in a folder only its owner reads" \
+  '[ "$(stat -c %a "$T/state/qwen/slot-saves")" = 700 ] \
+    && grep -qx "$T/state/qwen/slot-saves" "$T/slot-path"'
 
 # --- one server, however many start at once (I2) ------------------------
 pkill -f "$T/stub/ollama"; sleep 0.2

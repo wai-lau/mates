@@ -42,9 +42,11 @@ start_server() {
   mkdir -p "$STATE/locks"
   "$HERE/qwen-gpu-take"
   host=127.0.0.1:$(free_port)
-  # With this folder there, the model's place in a conversation can be saved to it and put back
-  # after a reload (llama-server's /slots; a test, 2026-12-29). Nothing is saved by itself.
-  [ -d "$STATE/slot-saves" ] && local -x LLAMA_ARG_SLOT_SAVE_PATH=$STATE/slot-saves
+  # mates/place.py saves the model's place in a conversation here before an unload and puts it
+  # back after the next load. It holds what was said, so only its owner may read it.
+  mkdir -p "$STATE/slot-saves"
+  chmod 700 "$STATE/slot-saves"
+  local -x LLAMA_ARG_SLOT_SAVE_PATH=$STATE/slot-saves
   OLLAMA_HOST=$host OLLAMA_MODELS=/usr/share/ollama/.ollama/models OLLAMA_NOPRUNE=1 \
   OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0 OLLAMA_SCHED_SPREAD=1 LLAMA_ARG_FIT_TARGET=1536,4096 \
   OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_KEEP_ALIVE=60m \
@@ -81,6 +83,8 @@ stop_server() {
     die "not stopping: qwen sessions still use the server (pids ${live% });" \
       "close them first, or set QWEN_STOP_ANYWAY=1"
   fi
+  local host
+  if host=$(find_server); then python3 -I "$HERE/../mates/place.py" save "$host"; fi
   for pid in $(pgrep -u "$(id -u)" -x ollama 2>/dev/null); do
     tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -q '^OLLAMA_HOST=' && kill "$pid" \
       && rm -f -- "$STATE/locks/$pid" && gone+=("$pid") && echo "qwen: stopped server pid $pid"

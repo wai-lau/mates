@@ -69,29 +69,28 @@ def test_unload_never_raises():
     assert "nothing to unload" in loadguard.unload_model([], boom)
 
 
-@pytest.mark.parametrize("why", ["armed", "last reply", "no script", "no model", "busy",
-                                 "it fails"])
-def test_a_script_may_use_the_model_once_before_it_goes(tmp_path, monkeypatch, why):
-    script, started = tmp_path / "before-unload", []
-    if why != "no script":
-        script.write_text("#!/bin/sh\n")
-        script.chmod(0o755)
-    monkeypatch.setattr(loadguard, "BEFORE_UNLOAD", script)
+@pytest.mark.parametrize("reply_s, waits", [(0, 0), (3, 3), (99, loadguard.LAST_REPLY_S)])
+def test_the_model_goes_once_qwens_last_reply_has_ended(monkeypatch, reply_s, waits):
+    slept = []
     monkeypatch.setattr(loadguard, "ollama_hosts", lambda: ["127.0.0.1:1"])
-    slept = []  # Qwen's last reply ends after 3 s
-    monkeypatch.setattr(loadguard, "in_flight", lambda hosts: int(
-        why == "busy" or (why == "last reply" and len(slept) < 3)))
-    monkeypatch.setattr(loadguard, "unload_model", lambda: "unloaded")
+    monkeypatch.setattr(loadguard, "in_flight", lambda hosts: int(len(slept) < reply_s))
+    monkeypatch.setattr(loadguard, "unload_model", lambda: f"unloaded after {len(slept)}")
+    assert loadguard.end_of_work(slept.append) == f"unloaded after {waits}"
 
-    def start(argv, **_):
-        if why == "it fails":
-            raise OSError("no exec")
-        started.append(argv)
-    http = _ps([] if why == "no model" else [{"name": "q"}])
-    said = [loadguard.end_of_work(http, start, slept.append) for _ in range(2)]
-    aside = str(tmp_path / "before-unload.started")
-    assert started == ([[aside]] if why in {"armed", "last reply"} else [])
-    assert said[1] == "unloaded" and (aside in said[0]) == bool(started)
+
+@pytest.mark.parametrize("busy", [0, 1])
+def test_the_place_is_saved_before_the_model_goes_but_not_in_the_middle_of_a_reply(
+        monkeypatch, busy):
+    import place
+    did = []
+    monkeypatch.setattr(place, "save", lambda host: did.append(f"save {host}"))
+    monkeypatch.setattr(loadguard, "in_flight", lambda hosts: busy)
+
+    def http(url, body=None):
+        did.append(body)
+        return {"models": [{"name": "q"}]}
+    loadguard.unload_model(["127.0.0.1:1"], http)
+    assert did == [None, *([] if busy else ["save 127.0.0.1:1"]), {"model": "q", "keep_alive": 0}]
 
 
 def test_ollama_hosts_reads_a_servers_environ(tmp_path):

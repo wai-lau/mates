@@ -193,6 +193,31 @@ def test_two_requests_at_once_load_it_once_and_both_wait_for_it(q):
     assert q.paths() == ["/api/generate", "/slots/0?action=restore"] and ends == [2, 2]
 
 
+def test_a_restore_waits_for_a_save_that_is_not_done(q, monkeypatch):
+    q.loaded = MODEL
+    did, http = [], place._http
+
+    def slow(url, *a, **k):
+        if "save" in url:
+            t.start()
+            time.sleep(0.3)
+            did.append("saved")
+        return http(url, *a, **k)
+    monkeypatch.setattr(place, "_http", slow)
+    t = threading.Thread(target=lambda: (place.restore(q.host, MODEL), did.append("looked")))
+    assert place.save(q.host)
+    t.join(5)
+    assert did == ["saved", "looked"]
+
+
+def test_the_two_commands(q, monkeypatch, capsys):
+    monkeypatch.setattr(place, "save", lambda *a: f"saved {a}")
+    monkeypatch.setattr(place, "restore", lambda *a: f"restored {a}")
+    assert [place.main(a) for a in (["save", "h"], ["restore", "h", "m"], ["save"])] == [0] * 3
+    out, err = capsys.readouterr()
+    assert out == "" and err == "qwen: saved ('h',)\nqwen: restored ('h', 'm')\n"
+
+
 def _proc(root, pid, ppid, argv, env=(), name="x (y) z"):
     d = root / str(pid)
     d.mkdir(parents=True)
@@ -218,7 +243,7 @@ def test_the_runner_is_the_llama_server_under_that_ollama(tmp_path):
 def test_the_command_never_fails_a_request(tmp_path):
     """The model relay runs it before a chat request, isolated (-I) and from any folder."""
     prog = Path(place.__file__).resolve()
-    for args in (["restore", "127.0.0.1:9", MODEL], ["restore"], []):
+    for args in (["restore", "127.0.0.1:9", MODEL], ["save", "127.0.0.1:9"], ["restore"], []):
         r = subprocess.run([sys.executable, "-I", str(prog), *args], cwd=tmp_path, timeout=20,
                            env={**os.environ, "XDG_STATE_HOME": str(tmp_path)},
                            capture_output=True, text=True)

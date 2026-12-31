@@ -245,7 +245,8 @@ run_sandboxed() {
     # first; a follower's running reply is stopped and starts over after hers.
     local prio=(); by_hand && prio=(--priority)
     python3 -I "$HERE/qwen-relay" out --sock "$RUN/ollama.sock" --to "$host" \
-      --slots "$STATE/slots" "${prio[@]}" --take "$HERE/qwen-gpu-take" & RELAY=$!
+      --slots "$STATE/slots" "${prio[@]}" --take "$HERE/qwen-gpu-take" \
+      --place "$HERE/../mates/place.py" & RELAY=$!
     if [ -n "$net" ]; then
       echo "== $(date '+%F %T') pid $$ $mnt" >> "$STATE/web.log"
       python3 -I "$HERE/qwen-relay" egress --web --sock "$RUN/web.sock" 2>> "$STATE/web.log" & WEB=$!
@@ -343,7 +344,12 @@ case "${1:-}" in
     host=$(start_server)
     # An empty generate request loads the model with the server's defaults (the same ones
     # OpenCode's requests get), then returns; it runs on after qwen exits.
-    setsid nohup curl -fsS -m 900 "http://$host/api/generate" -d "{\"model\": \"$MODEL\"}" >/dev/null 2>&1 < /dev/null &
+    # First the place saved at the last unload, if one waits (mates/place.py): it goes back only
+    # into a model that it loads itself.
+    # shellcheck disable=SC2016
+    setsid nohup sh -c 'python3 -I "$1" restore "$2" "$3"
+      exec curl -fsS -m 900 "http://$2/api/generate" -d "{\"model\": \"$3\"}"' \
+      sh "$HERE/../mates/place.py" "$host" "$MODEL" >/dev/null 2>&1 < /dev/null &
     echo "qwen: loading $MODEL on http://$host in the background" >&2
     exit ;;
   stop) stop_server; exit ;;
