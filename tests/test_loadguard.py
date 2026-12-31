@@ -69,7 +69,8 @@ def test_unload_never_raises():
     assert "nothing to unload" in loadguard.unload_model([], boom)
 
 
-@pytest.mark.parametrize("why", ["armed", "no script", "no model", "busy", "it fails"])
+@pytest.mark.parametrize("why", ["armed", "last reply", "no script", "no model", "busy",
+                                 "it fails"])
 def test_a_script_may_use_the_model_once_before_it_goes(tmp_path, monkeypatch, why):
     script, started = tmp_path / "before-unload", []
     if why != "no script":
@@ -77,7 +78,9 @@ def test_a_script_may_use_the_model_once_before_it_goes(tmp_path, monkeypatch, w
         script.chmod(0o755)
     monkeypatch.setattr(loadguard, "BEFORE_UNLOAD", script)
     monkeypatch.setattr(loadguard, "ollama_hosts", lambda: ["127.0.0.1:1"])
-    monkeypatch.setattr(loadguard, "in_flight", lambda hosts: int(why == "busy"))
+    slept = []  # Qwen's last reply ends after 3 s
+    monkeypatch.setattr(loadguard, "in_flight", lambda hosts: int(
+        why == "busy" or (why == "last reply" and len(slept) < 3)))
     monkeypatch.setattr(loadguard, "unload_model", lambda: "unloaded")
 
     def start(argv, **_):
@@ -85,10 +88,10 @@ def test_a_script_may_use_the_model_once_before_it_goes(tmp_path, monkeypatch, w
             raise OSError("no exec")
         started.append(argv)
     http = _ps([] if why == "no model" else [{"name": "q"}])
-    said = [loadguard.end_of_work(http, start) for _ in range(2)]
+    said = [loadguard.end_of_work(http, start, slept.append) for _ in range(2)]
     aside = str(tmp_path / "before-unload.started")
-    assert started == ([[aside]] if why == "armed" else [])
-    assert said[1] == "unloaded" and (aside in said[0]) == (why == "armed")
+    assert started == ([[aside]] if why in {"armed", "last reply"} else [])
+    assert said[1] == "unloaded" and (aside in said[0]) == bool(started)
 
 
 def test_ollama_hosts_reads_a_servers_environ(tmp_path):

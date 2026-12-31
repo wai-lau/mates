@@ -291,14 +291,19 @@ def unload_model(hosts=None, http=_http):
 # its own. Moved aside as it starts, so it runs once.
 QWEN_STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "qwen"
 BEFORE_UNLOAD = QWEN_STATE / "before-unload"
+LAST_REPLY_S = 30  # Qwen may still be writing the end of its last reply when its task is closed
 
 
-def end_of_work(http=_http, start=subprocess.Popen):
+def end_of_work(http=_http, start=subprocess.Popen, sleep=time.sleep):
     """Qwen's work is over: unload the model, or run BEFORE_UNLOAD, which unloads it itself."""
     with contextlib.suppress(Exception):  # whatever goes wrong here, the model is unloaded
         if os.access(BEFORE_UNLOAD, os.X_OK):
             hosts = ollama_hosts()
             loaded = any(http(f"http://{h}/api/ps").get("models") for h in hosts)
+            for _ in range(LAST_REPLY_S if loaded else 0):
+                if not in_flight(hosts):
+                    break
+                sleep(1)
             if loaded and not in_flight(hosts):
                 script = BEFORE_UNLOAD.with_name("before-unload.started")
                 os.replace(BEFORE_UNLOAD, script)
