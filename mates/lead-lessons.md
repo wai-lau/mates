@@ -24,6 +24,7 @@
 - When the deliverable is tests, the check is a list of guards to break: write it yourself, and require each break to turn a test red. With it, test writing can go to Qwen or a cheaper follower; five such jobs in one day were kept as having no check, though all were judged that way.
 - Before reading 'no change' from a simulation or benchmark, count how often it used the changed part; if hardly ever, make it use that part and measure again. A simulated player bought the upgrade under test 9 times in 65 games, so its unchanged result said nothing.
 - Before timing a service, make every measured request new so that no cache answers it, and ask whether the times fit the work done. One speech test measured 1.2 to 1.4 s a line from cached lines; fresh lines took 9.3 to 13.8 s.
+- Before a large batch of simulated runs, follow one won and one lost run from start to recorded result and confirm each is counted as it ended. One simulated player replayed won games as lost, and that was found only late in a day of tuning runs.
 
 ### Writing briefs
 
@@ -35,6 +36,7 @@
 - Before launching a follower or sending Qwen a task planned earlier, confirm on the current head that it is still undone (a search of recent commits or a probe); a split brief written before its work landed spent a whole follower run finding nothing to do.
 - Ask for a long piece of writing in parts from the first message, each with its own scope and check, and read each part before asking for the next. One whole-chapter request was interrupted after 36 minutes; split in four, the parts went out 9 to 18 minutes apart.
 - When Qwen thinks long on a brief that leaves choices open, stop it early, settle the choices yourself and send short numbered lists, one edit each. One text task stalled 49 minutes on four open items; the same work as two lists of settled edits was done in 11 minutes.
+- When a task's code reads a live screen, presses keys or waits, give its contract a case for the look that fails (no key is sent) and for the longest total wait. One such task passed all its tests, yet pressed on after a failed look and waited in four places, so the lead reworked it.
 
 ### Review, merge and logging
 
@@ -48,6 +50,7 @@
 - Before closing work on a list of findings, count every item as fixed, rejected or still open against that list, and put the counts in the row. One close said the confirmed mismatches were fixed; two were still open and needed a correction row later.
 - Before building a fix for another project's issue, look through its open pull requests as well as its commits, and look again before the long test runs. One finished fix was withdrawn because another fix for the same issue was merged during the work.
 - Log your own work as accepted only once the checks it rests on have finished; while long runs are still out, wait for them or log only the part already proved. One row was accepted while it named two measurements as pending.
+- When two reviews in a row find faults in the same new mechanism, compare its design with how the product already handles the nearest similar case before patching again. One fix was patched through six rounds, then reworked to follow existing behaviour, and the added code was removed.
 
 ### Running the panes
 
@@ -60,6 +63,7 @@
 - Keep timed CPU measurements and Qwen tasks apart: Qwen runs partly on the CPU, so each can slow the other and blur the timings. One small Qwen edit took three hours while followers ran timed comparisons for part of that time.
 - Give every background wait a time limit and an end for failure as well as success, and see its end pattern match a real line of output before leaving it. One wait looped for 2.5 hours after its job had finished, because its pattern could never match.
 - Before leaving a job to start by itself overnight, rehearse it whole from the same launcher with a small stand-in, and try its start conditions with made-up readings. One overnight test did not run, and its start rules were fixed and rehearsed only the next day.
+- Give each cloud box several short runs in one batch rather than one run each, now that starts per day are limited, and read the first results before starting the next batch. In one evening about 180 boxes were started, most for a single run that ended within about 10 minutes.
 
 ### Claude followers
 
