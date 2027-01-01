@@ -192,8 +192,9 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   with `--checked "<check>"`: its report is a claim.
   A follower done within one turn needs one plain row.
   A close without `--worker-tokens` is logged "unmeasured", and so is 0 on accepted work;
-  add a count that comes later with `mates log-tokens <id> <N>`, never a second close. Any row that
-  turns out wrong: `mates log-correct <id> "<what is true>"`, never a row of its own.
+  add a count that comes later with `mates log-tokens <id> <N>`, never a second close (it replaces a
+  wrong count with `--why "<why>"`). Any other row that turns out wrong: `mates log-correct <id>
+  "<what is true>"`, never a row of its own.
   Resuming a finished follower is a new run: log its start with `--resumes <first id>`, after a
   `claude-self` row for what you reworked in between.
   A close without `--model` takes the start's; one naming another model warns.

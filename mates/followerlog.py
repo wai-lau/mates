@@ -64,6 +64,11 @@ def start_row(recs, task_id):
                  and r.get("route") == "claude-subagent"), None)
 
 
+def _count(row):
+    """Whether a close has a real token count."""
+    return isinstance(row.get("worker_tokens"), int) and row["worker_tokens"] > 0
+
+
 def _closes(recs, start_id):
     return [r for r in recs if r.get("for_task") == start_id and r.get("route") == "claude-subagent"
             and r.get("outcome") != "started"]
@@ -77,8 +82,7 @@ def mark_resumed(rec, recs, start_id):
     if not first:
         return
     runs = {first} | {r["task_id"] for r in recs if r.get("resumes") == first}
-    before = [r["worker_tokens"] for r in recs if r.get("for_task") in runs
-              and isinstance(r.get("worker_tokens"), int) and r["worker_tokens"] > 0]
+    before = [r["worker_tokens"] for r in recs if r.get("for_task") in runs and _count(r)]
     if before:
         rec["tokens_before"] = before[-1]
 
@@ -151,15 +155,32 @@ def stale_starts(recs, now=None):
             'back>" "<why>" --for <id>.')
 
 
+def _built_on(recs, row):
+    """The ids of the closes whose `tokens_before` came from the close `row`: those of later runs
+    of the same agent, up to and with the next one that has a count of its own."""
+    start = start_row(recs, row.get("for_task")) or {}
+    first = start.get("resumes") or start.get("task_id")
+    runs = {first} | {r["task_id"] for r in recs if r.get("resumes") == first}
+    at, out = next(i for i, r in enumerate(recs) if r is row), []
+    for r in recs[at + 1:]:
+        if r.get("for_task") in runs and r.get("outcome") != "started":
+            out.append(r["task_id"])
+            if _count(r):
+                break
+    return out
+
+
 def log_tokens(args):
-    """mates log-tokens ID N: put a follower's token count in its close row, in place."""
-    p = cli._parser("log-tokens", "mates log-tokens ID N")
+    """mates log-tokens ID N: put a follower's token count in its close row, in place. --why
+    replaces a count that is there: the old one stays in the row's `correction`."""
+    p = cli._parser("log-tokens", 'mates log-tokens ID N [--why "<why the count there is wrong>"]')
     p.add_argument("id", help="the follower's start row, or the row that closed it")
     p.add_argument("tokens", type=int, help="the follower's tokens (from its completion notice)")
+    p.add_argument("--why", help="replace the count that is there, and say why it was wrong")
     a = p.parse_args(args)
     if a.tokens <= 0:
         cli.die("the token count must be above 0")
-    root = cli._lead_root()
+    root, later, why = cli._lead_root(), [], " ".join((a.why or "").split())
 
     def pick(recs):
         mine = [r for r in recs if r.get("repo") == root]
@@ -169,13 +190,27 @@ def log_tokens(args):
             cli.die(f"no follower close for {a.id} in this repo; close it with log-route --for "
                     f"{a.id} --worker-tokens {a.tokens}")
         row = hits[-1]
-        if isinstance(row.get("worker_tokens"), int) and row["worker_tokens"] > 0:
+        if _count(row) and not why:
             cli.die(f"row {row['task_id']} already has {row['worker_tokens']} worker tokens; "
-                    "nothing changed")
+                    f'nothing changed. To replace a wrong count: mates log-tokens {a.id} '
+                    f'{a.tokens} --why "<why it was wrong>"')
+        later[:] = _built_on(mine, row)
         return row
 
-    row = logrec.amend(cli.LOG, pick, {"worker_tokens": a.tokens}, drop=("tokens_why",))
-    print(f"row {row['task_id']} now has {a.tokens} worker tokens")
+    def fields(row):
+        new = {"worker_tokens": a.tokens}
+        if _count(row):
+            new["correction"] = "; ".join(filter(None, [
+                row.get("correction"), f"worker_tokens was {row['worker_tokens']}: {why}"]))
+        return new
+
+    row = logrec.amend(cli.LOG, pick, fields, drop=("tokens_why",))
+    for tid in later:
+        logrec.amend(cli.LOG, lambda recs, tid=tid: next(
+            r for r in recs if r.get("repo") == root and r.get("task_id") == tid),
+            {"tokens_before": a.tokens})
+    print(f"row {row['task_id']} now has {a.tokens} worker tokens"
+          + (f"; tokens_before follows in {', '.join(later)}" if later else ""))
     return 0
 
 

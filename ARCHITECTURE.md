@@ -396,7 +396,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `list` | yes | the panes, as a table | `panes.py:list_` |
 | `log` | yes | the audit log, as a table | `panes.py:log` |
 | `log-route` | no | log work the lead did itself or gave a subagent | `panes.py:log_route` |
-| `log-tokens` | no | add a follower's token count to its close row | `followerlog.py:log_tokens` |
+| `log-tokens` | no | add a follower's token count to its close row, or replace a wrong one (`--why`) | `followerlog.py:log_tokens` |
 | `log-correct` | no | say in a row what it got wrong, in place | `followerlog.py:log_correct` |
 | `runtime` | no | build `.mates/runtime.sh`, restart idle panes on it | `restarts.py:runtime_cmd` |
 | `parallel` | no | `on` or `off`: allow more than one open task in this repo | `restarts.py:parallel_cmd` |
@@ -1416,8 +1416,10 @@ usage was under the pace line (`under_pace`, % of the week) when it was logged. 
 `--outcome started` at launch and its close names that row with `--for`; while a started row is
 open, a same-route line without `--for` is refused, so no follower is counted twice. A start is
 closed once: a second close is refused (`followerlog.py`). A count that comes later goes into the
-close row with `mates log-tokens ID N`; that, a fix after a merge and a repo added to a restart row
-are the only changes made to a logged row (`logrec.py:amend`, under the lock every append takes). A
+close row with `mates log-tokens ID N`, and a wrong one is replaced with `--why "<why>"`: the old
+count stays in `correction`, and `tokens_before` follows in the runs resumed after it. That, a fix
+after a merge and a repo added to a restart row are the only changes made to a logged row
+(`logrec.py:amend`, under the lock every append takes). A
 resumed run logs its own start with `--resumes ID` (field `resumes`), so it holds a slot; with
 nothing logged since that run closed, a reminder asks for the lead's rework. A close whose summary
 shares no word with its start's warns that it may name the wrong row. A takeover `--for` an

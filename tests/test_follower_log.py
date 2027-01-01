@@ -43,6 +43,39 @@ def test_tokens_go_into_the_close_already_logged(m, four, by):
     assert code != 0 and "already has 70000" in err and m.log() == after
 
 
+def test_a_wrong_count_is_replaced_with_a_reason_and_later_runs_follow(m, four):
+    """90,000 entered before the notice was really 157,286, and a resumed run built on it
+    (2026-12-31)."""
+    first = _started_id(m)
+    _close(m, first, "task, haiku", "--worker-tokens", 90000)
+    for n in (200000, 260000):
+        m.run(*START, "--resumes", first)
+        _close(m, m.log()[-1]["task_id"], "task, haiku", "--worker-tokens", n)
+    before = m.log()
+    code, _, err = m.run("log-tokens", first, 157286)
+    assert code != 0 and "--why" in err and m.log() == before
+    code, out, err = m.run("log-tokens", first, 157286, "--why", "typed before\nthe notice")
+    assert code == 0, err
+    after = m.log()
+    one, two, three = (r for r in after if r.get("for_task") and r["outcome"] == "accepted")
+    assert one["worker_tokens"] == 157286
+    assert one["correction"] == "worker_tokens was 90000: typed before the notice"
+    assert two["tokens_before"] == 157286 and two["task_id"] in out
+    assert two["worker_tokens"] == three["tokens_before"] == 200000
+    changed = [a["task_id"] for a, b in zip(after, before, strict=True) if a != b]
+    assert changed == [one["task_id"], two["task_id"]]
+
+
+def test_a_count_that_comes_late_reaches_the_resumed_run(m, four):
+    first = _started_id(m)
+    _close(m, first, "task, haiku", "--tokens-why", "no notice yet")
+    m.run(*START, "--resumes", first)
+    _close(m, m.log()[-1]["task_id"], "task, haiku", "--worker-tokens", 200000)
+    assert "tokens_before" not in m.log()[-1]
+    assert m.run("log-tokens", first, 150000)[0] == 0
+    assert m.log()[-1]["tokens_before"] == 150000 and "correction" not in m.log()[-1]
+
+
 def test_tokens_need_a_close_and_a_real_count(m, four):
     tid = _started_id(m)
     before = m.log()
