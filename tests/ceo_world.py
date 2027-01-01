@@ -17,6 +17,11 @@ from cli_harness import _env  # noqa: F401  (fixture)
 START = Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()[19]
 
 
+def stamp(at):
+    """An epoch as a transcript has it."""
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(at))
+
+
 class World:
     """A ~/src with projects, their chats' records and transcripts, all in a temp home."""
 
@@ -59,6 +64,7 @@ class World:
                         {
                             "type": "assistant",
                             "uuid": str(uuid.uuid4()),
+                            "timestamp": stamp(time.time()),
                             **kw,
                             "message": {"content": [{"type": "text", "text": t}]},
                         }

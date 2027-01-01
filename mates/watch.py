@@ -8,7 +8,9 @@ work a chat chose itself may not go on or claims a step of the ladder (pie.py), 
 chat waits for the owner in its pane, there is room for work from the pie (room.py). A chat that
 ended or waits ends the wait at once; the rest are gathered for `--every` minutes, so a busy hour
 is a few wakes and not one per reply. What was reported is saved, so nothing is lost between two
-waits."""
+waits. A chat is noted there at the first look that meets it, with what was already there then: all
+it does from then on is news (one chat, opened while the watch waited, was finished for over an hour
+without a word on 2027-01-01)."""
 import json
 import os
 import time
@@ -53,13 +55,14 @@ def _save_seen(seen):
 
 
 def _look(rec, now, cache):
-    """What there is to know of one chat: {name, folder, pid, waiting, said, text, quiet,
-    items, loop, local}. The transcript is read only when it has grown since the last look, and
-    never for a private folder."""
+    """What there is to know of one chat: {name, folder, pid, started, waiting, said, text, at,
+    quiet, items, loop, local}. The transcript is read only when it has grown since the last look,
+    and never for a private folder."""
     since = now - rec.get("statusUpdatedAt", 0) / 1000
     status, sid = rec.get("status"), rec.get("sessionId")
     out = {"name": chats._line(str(rec.get("name") or "(no name)"), 60), "folder": rec["cwd"],
-           "pid": rec["pid"], "said": None, "text": None, "quiet": None, "items": [],
+           "pid": rec["pid"], "started": int(rec.get("startedAt", 0) / 1000),
+           "said": None, "text": None, "at": 0, "quiet": None, "items": [],
            "waiting": None, "loop": None, "local": None}
     if status == "waiting" and since >= WAITING_S:
         out["waiting"] = rec.get("statusUpdatedAt")
@@ -73,7 +76,7 @@ def _look(rec, now, cache):
     if status in ("idle", "shell") and since >= SETTLE_S:
         if cache.get(sid, (None,))[0] != st.st_size:
             cache[sid] = (st.st_size, chats.last_message(sid), chats.last_local(sid))
-        out["said"], out["text"] = cache[sid][1] or (None, None)
+        out["said"], out["text"], out["at"] = cache[sid][1] or (None, None, 0)
         out["local"] = cache[sid][2]
     if status == "shell" and since >= jobs.LOOP_S:
         if now - cache.get(("loop", sid), (0,))[0] >= LOOPS_S:
@@ -106,20 +109,62 @@ def ended(seen, snap, now, gone):
             and now - gone.setdefault(sid, now) >= GONE_S]
 
 
-def news(seen, snap, now, over=()):
-    """[(urgent, line)] for what `snap` holds that `seen` does not, and the chats that are `over`.
-    A chat not seen before is only noted: its first news is what it does next."""
-    out = []
+def _noted(seen, snap):
+    """`seen` with the names and pids of now, and with every chat of `snap` that it lacks, as one
+    that has told nothing yet: what it said before its process started (`since`) is old, and so are
+    the items in its doc, but for those that came after the last report on the chat it replaced."""
+    out = dict(seen)
     for sid, c in snap.items():
-        old = seen.get(sid)
+        if sid in seen:
+            out[sid] = seen[sid] | {"name": c["name"], "pid": c["pid"]}
+        else:
+            items = [o["items"] for o in seen.values() if o["folder"] == c["folder"]]
+            out[sid] = {"name": c["name"], "folder": c["folder"], "pid": c["pid"],
+                        "items": items[-1] if items else c["items"], "since": c["started"]}
+    return out
+
+
+def note():
+    """Note the chats that run now and were not met before. Without a file there is nothing to
+    add to: the first watch takes everything as read."""
+    if _file("ceo-seen.json").exists():
+        snap = snapshot(time.time(), {})
+        _save_seen(_noted(_load_seen(), snap))
+
+
+def _hold(held, seen, snap):
+    """Keep in `held` the last finished turn of each chat until it is reported, and give it back to
+    a chat that is in its next turn by now. One that is no longer there is a chat that ended or was
+    replaced: those are returned. A turn that The Envoy has read since (`mates chats`) is let go."""
+    for sid, c in snap.items():
+        if c["said"]:
+            held[sid] = ((seen.get(sid) or {}).get("said"), c)
+    for sid in [s for s, (was, _) in held.items() if (seen.get(s) or {}).get("said") != was]:
+        del held[sid]
+    for sid, (_, c) in held.items():
+        if sid in snap:
+            snap[sid].update({k: c[k] for k in ("said", "text", "at")})
+    return {sid: c for sid, (_, c) in held.items() if sid in seen and sid not in snap}
+
+
+def _finished(old, c):
+    return bool(c["said"] and c["said"] != old.get("said") and c["at"] >= old.get("since", 0))
+
+
+def news(seen, snap, now, over=(), left=None):
+    """[(urgent, line)] for what `snap` holds that `seen` does not, the turns finished by chats that
+    have `left`, and the chats that are `over`."""
+    out = [(False, f"{c['name']} (was pid {c['pid']}) finished a turn: {c['text']}")
+           for sid, c in (left or {}).items() if _finished(seen[sid], c)]
+    for sid, c in snap.items():
+        old = seen.get(sid) or _noted({}, {sid: c})[sid]
         who = f"{c['name']} (pid {c['pid']})"
-        if c["waiting"] and c["waiting"] != (old or {}).get("waiting"):
+        if c["waiting"] and c["waiting"] != old.get("waiting"):
             out.append((True, f"{who} is WAITING FOR WAI in its pane"))
-        if old is None:
-            continue
-        if c["said"] and c["said"] != old.get("said"):
+        if _finished(old, c):
             out.append((False, f"{who} finished a turn: {c['text']}"))
-        if c["local"] and c["local"][0] != (old.get("local") or [None])[0]:
+        if c["local"] and c["local"][0] != (old.get("local") or [None])[0] \
+                and (c["local"][2] or 0) >= old.get("since", 0):
             out.append((False, f"Wai ran {c['local'][1]} in {who} after its last reply, which "
                                f"starts no turn: {chats.GO_ON}"))
         known = {chats.unnumbered(i) for i in old.get("items", [])}
@@ -133,7 +178,8 @@ def news(seen, snap, now, over=()):
                                f"(process {c['loop']['pid']}) for {chats._ago(c['loop']['s'])} and "
                                "nothing it started is at work: perhaps what it waits for never "
                                f"comes. It runs: {chats._line(c['loop']['cmd'], 200)}"))
-    return out + [(True, f"{seen[s]['name']} (was pid {seen[s]['pid']}) has ended") for s in over]
+    last = {seen[s]["folder"]: seen[s] for s in over}  # with the chats it had replaced: one line
+    return out + [(True, f"{c['name']} (was pid {c['pid']}) has ended") for c in last.values()]
 
 
 def _merged(seen, snap, keep=()):
@@ -142,11 +188,13 @@ def _merged(seen, snap, keep=()):
     out = {sid: seen[sid] for sid in keep}
     for sid, c in snap.items():
         old = seen.get(sid) or {}
-        out[sid] = {k: v for k, v in c.items() if k != "text"}
+        out[sid] = {k: v for k, v in c.items() if k not in ("text", "at", "started")}
         out[sid]["said"] = c["said"] or old.get("said")
         out[sid]["local"] = c["local"] or old.get("local")
         out[sid]["quiet"] = c["quiet"] or old.get("quiet")
         out[sid]["loop"] = c["loop"] or old.get("loop")
+        if not out[sid]["said"]:  # its old words may only not have been read yet
+            out[sid]["since"] = old.get("since", 0) if old else c["started"]
     return out
 
 
@@ -202,6 +250,7 @@ def watch(args):
     if os.environ.get("MATES_CEO") != "1":
         cli.die("only The Envoy (in ~/src) watches the others: mates chats shows them now")
     claude, me, cache, gone, first = cli._claude_pid(), str(os.getpid()), {}, {}, None
+    held = {}
     shares, shares_at = {}, 0
     session.STATE_DIR.mkdir(parents=True, exist_ok=True)
     _file("ceo-watch.pid").write_text(me)
@@ -213,17 +262,23 @@ def watch(args):
             return 1
         now, seen = time.time(), _load_seen()
         snap = snapshot(now, cache)
+        if not _file("ceo-seen.json").exists():  # the first watch ever: all of it is old
+            seen = {sid: c | {"waiting": None, "since": int(now)}
+                    for sid, c in _merged({}, snap).items()}
+            _save_seen(seen)
+        elif _noted(seen, snap) != seen:
+            _save_seen(seen := _noted(_load_seen(), snap))
+        left = _hold(held, seen, snap)
         over = ended(seen, snap, now, gone)
         if now - shares_at >= SHARES_S:
             shares, shares_at = _own_work(now), now
-        shut = {r["session"] for r in autoclose.closed().values()}  # by mates itself: no news
-        found = news(seen, snap, now, [s for s in over if s not in shut])
+        shut = autoclose.closed()  # the folders whose chat mates itself closed: no news
+        found = news(seen, snap, now, [s for s in over if seen[s]["folder"] not in shut], left)
         found += [(False, line) for line in shares.values()]
-        if not seen:
-            _save_seen(_merged({}, snap))
         first = (first or now) if found else None
         if found and (any(u for u, _ in found) or now - first >= every * 60):
-            _save_seen(_merged(seen, snap, [s for s in gone if s in seen and s not in over]))
+            read = seen | {s: seen[s] | {"said": c["said"]} for s, c in left.items()}
+            _save_seen(_merged(read, snap, [s for s in gone if s in seen and s not in over]))
             if shares:
                 told = chats._read_json(_file("ceo-over.json"))
                 _save("ceo-over.json", {k: t for k, t in told.items() if now - t < 7 * 86400}

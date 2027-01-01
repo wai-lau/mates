@@ -446,6 +446,9 @@ there (`ceo.py:refuse`).
   an hour (with the loop's text; none when it has a time limit, counts, or watches a live job;
   `jobs.py:wait_loop`, from `/proc`), own work that should give way and room for more are gathered
   for 10 minutes. An item that only got or changed its number is not new (`chats.py:unnumbered`).
+  A chat is noted at the first look that meets it (and by `mates open`), and all it does from then
+  on is news; what it said before its process started is old. A finished turn stays news until it
+  is told, also when the chat is in its next turn by then, was replaced or has ended.
   What was reported is in `~/.claude/mates/ceo-seen.json`. `mates chats` from The Envoy counts as
   read there too: all chats, or only the ones named (`mates chats SoX`). A new item for Wai and a
   chat that waits for her stay news until the watch has told them. It ends with the claude that

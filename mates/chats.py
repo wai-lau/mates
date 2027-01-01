@@ -138,7 +138,7 @@ def _wake_line(rec, now):
 
 
 def last_message(session_id):
-    """(id, start) of the last thing the chat said, or None."""
+    """(id, start, epoch) of the last thing the chat said, or None."""
     for raw in reversed(_end(session_id)):
         if '"assistant"' not in raw:
             continue
@@ -150,7 +150,9 @@ def last_message(session_id):
             continue
         if said and not d.get("isSidechain"):
             prose = [x for x in said[-1].splitlines() if not x.lstrip().startswith("|")]
-            return d.get("uuid"), _line(" ".join(prose).replace("**", ""), SHOWN)
+            when = str(d.get("timestamp") or "")[:19]
+            return (d.get("uuid"), _line(" ".join(prose).replace("**", ""), SHOWN),
+                    logrec.epoch(when + "Z") or 0)
     return None
 
 
@@ -451,6 +453,9 @@ def open_(args):
         if r.returncode != 0 or not r.stdout.strip():
             cli.die(f"cannot find this pane's tmux session: {r.stderr.strip()}", 3)
         window, rec, up, took = start(path, r.stdout.strip())
+        if os.environ.get("MATES_CEO") == "1":  # as it is before The Envoy gives it a task
+            import watch
+            watch.note()
         where = f", tmux window {window}"
     if not rec:
         print(f"mates: no chat answered in {path}{where} in {OPEN_WAIT_S} s: it may be asking Wai "
