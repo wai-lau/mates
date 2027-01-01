@@ -167,6 +167,7 @@ lapsed, the digest is skipped with a warning and `qwen` runs without it.
 | `~/.local/state/qwen/opencode/<repo key>/` | OpenCode sessions for one repo and its worktrees (persist between runs); `qwen opencode-dir` prints it |
 | `~/.local/state/qwen/server.port` | the last server's port, reused when free so open panes' relays keep working |
 | `~/.local/state/qwen/locks/<pid>` | one per OpenCode session, and one for the server; hosaka sees the 5070 Ti as Qwen's only while it has a model loaded |
+| `~/.local/state/qwen/relay.log` | what the model relay did, such as a saved place put back |
 | `~/.local/state/qwen/web.log` | the connections hand-launched sessions made |
 | `~/.config/qwen/copy-in` | files copied in |
 | `~/.config/qwen/keep` | git-ignored folders a hand-launched Qwen may read |

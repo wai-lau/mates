@@ -244,9 +244,11 @@ run_sandboxed() {
     # --slots: every model relay shares it, so Wai's own qwen (by hand: --priority) goes
     # first; a follower's running reply is stopped and starts over after hers.
     local prio=(); by_hand && prio=(--priority)
+    # Its messages go to a file: on the terminal they would be drawn over OpenCode's screen.
+    echo "== $(date '+%F %T') pid $$ $mnt" >> "$STATE/relay.log"
     python3 -I "$HERE/qwen-relay" out --sock "$RUN/ollama.sock" --to "$host" \
       --slots "$STATE/slots" "${prio[@]}" --take "$HERE/qwen-gpu-take" \
-      --place "$HERE/../mates/place.py" & RELAY=$!
+      --place "$HERE/../mates/place.py" 2>> "$STATE/relay.log" & RELAY=$!
     if [ -n "$net" ]; then
       echo "== $(date '+%F %T') pid $$ $mnt" >> "$STATE/web.log"
       python3 -I "$HERE/qwen-relay" egress --web --sock "$RUN/web.sock" 2>> "$STATE/web.log" & WEB=$!

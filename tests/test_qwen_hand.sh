@@ -52,6 +52,14 @@ check "by hand, shell: .env and key files read empty, .env.example kept" 'grep -
 check "by hand, shell: git remote credentials blanked" 'grep -qx "https://example.com/r.git" <<<"$nsby"'
 check "by hand: the .env on disk is untouched" 'grep -qx TOKEN=s3cret "$T/repo/.env"'
 check "by hand: each launch is logged in web.log" 'grep -q "^== .* $HW$" "$T/state/qwen/web.log"'
+in_ "$T/repo" "$QWEN" shell -c 'sleep 4' >/dev/null 2>&1 & hold=$!
+for _ in $(seq 40); do
+  relay=$(/usr/bin/pgrep -f "qwen-relay out .*--slots $T/state/qwen/slots" | head -1)
+  [ -n "$relay" ] && break; sleep 0.1
+done
+relay_err=$(readlink "/proc/$relay/fd/2" 2>/dev/null); wait "$hold"
+check "the model relay writes to relay.log, never over OpenCode's screen" \
+  '[ "$relay_err" = "$T/state/qwen/relay.log" ]'
 check "by hand: Qwen works in the hand worktree, not the checkout" '[ -d "$HW" ] && grep -qx "qwen: Qwen.s changes stay in $HW.*" "$T/hand.err"'
 in_ "$T/repo" "$QWEN" shell -c 'echo "need data/" >> /run/qwen/requests.md' >/dev/null 2>&1
 # cli before leadrequests: the two import each other
