@@ -2,6 +2,8 @@
 takes the summary, the choice that Claude Code has marked, so that the chat can be messaged."""
 
 # ruff: noqa: F811, RUF001  (fixtures are taken by name; Claude Code's own mark)
+import datetime
+import json
 import os
 import socket
 import subprocess
@@ -11,9 +13,12 @@ import types
 import pytest
 
 import cli  # first: the command modules import it back
+import ceo
 import chats
 import layout
+import leadwake
 import resumed
+import session
 from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
 
 DIALOG = """\
@@ -151,6 +156,9 @@ def test_a_running_chat_with_no_dialog_is_refused_as_before(pane, w, capsys):
 @pytest.fixture
 def boot(pane, monkeypatch):
     monkeypatch.setattr(resumed, "time", chats.time)  # the same clock
+    monkeypatch.setattr(ceo, "up_s", lambda: 320 + pane.clock - resumed.LOOK_S)
+    pane.woke = []
+    monkeypatch.setattr(leadwake, "wake", lambda *a: pane.woke.append(a) or True)
     return pane
 
 
@@ -185,3 +193,36 @@ def test_after_a_boot_enter_is_pressed_once_a_chat(boot, w, capsys):
     w.chat("alpha", **boot.up)
     boot.after = {}  # the dialog stays
     assert _run(capsys, "resumed")[0] == 0 and boot.keys == ["Enter"]
+
+
+def _envoy(boot, w, *rows):
+    """The Envoy's chat stands idle; its transcript ends with `rows` of (type, seconds ago)."""
+    sid = "1" * 36
+    w.chat(".", **{**boot.up, "status": "idle", "waitingFor": None, "sessionId": sid})
+    p = session.PROJECTS_DIR / "x" / f"{sid}.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    now = chats.time.time() + resumed.LOOK_S
+    p.write_text("cut row}\n" + "".join(json.dumps({"type": kind, "timestamp": datetime.datetime
+        .fromtimestamp(now - ago, datetime.UTC).isoformat()}) + "\n" for kind, ago in rows))
+
+
+def test_after_a_boot_the_silent_envoy_gets_its_first_message(boot, w, capsys):
+    _envoy(boot, w, ("assistant", 4000), ("user", 100))
+    _, out, _ = _run(capsys, "resumed")
+    assert boot.woke == [(chats.src(), ceo.BOOT)] and "typed it" in out
+
+
+def test_after_a_boot_an_envoy_that_has_answered_gets_nothing(boot, w, capsys):
+    _envoy(boot, w, ("assistant", 4000), ("assistant", 200))
+    assert _run(capsys, "resumed")[0] == 0 and not boot.woke
+
+
+def test_long_after_a_boot_nothing_is_typed(boot, w, capsys, monkeypatch):
+    _envoy(boot, w, ("assistant", 99999))
+    monkeypatch.setattr(ceo, "up_s", lambda: ceo.BOOT_S + 1)
+    assert _run(capsys, "resumed")[0] == 0 and not boot.woke
+
+
+def test_no_other_chat_gets_the_first_message(boot, w, capsys):
+    w.chat("alpha", **{**boot.up, "status": "idle", "waitingFor": None})
+    assert _run(capsys, "resumed")[0] == 0 and not boot.woke

@@ -262,6 +262,7 @@ def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, c
     monkeypatch.setattr(layout, "_tmux", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
     monkeypatch.setattr(session, "tag_pane", lambda *a: None)
     monkeypatch.chdir(w.src)
+    monkeypatch.setattr(ceo, "up_s", lambda: 86400)
 
     def launch(*args):
         assert cli.main(["launch", *args]) == 0
@@ -289,6 +290,11 @@ def test_launch_in_src_starts_the_ceo_and_brings_its_talk_back(w, monkeypatch, c
         assert again[again.index("--resume") + 1] == sid and ceo.FIRST in again
         assert again[again.index("-n") + 1] == "The Envoy"  # a restart gives the name back
     assert ceo.FIRST not in launch("--", "hello")
+    monkeypatch.setattr(ceo, "up_s", lambda: 30)  # the computer has just started: once a boot
+    assert ceo.BOOT not in launch("--", "hello")
+    first = launch("--lead-only")
+    assert first[-3:] == ["--", ceo.BOOT, ""] and ceo.FIRST not in first
+    assert launch("--lead-only")[-3:] == ["--", ceo.FIRST, ""]
     monkeypatch.setenv("MATES_RELAUNCH", "1")  # bin/mates adds its own note
     assert "--" not in launch("--lead-only")
     assert "--session-id" in launch("--fresh")

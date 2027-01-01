@@ -434,7 +434,9 @@ there (`ceo.py:refuse`).
   (`chats.py:_take_summary`); any other question, a private folder and a running chat whose tab is
   on screen stay Wai's. After a start of the computer `~/bin/tmux-claude-panes` runs
   `mates resumed`, which does the same for 5 minutes in every chat that tmux brought back, The
-  Envoy's and the one on screen included. An open item is shown with its number first, `SOX-2
+  Envoy's and the one on screen included. The Envoy's first message after a boot (`ceo.py:BOOT`,
+  once a boot) sends it to check the boot and go on; if its chat has said nothing by then and is
+  idle, `resumed` types it. An open item is shown with its number first, `SOX-2
   (Offers): ...`, so Wai
   can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its

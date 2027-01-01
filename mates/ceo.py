@@ -19,6 +19,12 @@ TITLE = chats.CEO[0]
 # Its first message: left at an empty prompt it would watch nothing until the owner typed.
 FIRST = ("[mates] You have just been started. Run `mates chats` and `mates priority`, tell Wai "
          "what waits on her and what is going on, then start `mates watch` in the background.")
+# The same at the first start after the computer's: nobody may be there, and every other chat is
+# idle until The Envoy writes to it.
+BOOT = ("[mates] The computer has restarted, and this chat with it. Do what your rules say after a "
+        "restart, check the boot with monitoring, then go on with the work. The other chats are "
+        "back, but idle until you message them.")
+BOOT_S = 900  # a start this soon after the computer's belongs to it
 # the rest work on a repo
 COMMANDS = {"launch", "chats", "open", "watch", "priority", "followers", "feedback",
             "cloud", "wall-say", "autoclose", "stay"}
@@ -37,6 +43,20 @@ def refuse(cmd):
                 "chat (mates chats lists them, mates open <folder> starts one)")
 
 
+def up_s():
+    """Seconds since the computer (WSL) started."""
+    return float(Path("/proc/uptime").read_text().split()[0])
+
+
+def _first(state):
+    """The first message of this start; BOOT once a boot, which `state` remembers."""
+    boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    if up_s() > BOOT_S or state.get("boot") == boot:
+        return FIRST
+    state["boot"] = boot
+    return BOOT
+
+
 def _prompt():
     private = Path.home() / ".claude" / "private.md"
     files = [PROMPT, private] if os.access(private, os.R_OK) else [PROMPT]
@@ -46,7 +66,8 @@ def _prompt():
 def start(args):
     """`mates launch` in ~/src: tag the pane and print The Envoy's claude argv. The conversation
     comes back unless --fresh. bin/mates adds its own note after a crash or /restart
-    (MATES_RELAUNCH); any other start gets FIRST, unless the owner gave claude arguments."""
+    (MATES_RELAUNCH); any other start gets FIRST or BOOT, unless the owner gave claude
+    arguments."""
     fresh, _, claude_args = launch._parse_launch(args)
     pane = os.environ.get("TMUX_PANE") or cli.die("launch runs in a tmux pane (use bin/mates)")
     root, warnings = str(chats.src()), []
@@ -62,9 +83,9 @@ def start(args):
     r = layout._tmux("set-option", "-w", "-t", pane, "@mates-window", session.repo_key(root))
     if r.returncode != 0:
         cli.die(f"tmux set-option @mates-window failed: {r.stderr.strip()}", 1)
-    session.save(root, state)
     if not claude_args and os.environ.get("MATES_RELAUNCH") != "1":
-        claude_args = ["--", FIRST]
+        claude_args = ["--", _first(state)]
+    session.save(root, state)
     argv = launch._claude_argv(root, session_args, claude_args, "MATES_CEO=1", _prompt(),
                                away.settings())
     sys.stdout.buffer.write(b"".join(a.encode() + b"\0" for a in argv))
