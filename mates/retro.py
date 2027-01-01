@@ -245,8 +245,10 @@ def _prompt(day, lines, lessons_text, prior, chats):
     if gaps:
         parts.append("## Stretches with no log row (computed, data)\n\n" + "".join(g + "\n" for g in gaps))
     boxes = cloud.boxends.day_lines(day, logrec.records(cli.LOG))
-    if boxes:
-        parts.append("## Cloud boxes started (data)\n\n" + "".join(b + "\n" for b in boxes))
+    limit = cloud.boxcap.day_line(day)
+    if boxes or limit:
+        parts.append("## Cloud boxes started (data)\n\n"
+                     + "".join(b + "\n" for b in [*([limit] if limit else []), *boxes]))
     if chats:
         parts.append(_chat_prompt(day, chats))
     friction = feedback.day_rows(day)

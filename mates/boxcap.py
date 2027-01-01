@@ -80,6 +80,20 @@ def line(now):
             f"{max(0, A_DAY - today - more)} of today's {A_DAY} are left.")
 
 
+def day_line(day, now=None):
+    """How many boxes count against the limit on `day` (YYYY-MM-DD, local time), for the retro. That
+    of 2026-12-31 read 220 starts on one day and no count, and took the limit for broken."""
+    at = [r["at"] for r in cloud.boxes(now=now) if r.get("id")
+          and time.strftime("%Y-%m-%d", time.localtime(r["at"])) == day]
+    if not at:
+        return None
+    early = sum(t < SINCE for t in at)
+    return (f"The limit on {day} (local time, 00:00 to 24:00): {len(at) - early} of {A_DAY} used"
+            + (f"; {early} more were started before the limit began, at "
+               f"{time.strftime('%H:%M', time.localtime(SINCE))}, and do not count"
+               if early else ""))
+
+
 @contextlib.contextmanager
 def place(die):
     """Hold one place for the start inside, or `die` with why there is none. Two starts at the same

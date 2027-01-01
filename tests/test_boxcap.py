@@ -156,3 +156,21 @@ def test_her_own_machine_is_named_first(box, capsys):
     d.mkdir(parents=True, exist_ok=True)
     (d / "heavy-first").write_text("First: the attic machine.\n")
     assert _run(capsys, "cloud")[1].startswith("First: the attic machine.\n\nA cloud box is for")
+
+
+def test_the_retro_reads_the_days_count_apart_from_what_came_before_the_limit(at, monkeypatch):
+    """220 starts on the day the limit began read as a limit that did not hold (2026-12-31)."""
+    monkeypatch.setattr(boxcap, "SINCE", NOON - 1800)
+    assert boxcap.day_line("2027-01-05", NOON) is None
+    at(*[1] * 3, *[0.25] * 2, 24)
+    line = boxcap.day_line("2027-01-05", NOON)
+    assert "2 of 40 used; 3 more were started before the limit" in line
+    monkeypatch.setattr(boxcap, "SINCE", 0)
+    assert boxcap.day_line("2027-01-05", NOON).endswith("5 of 40 used")
+    assert "- " not in line and f"{line}\n" in _retro_prompt(monkeypatch, line)
+
+
+def _retro_prompt(monkeypatch, line):
+    import retro
+    monkeypatch.setattr(boxcap, "day_line", lambda day: line)
+    return retro._prompt("2027-01-05", [], "", [], [])
