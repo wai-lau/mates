@@ -1132,6 +1132,10 @@ passed over). It is read from the lead's checkout, so Qwen cannot add to it, and
 such a file out of `unnamed-file` (`guard.py:generated_patterns`). The file still shows in the
 diff.
 
+A check often copies the lead's proof files into the tests folder, and Qwen runs it too. A plain
+file that is byte for byte the proof file of the same name raises no `test-file`, `test-skipped` or
+`unnamed-file` (`review.py:_proof_copies`). One changed byte, and it does.
+
 ### Merge
 
 `mates merge N [-m "<message>"] [--ack kind:path,...]` (`mates/landing.py:merge`)

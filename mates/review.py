@@ -1,5 +1,6 @@
 """Check and diff commands: run a check on a worktree, view the diff against the task's base."""
 import contextlib
+import hashlib
 import os
 import re
 import signal
@@ -215,6 +216,31 @@ def _hooks_path(root):
     return own[-1] if own else None
 
 
+def _proof_copies(root, n, tree, base):
+    """The changed paths whose file in `tree` is byte for byte the lead's proof file of the same
+    name (`.mates/proofs/`, which Qwen cannot write). A link or an executable file is none."""
+    folder = Path(root) / ".mates" / "proofs"
+    if not folder.is_dir():
+        return set()
+    mine, out = {}, set()
+    for f in folder.rglob("*"):
+        mine.setdefault(f.name, []).append(f)
+
+    def is_mine(f, blob):
+        data = f.read_bytes() if f.is_file() else None
+        return data is not None and blob == hashlib.sha1(
+            b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()  # git's own id
+
+    raw = git_safe(root, n, "diff", "--raw", "--no-abbrev", "--no-renames", "-z", base, tree,
+                   attrs=base).stdout.split("\0")
+    for meta, path in zip(raw[::2], raw[1::2], strict=False):  # ":100644 100644 <old> <new> M"
+        _, mode, _, blob, _ = meta.split()
+        if mode == "100644" and any(
+                is_mine(f, blob) for f in mine.get(path.rpartition("/")[2], ())):
+            out.add(gitsafe.lossy(path))
+    return out
+
+
 def _snapshot_diff(root, n, task):
     """(tree, full diff, stat, numstat, guard flags) for Qwen worktree n's snapshot against the
     task's base (with the files sent with --include). Raises GitError."""
@@ -231,7 +257,8 @@ def _snapshot_diff(root, n, task):
     flags = guard.guard_flags(full, task["files"], hooks_path=hooks,
                               runtime_files=runtime.runtime_files(root, base),
                               binary_paths=[gitsafe.lossy(x) for x in _binary_paths(numstat)],
-                              generated=guard.generated_patterns(root))
+                              generated=guard.generated_patterns(root),
+                              proofs=_proof_copies(root, n, tree, base))
     return tree, full, stat_, numstat, flags
 
 

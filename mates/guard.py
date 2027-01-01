@@ -198,9 +198,11 @@ def _removed_texts(diff_text: str) -> set[str]:
 
 
 def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime_files=(),
-                binary_paths=(), generated=()) -> list[str]:
+                binary_paths=(), generated=(), proofs=()) -> list[str]:
     """The flags of a diff. `generated` (generated_patterns) leaves a file out of `unnamed-file`,
-    and only when nothing else about it raised a flag."""
+    and only when nothing else about it raised a flag. A path in `proofs` is a copy of the lead's
+    own proof file (review.py:_proof_copies), made to run the check: no test that Qwen wrote or
+    bent, so no `test-file` flag, and `unnamed-file` as for a generated one."""
     named = set(brief_files)
     hook_dirs = _hook_dirs(hooks_path)
     runtime = set(runtime_files)
@@ -226,8 +228,9 @@ def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime
         if path in runtime or MANIFEST.match(posixpath.basename(path)):
             flags.append(f"runtime-input:{path}")
         if TEST_FILE.search(path):
-            flags.append(f"test-file:{path}")
-            if any(SKIP.search(l) for l in added):
+            if path not in proofs:
+                flags.append(f"test-file:{path}")
+            if path not in proofs and any(SKIP.search(l) for l in added):
                 flags.append(f"test-skipped:{path}")
             if any(ASSERT.search(l) for l in removed):
                 flags.append(f"assertion-removed:{path}")
@@ -235,7 +238,8 @@ def guard_flags(diff_text: str, brief_files: list[str], hooks_path=None, runtime
             flags.append(f"owner-quote:{path}")
         if any(AUTHORSHIP.search(l) and l.strip() not in moved for l in added):
             flags.append(f"authorship:{path}")
-        if path not in named and (len(flags) > before or not _generated(path, generated)):
+        if path not in named and (len(flags) > before or not (
+                path in proofs or _generated(path, generated))):
             flags.append(f"unnamed-file:{path}")
     return flags
 
