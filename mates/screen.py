@@ -104,12 +104,13 @@ def idle_line(q, db, pane, sid):
 
 def busy(q, db, pane, since=0, sid=None, lines=None):
     """The one busy rule (send, answer, check, wait). The spinner on screen means busy.
-    Without it, with the input box on screen and mates' last paste over PASTE_GRACE_S old,
+    Without it, with OpenCode's input box or its side panel on screen and mates' last paste
+    over PASTE_GRACE_S old,
     busy means the chat is mid-reply in the database (session.opencode_mid_reply) by the
     OpenCode now in the pane and within MID_REPLY_S: a screen read can miss the spinner
     (human-music, 2026-11-16: wait said idle mid-reply), while a killed pane's unfinished
     reply or a stray write to an old session must not read busy. Right after a paste, or
-    with no box on screen, the database rule decides (messages since `since`). `lines`: a
+    with neither on screen, the database rule decides (messages since `since`). `lines`: a
     capture of the pane just taken."""
     lines = _screen(pane) if lines is None else lines
     border = _box_border(lines)
@@ -120,7 +121,8 @@ def busy(q, db, pane, since=0, sid=None, lines=None):
     if sid is None or sid == left:  # a send --continue after it records the old id
         sid = session.opencode_session(q["worktree"], db)
         sid = None if sid == left else sid  # the new one has no row before its first message
-    if border is not None and not (paste and time.time() - paste < cli.PASTE_GRACE_S):
+    drawn = border is not None or _panel_covers(lines, border)
+    if drawn and not (paste and time.time() - paste < cli.PASTE_GRACE_S):
         last = session.opencode_mid_reply(sid, db)
         return last is not None and time.time() - last < cli.MID_REPLY_S and last >= _pane_started(pane)
     if sid is None and not since:
@@ -175,10 +177,16 @@ START_WAIT_S = 120  # and at least until the pane is this old: qwen first frees 
 _PANELS_CLOSED = set()
 
 
+def _panel_covers(lines, border):
+    """True when the side panel hides the whole chat, as it does in a pane of 41 columns: then
+    neither the input box nor the spinner is on screen, though OpenCode runs."""
+    return border is None and any(PANEL_OPEN.search(line) for line in lines)
+
+
 def _chat_squeezed(lines):
     border = _box_border(lines)
-    if border is None:  # no box at all: at 41 columns the panel covers the whole chat
-        return any(PANEL_OPEN.search(line) for line in lines)
+    if border is None:
+        return _panel_covers(lines, border)
     if _panel_hidden(_footer(lines, border)):
         return False
     return len(lines[border].strip()) < CHAT_MIN

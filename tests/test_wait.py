@@ -14,6 +14,7 @@ import session
 from cli_harness import _env  # noqa: F401  (autouse: the isolated environment every test runs in)
 from cli_harness import EMPTY_BOX, IDLE_FOOTER, SPIN_FOOTER, _capture, _escape_presses, _escapes, _stopped, _used_screen
 from cli_harness import m  # noqa: F401  (a fixture: tests take it as an argument)
+from test_opencode_panel import ONLY_PANEL
 
 
 def test_wait_done(m):
@@ -252,6 +253,21 @@ def test_no_spinner_and_an_unfinished_reply_reads_busy(m):
     assert m.run("wait", 1, "--timeout", "0.5")[1] == "timeout\n"
     code, _, err = m.run("check", 1, "--", "true")
     assert code != 0 and "busy" in err
+
+
+def test_a_panel_over_the_whole_chat_does_not_hide_a_long_quiet_reply(m):
+    """At 41 columns neither box nor spinner shows; a slow reload kept the chat quiet for over
+    STALE_S and `wait` said idle mid-reply (2026-12-31)."""
+    _mid_step(m, ago=session.STALE_S + 60)
+    _capture(m, ONLY_PANEL)
+    assert cli.busy(_q1(m), m.db, "%1", since=time.time() - 600) is True
+    assert m.run("wait", 1, "--timeout", "0.5")[1] == "timeout\n"
+
+
+def test_a_panel_over_the_whole_chat_still_reads_idle_after_the_reply(m):
+    _mid_step(m, completed_ago=40, finish="stop")
+    _capture(m, ONLY_PANEL)
+    assert m.run("wait", 1, "--timeout", "5")[1] == "idle\n"
 
 
 def test_no_spinner_and_a_finished_reply_reads_idle(m):
