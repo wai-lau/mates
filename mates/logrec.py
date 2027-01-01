@@ -35,6 +35,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "tokens_why",  # a follower close with no token count: why there is none
           "panes_in_use", "cut_off",  # an unload's row: the panes it met; a reply cut off
           "reply_s",  # an interrupt row: seconds since the lead's last message to the pane
+          "boot",  # a restart row: the kernel's id of that boot
           "repos",  # a restart row: every repo whose mates has started since that boot
           "back_to_back",  # true: 0 lead tokens, as the row under 30 s before took the window
           "chat_messages",  # a chat-result row: the messages sent since the pane's last one

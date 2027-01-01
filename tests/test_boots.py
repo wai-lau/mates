@@ -41,6 +41,33 @@ def test_a_restart_since_the_last_row_is_logged_once(m):
     assert logrec.epoch(r["ts"]) == BOOT  # dated at the boot, not at mates' start
 
 
+def _boot(name, at):
+    f = loadguard.PROC / "sys/kernel/random/boot_id"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(f"{name}\n")
+    (loadguard.PROC / "stat").write_text(f"btime {at}\n")
+
+
+def test_a_boot_time_that_drifts_is_still_one_boot(m):
+    """One boot of 2026-12-31 read as 20:42, 20:46, 20:49 and 21:12, a row each."""
+    for i, drift in enumerate((0, 244, 431, 1838)):
+        _row(m, BOOT - 3600, repo=f"/r{i}")
+        _boot("one", BOOT + drift)
+        boots.log_restart(f"/r{i}")
+    (r,) = _restarts(m)
+    assert r["repos"] == ["/r0", "/r1", "/r2", "/r3"] and r["boot"] == "one"
+    assert logrec.epoch(r["ts"]) == BOOT
+
+
+def test_two_boots_within_two_minutes_are_two_rows(m):
+    """The night of 2027-01-01 had boots at 05:01:48 and 05:03:27."""
+    _row(m, BOOT - 3600)
+    for name, at in (("one", BOOT), ("two", BOOT + 99)):
+        _boot(name, at)
+        boots.log_restart(str(m.root))
+    assert [r["boot"] for r in _restarts(m)] == ["one", "two"]
+
+
 def test_one_boot_is_one_row_however_many_repos_start_at_once(m):
     """8 leads started within a second of each other on 2026-12-24 and left 8 rows."""
     repos = sorted(f"/r{i}" for i in range(8))

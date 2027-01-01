@@ -1370,8 +1370,9 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 
 Other lines: `runtime` (the files, the hash, the panes restarted), `parallel`, `pane` (an `event`:
 `idle-close`, `windows-unload`, `refit`, `despite-load`, `interrupt`, `chat`, `chat-result`,
-`restart`: the machine booted at `ts`, one row per boot, whose `repos` names every repo where mates
-has started since, `boots.py`; the retro's stretches with no rows name it), and `claude-self` or
+`restart`: the machine booted at `ts`, one row per boot (`boot`: the kernel's id of it, as the boot
+time read back can drift), whose `repos` names every repo where mates has started since, `boots.py`;
+the retro's stretches with no rows name it), and `claude-self` or
 `claude-subagent` from `mates log-route <route> "<summary>" "<reason>" [--outcome O] [--model NAME]
 [--worker-tokens N | --tokens-why "<reason>"] [--for TASK_ID] [--share P] [--resumes ID] [--checked
 "<check>"] [--why W]`. A log-route line adds `model` (the follower's model), `worker_tokens` (the
