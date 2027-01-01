@@ -117,7 +117,7 @@ def _not_restartable(q, pane, db):
     if cli.busy(q, db, pane):
         return "busy (OpenCode is replying)"
     live = cli._tmux_out("display", "-p", "-t", pane, "#{" + cli.QWEN_LIVE + "}").strip() == "1"
-    if live and not cli.input_empty(pane):
+    if live and not cli.screen.restart_box_empty(pane):
         return "holding text in its input box (Wai may be typing)"
     return None
 

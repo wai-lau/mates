@@ -161,6 +161,21 @@ def input_empty(pane):
     return input_text(pane) == ""
 
 
+def restart_box_empty(pane):
+    """`input_empty` for a command that restarts the pane after it: a side panel that hides the box
+    is closed for the look (Ctrl+X B) and opened again at once, whatever the box held, so no key
+    reaches the qwen started next. `input_empty` itself presses nothing: the watcher asks it every
+    minute."""
+    if not _chat_squeezed(_screen(pane)):
+        return cli.input_empty(pane)
+    cli._tmux_out("send-keys", "-t", pane, "C-x", "b")
+    try:
+        time.sleep(cli.PANEL_REDRAW_S)
+        return cli.input_empty(pane)
+    finally:
+        cli._tmux_out("send-keys", "-t", pane, "C-x", "b")
+
+
 BOX_TEXT_SHOWN = 2000  # characters of the box's text a refusal prints
 BSPACE_MARGIN = 20  # extra Backspaces past the text: the rows may hide spaces and newlines
 BSPACE_CHUNK = 200  # keys per tmux send-keys call
