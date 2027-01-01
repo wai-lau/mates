@@ -43,6 +43,7 @@ import leadrequests
 import leadwake
 import reaper
 import restarts
+import resumed
 import roomguard
 import review
 import screen
@@ -65,7 +66,8 @@ LEAD_PROMPT = (HERE / "lead.md", HERE / "lead-lessons.md")
 QWEN_LIVE = "@mates-qwen-live"  # set on a Qwen pane while its qwen runs (qwen_cmd)
 # the rest run only from a lead (see _is_lead)
 OPEN_COMMANDS = {"launch", "list", "log", "retro", "followers", "chats", "open",
-                 "watch", "priority", "wake", "wall-say", "cloud", "autoclose", "stay"}
+                 "watch", "priority", "wake", "wall-say", "cloud", "autoclose", "stay",
+                 "resumed"}
 
 
 def die(msg, code=2):
@@ -451,7 +453,7 @@ COMMANDS = {"launch": launch, "retro": restarts.retro, "send": _reopening_panels
             "chats": chats.chats, "open": chats.open_, "cloud": cloud.cloud,
             "watch": watch.watch, "priority": priority.priority, "own": ownwork.own,
             "wake": leadwake.command, "wall-say": wall.command, "worktrees": worktrees.command,
-            "autoclose": autoclose.command, "stay": autoclose.stay}
+            "autoclose": autoclose.command, "stay": autoclose.stay, "resumed": resumed.command}
 
 
 def main(argv=None):

@@ -290,7 +290,7 @@ def test_open_commands_are_exactly_these():
     assert {"launch", "list", "log", "retro", "followers",
                                  "chats", "open", "watch", "priority",
                                  "wake", "wall-say", "cloud",
-                                     "autoclose", "stay"} == cli.OPEN_COMMANDS
+                                     "autoclose", "stay", "resumed"} == cli.OPEN_COMMANDS
 
 
 @pytest.mark.parametrize("cmd", sorted(set(cli.COMMANDS) - cli.OPEN_COMMANDS))

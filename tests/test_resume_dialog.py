@@ -13,6 +13,7 @@ import pytest
 import cli  # first: the command modules import it back
 import chats
 import layout
+import resumed
 from ceo_world import _env, _run, w  # noqa: F401  (fixtures)
 
 DIALOG = """\
@@ -142,3 +143,45 @@ def test_a_running_chat_with_no_dialog_is_refused_as_before(pane, w, capsys):
     w.chat("alpha", **{**pane.up, "status": "idle", "waitingFor": None})
     rc, _, err = _run(capsys, "open", "alpha")
     assert rc == 2 and "already has a chat" in err and not pane.keys
+
+
+# --- `mates resumed`: after a start of the computer, with nobody at the keyboard
+
+
+@pytest.fixture
+def boot(pane, monkeypatch):
+    monkeypatch.setattr(resumed, "time", chats.time)  # the same clock
+    return pane
+
+
+def test_after_a_boot_every_chat_is_helped_the_one_on_screen_too(boot, w, capsys):
+    w.chat("alpha", **boot.up)
+    boot.clients = "@7\n"
+    rc, out, err = _run(capsys, "resumed")
+    assert rc == 0 and boot.keys == ["Enter"] and "alpha: resumed from its summary" in out, err
+
+
+def test_after_a_boot_the_envoys_own_chat_is_helped(boot, w, capsys):
+    w.chat(".", **boot.up)
+    boot.after = {}  # the fake would bring up alpha
+    assert _run(capsys, "resumed")[0] == 0 and boot.keys == ["Enter"]
+
+
+def test_after_a_boot_a_chat_that_comes_up_later_is_helped(boot, w, capsys):
+    boot.done, boot.after = 60, {}  # alpha comes up after a minute, at the dialog
+    assert _run(capsys, "resumed")[0] == 0 and boot.keys == ["Enter"] and boot.clock > 60
+
+
+@pytest.mark.parametrize("screen", [MOVED, QUOTED, " Do you trust this folder?\n ❯ 1. Yes\n"])
+def test_after_a_boot_any_other_question_is_left_to_her(boot, w, capsys, screen):
+    w.chat("alpha", **boot.up)
+    boot.screen = screen
+    rc, out, _ = _run(capsys, "resumed")
+    assert rc == 0 and not boot.keys and "0 of 1 chats" in out
+    assert boot.clock < resumed.LOOK_S + 10
+
+
+def test_after_a_boot_enter_is_pressed_once_a_chat(boot, w, capsys):
+    w.chat("alpha", **boot.up)
+    boot.after = {}  # the dialog stays
+    assert _run(capsys, "resumed")[0] == 0 and boot.keys == ["Enter"]

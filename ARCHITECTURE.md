@@ -275,7 +275,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
 | Cloud boxes | `mates/cloud.py`, `mates/boxcap.py`, `mates/boxends.py` | starts (8 at once, 40 a day) and lists them; how each ended, its log row |
 | Finished worktrees | `mates/worktrees.py` | `mates worktrees`: names them, or removes them |
-| The Envoy | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`; `ceo.md` | who goes first |
+| The Envoy | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`, `resumed.py`; `ceo.md` | who goes first |
 | Idle chats | `mates/shrink.py`, `autoclose.py` | shortening a big one, closing its tab after some hours |
 | The wall's texts | `mates/wall.py`, `away.py` | types what comes from the wall's keyboard into The Envoy's chat; the guard for those from away |
 | Layout | `mates/layout.py` | splits and sizes panes |
@@ -414,6 +414,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `wake FOLDER "LINE" --from NAME` | scripts only | type a line into the idle chat of a folder (opened if mates closed it) | `leadwake.py:command` |
 | `autoclose [on [--hours N] \| off]` | yes | close idle chats or not; why each one stays | `autoclose.py:command` |
 | `stay [FOLDER] --until HH:MM "WHY"` | yes | keep this chat (or that folder's) open; `--hours N`, `--done` | `autoclose.py:stay` |
+| `resumed` | yes | after a start of the computer: answer the resume question of each chat that came back | `resumed.py:command` |
 | `wall-say [--home] [--check]` | the wall's service only | type the text on stdin into The Envoy's chat; exit 1 not now, 2 bad, 3 unsure | `wall.py:command` |
 | `watch` | The Envoy only | wait until the chats have news, print it | `watch.py:watch` |
 
@@ -431,7 +432,10 @@ there (`ceo.py:refuse`).
   last 1 MB of each transcript and each open-items doc. No chat is asked, so it costs them
   nothing. `mates open` takes the summary when Claude Code asks how to resume a long, old talk
   (`chats.py:_take_summary`); any other question, a private folder and a running chat whose tab is
-  on screen stay Wai's. An open item is shown with its number first, `SOX-2 (Offers): ...`, so Wai
+  on screen stay Wai's. After a start of the computer `~/bin/tmux-claude-panes` runs
+  `mates resumed`, which does the same for 5 minutes in every chat that tmux brought back, The
+  Envoy's and the one on screen included. An open item is shown with its number first, `SOX-2
+  (Offers): ...`, so Wai
   can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
   pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, a local
