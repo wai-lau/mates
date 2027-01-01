@@ -56,7 +56,7 @@ def box(w, tmp_path, monkeypatch):
 
 
 def test_a_box_is_started_from_the_repo_and_listed(box, capsys):
-    code, out, err = _run(capsys, "cloud", "start", "run the 'sims' $HOME")
+    code, out, err = _run(capsys, "cloud", "start", "--label", "t", "run the 'sims' $HOME")
     assert code == 0 and "'Long sims' runs from main: session_01Ab\n" in out, err
     at, *argv = box.got()
     assert at == str(box.root) and argv[:3] == ["--model", "haiku", "--cloud"]
@@ -70,7 +70,7 @@ def test_a_box_is_started_from_the_repo_and_listed(box, capsys):
     ({**MINE, "viewerPermission": "WRITE"}, False), (None, False)])
 def test_results_are_pushed_only_to_a_private_repo_of_her_own(box, capsys, d, push):
     box.script("gh", json.dumps(d) if d else "not signed in", 0 if d else 1)
-    assert _run(capsys, "cloud", "start", "run it")[0] == 0
+    assert _run(capsys, "cloud", "start", "--label", "t", "run it")[0] == 0
     assert ("Push nothing" in box.got()[-1]) is not push
     assert ("your own claude/ branch only" in box.got()[-1]) is push
 
@@ -96,14 +96,14 @@ def _no_repo(box):
 ])
 def test_what_may_not_or_cannot_go_there_is_refused(box, capsys, change, why):
     change(box)
-    code, _, err = _run(capsys, "cloud", "start", "run it")
+    code, _, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 2 and why in err and not box.asked()
 
 
 def test_a_chats_own_work_starts_none_past_the_pace_line(box, capsys):
     box.own("game", "tidy")
     box.usage(used=90)
-    code, _, err = _run(capsys, "cloud", "start", "run it")
+    code, _, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 2 and "may not go on" in err and not box.asked()
 
 
@@ -112,7 +112,7 @@ def test_a_chats_own_work_starts_none_past_the_pace_line(box, capsys):
     ("Error: no \x1b[1mlogin\x1b[0m", "no login")])
 def test_a_start_that_fails_says_why_and_is_not_listed(box, capsys, said, why):
     box.script("claude", said, 1)
-    code, _, err = _run(capsys, "cloud", "start", "run it")
+    code, _, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 1 and why in err and not cloud.boxes()
 
 
@@ -138,7 +138,7 @@ def test_every_lead_hears_of_it_from_mates_followers(box, capsys):
 def test_only_a_claude_session_starts_one(box, capsys, monkeypatch):
     for k in ("CLAUDECODE", "MATES_LEAD"):
         monkeypatch.delenv(k, raising=False)
-    code, _, err = _run(capsys, "cloud", "start", "run it")
+    code, _, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 2 and "only from a Claude session" in err and not box.asked()
     assert _run(capsys, "cloud")[0] == 0
 
@@ -162,7 +162,7 @@ def test_an_untrusted_public_repo_is_cloned_by_a_box_that_starts_in_mates(public
     _claude(public, f"[ $PWD = {cloud.MATES} ] && echo 'Created cloud session: X' && "
                     f"echo session_7 && exit\nprintf '%b' {ASKS!r}; exec sleep 60")
     t = time.time()
-    code, out, err = _run(capsys, "cloud", "start", "run it")
+    code, out, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert time.time() - t < 20, "the question is answered at once, not waited for"
     assert code == 0 and "which only Wai can change: the box clones o/game itself" in out, err
     (first, _), (at, brief) = _claude.calls()
@@ -176,7 +176,7 @@ def test_an_untrusted_public_repo_is_cloned_by_a_box_that_starts_in_mates(public
 
 def test_an_untrusted_private_repo_is_refused(box, capsys):
     _claude(box, f"printf '%b' {ASKS!r}; exec sleep 60")
-    code, _, err = _run(capsys, "cloud", "start", "run it")
+    code, _, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 1 and "does not trust" in err and "only if it is public" in err
     assert len(_claude.calls()) == 1 and not cloud.boxes()
 
@@ -185,7 +185,7 @@ def test_a_commit_that_only_the_fork_holds_is_cloned_from_the_fork(public, capsy
     _git(public.root, "commit", "-q", "--allow-empty", "-m", "b")
     _git(public.root, "remote", "add", "fork", "git@github.com:wai/game.git")
     _git(public.root, "update-ref", "refs/remotes/fork/main", "HEAD")
-    code, out, err = _run(capsys, "cloud", "start", "run it")
+    code, out, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 0 and "clones wai/game itself" in out, err
     assert public.got()[0] == str(cloud.MATES) and "github.com/wai/game.git" in public.got()[-1]
 
@@ -194,7 +194,7 @@ def test_a_box_that_answers_late_is_listed_all_the_same(box, capsys, monkeypatch
     monkeypatch.setattr(cloud, "START_S", 1)
     _claude(box, f"echo Uploading; while [ ! -e {box.home}/go ]; do sleep 0.1; done; "
                  "echo 'Created cloud session: Late one'; echo session_9z; sleep 1")
-    code, _, err = _run(capsys, "cloud", "start", "run it")
+    code, _, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 1 and "Start no second one" in err and "Uploading" in err
     out = _run(capsys, "cloud")[1]
     assert "not named yet" in out and "Uploading" in out
@@ -209,7 +209,7 @@ def test_a_box_that_answers_late_is_listed_all_the_same(box, capsys, monkeypatch
 def test_a_late_start_that_ends_without_a_box_is_named_as_that(box, capsys, monkeypatch):
     monkeypatch.setattr(cloud, "START_S", 1)
     _claude(box, "sleep 2; echo upload refused; exit 1")
-    assert _run(capsys, "cloud", "start", "run it")[0] == 1
+    assert _run(capsys, "cloud", "start", "--label", "t", "run it")[0] == 1
     end, out = time.time() + 10, ""
     while "no box (game" not in out and time.time() < end:
         time.sleep(0.2)
@@ -219,7 +219,7 @@ def test_a_late_start_that_ends_without_a_box_is_named_as_that(box, capsys, monk
 
 def test_a_chat_sees_the_box_it_started_from_another_repo(box, capsys, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "11111111-1111-4111-8111-111111111111")
-    assert _run(capsys, "cloud", "start", "run it")[0] == 0
+    assert _run(capsys, "cloud", "start", "--label", "t", "run it")[0] == 0
     monkeypatch.setattr(cli, "_lead_root", lambda: str(box.src / "app"))
     assert "session_01Ab" in _run(capsys, "cloud")[1]
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "22222222-2222-4222-8222-222222222222")
@@ -233,13 +233,13 @@ def test_own_work_is_placed_by_the_chats_project_not_by_the_folder_it_starts_fro
     box.own("app", "tidy")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", box.sid("app"))
     box.chat("app")
-    code, _, err = _run(capsys, "cloud", "start", "run it")
+    code, _, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 0, err
 
 
 def test_the_retro_reads_which_boxes_were_started_that_day(box, capsys):
-    assert _run(capsys, "cloud", "start", "run the sims")[0] == 0
+    assert _run(capsys, "cloud", "start", "--label", "t", "run the sims")[0] == 0
     at = time.gmtime(cloud.boxes()[0]["at"])
     (line,) = cloud.boxends.day_lines(time.strftime("%Y-%m-%d", at))
-    assert line == f"{time.strftime('%H:%M', at)} game: run the sims (no end seen)"
+    assert line == f"{time.strftime('%H:%M', at)} game: t: run the sims (no end seen)"
     assert cloud.boxends.day_lines("2026-11-19") == []

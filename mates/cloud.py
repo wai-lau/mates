@@ -224,7 +224,7 @@ def _launch(at, model, brief):
 
 
 def _start(args):
-    p = cli._parser("cloud start", 'mates cloud start [--label "<what this one tests>"] '
+    p = cli._parser("cloud start", 'mates cloud start --label "<what this one tests>" '
                     '[--model NAME] "<brief>"')
     p.add_argument("--label", type=lambda s: chats._line(s.replace(",", " "), 60))
     p.add_argument("--model", default=MODEL)
@@ -233,6 +233,9 @@ def _start(args):
     brief = a.brief.strip()
     if not brief:
         cli.die("say what the box is to run")
+    if not (a.label or "").strip():
+        cli.die('no box was started: give it --label "<what this one tests>" (boxes of one batch '
+                "may share a label). Without one, no log row can name the boxes it rests on")
     root, branch, elsewhere = _repo()
     key = secrets.token_hex(4)
     work = ownwork.mine(str(root))
@@ -263,8 +266,7 @@ def _run(a, brief, key, root, branch, elsewhere):
         cli.die(f"no box was started. claude said: {chats._line(said, 400)}", 1)
     row = {"at": time.time(), **(box or {"log": str(log), "pid": run.pid}), "root": str(root),
            "branch": branch, "what": chats._line(brief, 200),
-           "brief": chats._line(brief, BRIEF), "key": key, "chat": chat_id(),
-           **({"label": a.label} if a.label else {})}
+           "brief": chats._line(brief, BRIEF), "key": key, "chat": chat_id(), "label": a.label}
     with open(_file(), "a") as f:
         f.write(json.dumps(row) + "\n")
     if not box:
@@ -313,7 +315,7 @@ def cloud(args):
         if not cli._is_lead():  # `mates cloud` is open to every shell, so to a Qwen pane's too
             cli.die("mates cloud start runs only from a Claude session")
         return _start(args[1:])
-    usage = 'mates cloud | mates cloud start [--label "<...>"] [--model NAME] "<brief>"'
+    usage = 'mates cloud | mates cloud start --label "<...>" [--model NAME] "<brief>"'
     cli._parser("cloud", usage).parse_args(args)
     print(_first() + HOW)
     everywhere = os.environ.get("MATES_CEO") == "1" or not cli._is_lead()

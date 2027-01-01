@@ -495,12 +495,13 @@ there (`ceo.py:refuse`).
   hand, and for 2 hours at most; the day is the local one; a box used again is no new one. Not
   counted: a box started another way. What `~/.config/mates/heavy-first` says, such as the name of
   a home server, is printed first. `mates cloud` prints how and lists the boxes started here (kept
-  in `~/.claude/mates/cloud.jsonl` for a week); `mates cloud start "<brief>"` runs `claude --cloud`
-  on haiku and adds fixed rules to the brief. It refuses a private folder, a folder whose repo is
-  the home folder's, a commit that is not on GitHub, and a chat's own work past the pace line. The
-  box may push its results only to a private repo of Wai's own; elsewhere it puts them in its last
-  message. Where claude does not trust the folder (it asks, and only Wai may answer), or where only
-  another remote than origin holds the commit, the box starts in mates' own repo and clones the
+  in `~/.claude/mates/cloud.jsonl` for a week); `mates cloud start --label "<what it tests>"
+  "<brief>"` runs `claude --cloud` on haiku and adds fixed rules to the brief; without the label, by
+  which a log row names its boxes, it is refused. It refuses a private folder, a folder whose repo
+  is the home folder's, a commit that is not on GitHub, and a chat's own work past the pace line.
+  The box may push its results only to a private repo of Wai's own; elsewhere it puts them in its
+  last message. Where claude does not trust the folder (it asks, and only Wai may answer), or where
+  only another remote than origin holds the commit, the box starts in mates' own repo and clones the
   other one itself, when that is public. Claude goes on when it has not named the box in 100 s: its
   words go to a file in `~/.claude/mates/cloud/`, and `mates cloud` reads the name there later. No
   file says whether a box is idle: Claude's ListAgents tool does. `--label` names what one box

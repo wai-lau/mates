@@ -135,18 +135,18 @@ def test_two_starts_at_the_same_moment_take_one_place_each(at, monkeypatch):
 def test_a_refused_start_asks_claude_nothing_and_a_failed_one_gives_its_place_back(
         box, capsys, monkeypatch):
     monkeypatch.setattr(boxcap, "refusal", lambda now: "too many")
-    code, _, err = _run(capsys, "cloud", "start", "run it")
+    code, _, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 1 and "too many" in err and not box.asked() and not cloud.boxes()
     monkeypatch.undo()
 
 
 def test_a_started_box_is_counted_and_leaves_no_note(box, capsys, monkeypatch):
     monkeypatch.setattr(boxcap, "SINCE", 0)
-    assert _run(capsys, "cloud", "start", "run it")[0] == 0
+    assert _run(capsys, "cloud", "start", "--label", "t", "run it")[0] == 0
     out = _run(capsys, "cloud")[1]
     assert "1 of at most 8 boxes run now, 39 of today's 40 are left" in out
     box.script("claude", "no login", 1)
-    assert _run(capsys, "cloud", "start", "run it")[0] == 1
+    assert _run(capsys, "cloud", "start", "--label", "t", "run it")[0] == 1
     assert [f.name for f in boxcap._starting().iterdir()] == ["lock"]
 
 

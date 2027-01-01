@@ -97,6 +97,14 @@ def test_a_brief_asks_for_the_end_and_the_label_is_kept(box, capsys):
     assert "seed 7 old: run it [no end seen]" in _run(capsys, "cloud")[1]
 
 
+@pytest.mark.parametrize("label", [[], ["--label", " "]])
+def test_a_box_without_a_label_is_not_started(box, capsys, label):
+    """About 180 boxes of one evening had none, and no row could name them (2026-12-31)."""
+    code, _, err = _run(capsys, "cloud", "start", *label, "run it")
+    assert code == 2 and "--label" in err and cloud.boxes() == []
+    assert not list(box.src.parent.rglob("claude.got"))  # claude was never asked
+
+
 def test_briefs_that_start_alike_are_told_apart(two, capsys):
     out = _run(capsys, "cloud")[1]
     assert "... 1 [" in out and "... 2 [" in out and "Run the balance" not in out
