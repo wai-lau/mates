@@ -59,6 +59,9 @@ OVER = "[Claude 2026-12-29 15:00 UTC]\n  all of it ran{}\n\n[turn ended 2026-12-
     ([OVER.format("")], "ended"),
     ([OVER.format("\n  `Mates-Box: aa11 done`")], "done"),
     ([OVER.format("\n  Mates-Box: aa11 failed")], "failed"),
+    ([OVER.format("\n  Mates-Box: aa11 red")], "red"),
+    ([OVER.format("\n  Mates-Box: aa11 stopped")], "stopped"),
+    ([OVER.format("\n  Mates-Box: aa11 red"), BUSY], "red"),
     ([OVER.format("\n  Mates-Box: bb22 failed")], "ended"),  # another box's line
     ([BUSY, OVER.format("")], "ended"),
     ([OVER.format("") + BUSY.replace("14:54", "15:30")], "at work"),  # a new turn since
@@ -70,6 +73,14 @@ def test_the_end_is_read_from_what_the_chat_saw(two, seen, state):
     for text in seen:
         _look(two, A, text)
     assert _state(A) == state and _state(B) == "unknown"
+
+
+@pytest.mark.parametrize("word, says", [("red", "some tests red"), ("stopped", "its time limit"),
+                                        ("failed", "failed 12-")])
+def test_red_tests_a_time_limit_and_a_run_that_failed_read_apart(two, capsys, word, says):
+    _look(two, A, OVER.format(f"\n  Mates-Box: aa11 {word}"))
+    assert says in _run(capsys, "cloud")[1]
+    assert cloud.boxcap.count(time.time())[0] == [two.rows[1]["at"]]  # its place is free again
 
 
 def test_an_older_page_of_a_box_says_nothing_of_its_end(two):
@@ -94,6 +105,7 @@ def test_a_brief_asks_for_the_end_and_the_label_is_kept(box, capsys):
     (r,) = cloud.boxes()
     assert code == 0 and r["label"] == "seed 7 old" and r["brief"] == "run it", err
     assert f"`Mates-Box: {r['key']} done`" in box.got()[-1]
+    assert all(f"`{word}`" in box.got()[-1] for word in ("red", "stopped", "failed"))
     assert "seed 7 old: run it [no end seen]" in _run(capsys, "cloud")[1]
 
 

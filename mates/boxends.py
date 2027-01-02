@@ -2,8 +2,9 @@
 and nothing said which finished, failed or were used).
 
 No box can write to this machine, so its end is read from what is here already: its last commit
-(every brief asks for a `Mates-Box: <key> done` or `failed` line in it), or the last look its chat
-took at it with Claude's list_events tool. A log row names its boxes with `log-route --boxes`."""
+(every brief asks for a line `Mates-Box: <key> done`, `red`, `stopped` or `failed` in it), or the
+last look its chat took at it with Claude's list_events tool. A log row names its boxes with
+`log-route --boxes`."""
 import calendar
 import json
 import re
@@ -17,7 +18,8 @@ import cloud
 from gitsafe import GitError, git_lead
 
 READ = b"claude-code-remote__list_events"
-MARK = r"Mates-Box: *{} +(done|failed)\b"
+SAYS = ("done", "red", "stopped", "failed")  # what a box can say of its own end
+MARK = rf"Mates-Box: *{{}} +({'|'.join(SAYS)})\b"
 STAMP = r"(\d{4}-\d\d-\d\d \d\d:\d\d) UTC\]"
 ENDED = re.compile(r"^\[turn ended " + STAMP, re.M)
 AT_WORK = re.compile(r"^\[(?!turn ended)[^\n]*? " + STAMP, re.M)
@@ -27,9 +29,11 @@ SHORT_ID = 6  # the last characters of an id that name a box
 
 def rule(key):
     """The brief's line that makes the box say how it ended."""
-    return (f"The last line of the report is `Mates-Box: {key} done`, or `Mates-Box: {key} failed` "
-            "if any part did not work. If you pushed results, also push one last commit with that "
-            "line at the end of its message (git commit --allow-empty).")
+    return (f"The last line of the report is `Mates-Box: {key} done`; with `red` in place of "
+            "`done` if all of it ran but some tests or checks failed, `stopped` if the time ran "
+            "out before all of it ran, `failed` if it could not run. If you pushed results, also "
+            "push one last commit with that line at the end of its message (git commit "
+            "--allow-empty).")
 
 
 def _utc(text):
@@ -83,7 +87,8 @@ def _last(pattern, text):
 
 
 def _end(r, commits, looks):
-    """(outcome, when) of one box: done, failed, ended (it did not say how), at work, or unknown."""
+    """(outcome, when) of one box: a word of SAYS, ended (it did not say how), at work or
+    unknown."""
     says = re.compile(MARK.format(re.escape(r["key"]))) if r.get("key") else None
     if says:
         for at, text in commits:  # newest first
@@ -95,7 +100,7 @@ def _end(r, commits, looks):
         said = says.findall(text) if says else []
         if ended and (not busy or ended >= busy):
             state = (said[-1] if said else "ended", ended)
-        elif busy and state[0] not in ("done", "failed"):
+        elif busy and state[0] not in SAYS:
             state = ("at work", busy)
     return state
 
@@ -118,7 +123,9 @@ def used(records):
     return out
 
 
-SAID = {"done": "done {}", "failed": "failed {}", "ended": "ended {}, without saying how",
+SAID = {"done": "done {}", "red": "done {}, some tests red", "failed": "failed {}",
+        "stopped": "stopped {} at its time limit, not all of it ran",
+        "ended": "ended {}, without saying how",
         "at work": "still at work when last looked at, {}", "unknown": "no end seen"}
 
 

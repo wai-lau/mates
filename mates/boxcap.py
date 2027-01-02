@@ -16,7 +16,7 @@ AT_ONCE = 8
 A_DAY = 40
 SINCE = 1798757340  # 2026-12-31 17:49 at the owner's: what was started before does not count
 RUNS_S = 2 * 3600   # a run on a box stops by then
-OVER = ("done", "failed", "ended")
+OVER = (*boxends.SAYS, "ended")
 
 
 def _starting():
