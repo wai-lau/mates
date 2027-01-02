@@ -514,8 +514,8 @@ there (`ceo.py:refuse`).
   boxes'. How a box ended (`boxends.py`) is read from what is here already: every brief asks for a
   last commit and a last report line `Mates-Box: <key> done`, `red` (all ran, some tests failed),
   `stopped` (at the time limit) or `failed` (it could not run), and the chat's own transcript
-  holds what `list_events` showed of it. `mates log-route --boxes` names the boxes a row rests on;
-  it warns when one of them has no end on hand.
+  holds what `list_events` showed of it. `mates log-route --boxes` names the boxes a row rests on,
+  by id, label or a part that only one label has; it warns when one of them has no end on hand.
   The rule is in `lead.md`, and `mates followers` names the command, so that chats started earlier
   hear of it too. Measured 2026-12-27: mates' own suite took 68 s there.
 - **A chat's own turns, CPU, memory, long runs**: by message only: The Envoy asks

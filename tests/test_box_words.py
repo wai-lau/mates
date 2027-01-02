@@ -38,10 +38,52 @@ def test_a_label_comes_before_the_same_name_of_another_box(two, capsys):
     assert _row(capsys, "--boxes", "site")[1]["boxes"] == [A]
 
 
+LONG = "game fix/old-rule 12ab34cd suites: balance release shop sa..."  # cut at 60 to fit
+
+
+@pytest.mark.parametrize("word", [
+    "game fix/old-rule", "old-rule 12AB34", "12ab34cd", "fix/old-rule 12...", LONG, LONG[:-3],
+    "game fix/old-rule 12ab34cd suites: balance release shop saves and more"])
+def test_a_part_of_one_label_names_its_box(two, capsys, word):
+    two.rows[0]["label"], two.rows[1]["label"] = LONG, "game fix/new-rule 99ff suites"
+    two.keep()
+    code, row, err = _row(capsys, "--boxes", word)
+    assert code == 0 and row["boxes"] == [A], err
+    assert word == LONG or repr(LONG) in err  # it says which one it took
+
+
+def test_a_part_of_a_shared_label_names_the_batch(two, capsys):
+    two.rows[0]["label"] = two.rows[1]["label"] = "seeds of the shop"
+    two.keep()
+    assert sorted(_row(capsys, "--boxes", "of the shop")[1]["boxes"]) == [A, B]
+
+
+def test_a_part_of_two_labels_is_refused_with_both_in_full(two, capsys):
+    two.rows[0]["label"], two.rows[1]["label"] = LONG, "game fix/new-rule 99ff suites"
+    two.keep()
+    code, row, err = _row(capsys, "--boxes", "game fix/")
+    assert code == 2 and row == {} and LONG in err and "game fix/new-rule 99ff suites" in err, err
+
+
+@pytest.mark.parametrize("word", ["gam", "...", "shop sauce"])
+def test_too_short_or_another_word_names_nothing(two, capsys, word):
+    two.rows[0]["label"] = LONG
+    two.keep()
+    code, row, err = _row(capsys, "--boxes", word)
+    assert code == 2 and row == {} and "no box" in err
+
+
 def test_a_name_that_two_boxes_have_is_refused_with_the_ends_of_both(two, capsys):
     code, row, err = _row(capsys, "--boxes", "Sims")
     assert code == 2 and row == {} and "2 boxes are called 'Sims'" in err, err
     assert "aaaaaa" in err and "bbbbbb" in err
+
+
+def test_a_name_that_two_boxes_have_is_not_taken_for_a_part_of_a_label(two, capsys):
+    two.rows[0]["label"] = "Sims of the shop"
+    two.keep()
+    code, row, err = _row(capsys, "--boxes", "Sims")
+    assert code == 2 and row == {} and "2 boxes are called" in err, err
 
 
 def test_a_refusal_names_the_three_newest_boxes(two, capsys):

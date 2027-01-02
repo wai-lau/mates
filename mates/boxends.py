@@ -25,6 +25,8 @@ ENDED = re.compile(r"^\[turn ended " + STAMP, re.M)
 AT_WORK = re.compile(r"^\[(?!turn ended)[^\n]*? " + STAMP, re.M)
 SPEAKS_OF_BOXES = re.compile(r"\b(cloud )?box(es)?\b", re.I)
 SHORT_ID = 6  # the last characters of an id that name a box
+PART = 4      # the fewest characters of a label that name its box
+SHOWN = 8     # labels a refusal lists
 
 
 def rule(key):
@@ -136,9 +138,22 @@ def line(end, rows=(), clock=time.localtime):
     return text + (f"; used by {', '.join(rows)}" if rows else "")
 
 
+def _partly(word, rows):
+    """The labels that `word` is a part of, or that are its beginning where the label was cut to
+    fit (the list shows a long one cut, and a lead types what it reads there or its own first
+    words: three refusals on 2027-01-01)."""
+    low = word.lower().rstrip(". ")
+    if len(low) < PART:
+        return []
+    labels = dict.fromkeys(r.get("label") or "" for r in rows)
+    return [x for x in labels if low in x.lower()
+            or (x.endswith("...") and low.startswith(x[:-3].lower()))]
+
+
 def _named(word, rows):
     """The ids `word` names: an id, the end of one, a label, or the name Claude gave a box, each
-    in any case. A label may be shared by a batch; a name counts only when one box has it."""
+    in any case; else a part of one label. A label may be shared by a batch; a name counts only
+    when one box has it."""
     low = word.lower()
     ids = [r["id"] for r in rows if word == r["id"]
            or (len(word) >= SHORT_ID and r["id"].endswith(word))
@@ -146,7 +161,13 @@ def _named(word, rows):
     if ids:
         return ids
     named = [r["id"] for r in rows if low == (r.get("name") or "").lower()]
-    return named if len(named) == 1 else []
+    if named:
+        return named if len(named) == 1 else []
+    part = _partly(word, rows)
+    if len(part) != 1:
+        return []
+    print(f"mates: {word!r} is taken for the box {part[0]!r}", file=sys.stderr)
+    return [r["id"] for r in rows if r.get("label") == part[0]]
 
 
 def _refusal(word, rows):
@@ -156,6 +177,8 @@ def _refusal(word, rows):
     if len(named) > 1:
         ends = ", ".join(i[-SHORT_ID:] for i in named)
         return f"{len(named)} boxes are called {word!r}: {ends} (mates cloud lists them)"
+    if len(part := _partly(word, rows)) > 1:
+        return f"{word!r} is a part of {len(part)} labels: {'; '.join(part[:SHOWN])}"
     tip = (f"no box {word!r} was started here in the last 7 days: name its label, its id or the "
            f"last {SHORT_ID} characters of it (mates cloud lists them)")
     if not rows:
