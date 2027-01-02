@@ -352,24 +352,6 @@ def _claude_pid():
     return None
 
 
-def followers(args):
-    """Whether one more Claude follower may start now (usage.py, less the followers open in every
-    repo: panes.follower_slots): prints why; exit 0 yes, 1 no."""
-    import overline
-    import ownwork
-    import panes
-    import usage
-    cli._parser("followers", "mates followers").parse_args(args)
-    root = os.environ.get("MATES_ROOT")
-    h = panes.follower_slots(usage.read(), root=root)
-    if h.get("own"):  # so that no slice over its share takes the slot first
-        ownwork.asks(os.environ.get("CLAUDE_CODE_SESSION_ID"))
-    reviews, mine = overline.says(h), (h.get("reviews") or {}).get("mine")
-    print((reviews if mine else "") + usage.report(h) + usage.whose(h) + ("" if mine else reviews)
-          + usage.CLOUD)
-    return 0 if h["on"] and h.get("followers", 0) > 0 else 1
-
-
 def start(args):
     """Make this Claude session (started as plain `claude`, in tmux) the repo's mates lead:
     tag its pane, mark its window, save a state if there is none, start the idle-pane

@@ -13,6 +13,7 @@ import overline
 import ownwork
 import usage
 
+POLL_S = 60  # between two looks of `mates followers --wait`; the usage cache is no fresher
 STALE_START_S = 3 * 3600  # an open start older than this has probably finished
 # Words that say nothing about which task a row is for.
 COMMON = {"the", "and", "for", "with", "from", "opus", "sonnet", "haiku", "fable", "fix", "fixed",
@@ -79,8 +80,45 @@ def refuse_start(a, root):
         # only when open starts hold the slots does closing a finished one help
         stale = stale_starts(panes._records() or []) if slots.get("on") else ""
         cli.die(f"no Claude follower may start now ({why}); nothing logged. Give this work to "
-                f"Qwen or do it yourself (mates followers).{stale}", 1)
+                f"Qwen or do it yourself, or wait for a slot in the background (mates "
+                f"followers --wait).{stale}", 1)
     return False
+
+
+def followers(args):
+    """Whether one more Claude follower may start now (usage.py, less the followers open in every
+    repo: panes.follower_slots): prints why; exit 0 yes, 1 no. `--wait` looks once a minute until
+    one may (two leads asked by hand, turn after turn, on 2027-01-01)."""
+    p = cli._parser("followers", "mates followers [--wait [--minutes N]]")
+    p.add_argument("--wait", action="store_true", help="return once one may start, exit 0; exit 1 "
+                   "at the limit, or at once when this chat's own work may not go on")
+    p.add_argument("--minutes", type=int, default=60, help="the limit of --wait (60)")
+    a = p.parse_args(args)
+    if a.minutes < 1:
+        cli.die("--minutes is 1 or more")
+    end = time.monotonic() + a.minutes * 60
+    while True:
+        h, free = _follower_look()
+        left = end - time.monotonic()
+        if free or not a.wait or h.get("stop") or left <= 0:
+            break
+        time.sleep(min(POLL_S, left))
+    if a.wait and not free and not h.get("stop"):
+        print(f"No Claude follower could start in {a.minutes} minutes.")
+    reviews, mine = overline.says(h), (h.get("reviews") or {}).get("mine")
+    print((reviews if mine else "") + usage.report(h) + usage.whose(h) + ("" if mine else reviews)
+          + usage.CLOUD)
+    return 0 if free else 1
+
+
+def _follower_look():
+    """(panes.follower_slots, whether a follower may start). Each look asks for a slot for the
+    chat's own work, so that no slice over its share takes it first."""
+    import panes  # lazy: panes imports this module
+    h = panes.follower_slots(usage.read(), root=os.environ.get("MATES_ROOT"))
+    if h.get("own"):
+        ownwork.asks(os.environ.get("CLAUDE_CODE_SESSION_ID"))
+    return h, bool(h["on"] and h.get("followers", 0) > 0)
 
 
 def start_row(recs, task_id):

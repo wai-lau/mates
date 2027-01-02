@@ -304,7 +304,7 @@ so tests patch them there.
 | `delegate.py` | send, wait, answer |
 | `review.py` | check, diff |
 | `landing.py` | merge, sync, discard |
-| `launch.py` | launch, start, followers; the pane wrapper and launch plan |
+| `launch.py` | launch, start; the pane wrapper and launch plan |
 | `restarts.py` | restart, runtime, parallel |
 | `panectl.py` | interrupt, new |
 | `panes.py` | add, remove, list, log, log-route |
@@ -403,7 +403,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `reap` | no | close idle Qwen panes; `--watch` keeps doing it | `reaper.py:reap` |
 | `restart N` | no | put an idle pane on the current `qwen` code, its chat kept (exit 3 when busy) | `restarts.py:restart_cmd` |
 | `requests` | no | show, or with `--clear` clear, what hand-launched Qwens asked of the lead | `leadrequests.py:requests_cmd` |
-| `followers` | yes | whether Claude subagents may run now | `launch.py:followers` |
+| `followers [--wait]` | yes | whether Claude subagents may run now; `--wait` returns once one may | `followerlog.py:followers` |
 | `over-line` | no | show, save (with Wai's words) or `--end` the reviews that may go over the pace line | `overline.py:command` |
 | `feedback` | no | say where mates got in the way; the retro reads it, with every refusal of a lead command | `feedback.py:feedback_cmd` |
 | `retro` | yes | the daily retro | `retro.py:main` |
@@ -1568,6 +1568,10 @@ finds her words, for 7 days at most, and `--end` ends it sooner. That chat then 
 let in as before. The 5-hour window counts all of them. Reviews stop 3% of the week under the line
 of Wai's own prompts (`usage.py:prompt_line`, as in `pace-cap.py`), so they never block her typing.
 `mates followers` says all this in every repo.
+
+`mates followers --wait` looks once a minute and returns once one may start (exit 0), or after
+`--minutes` (60) with exit 1. It keeps asking for a slot for a chat's own work, and returns at once
+when that work may not go on.
 
 In the endgame, the last 3 hours before the weekly reset, `mates followers`
 says "endgame". There is no pace line then: what is left of the week is spent at

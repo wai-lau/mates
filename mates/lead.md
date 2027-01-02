@@ -109,6 +109,8 @@ judgement, or for more throughput when `mates send` refuses at the 3-task cap.
   and those it sees at work without a start row ("no start row": log yours), and says how
   many more may start now; it exits 1 when none may, and its line then opens "off (window
   full)" or "off (every slot taken: ...)", even in the endgame.
+- No slot free for work that needs one: `mates followers --wait` in the background returns once one
+  may start. Do other work meanwhile; never ask again turn after turn.
 - What Wai asked for comes first and nothing here holds it back (owner rules, 2026-12-26). Work
   nobody asked for (spare usage, an idle wait, your own endgame ideas, what The Envoy hands you from
   the pie) needs `mates own "<what>"` before you start; in doubt it is hers, so leave it out. When
