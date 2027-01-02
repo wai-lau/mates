@@ -51,6 +51,7 @@
 - Before building a fix for another project's issue, look through its open pull requests as well as its commits, and look again before the long test runs. One finished fix was withdrawn because another fix for the same issue was merged during the work.
 - Log your own work as accepted only once the checks it rests on have finished; while long runs are still out, wait for them or log only the part already proved. One row was accepted while it named two measurements as pending.
 - When two reviews in a row find faults in the same new mechanism, compare its design with how the product already handles the nearest similar case before patching again. One fix was patched through six rounds, then reworked to follow existing behaviour, and the added code was removed.
+- Before each new review of a change, list every path that can reach the new behaviour and every input it must leave alone, and give each a test. One fix had six finished reviews in a day, none clean, and three of them found the same wait missing on one more path.
 
 ### Running the panes
 
@@ -64,6 +65,9 @@
 - Give every background wait a time limit and an end for failure as well as success, and see its end pattern match a real line of output before leaving it. One wait looped for 2.5 hours after its job had finished, because its pattern could never match.
 - Before leaving a job to start by itself overnight, rehearse it whole from the same launcher with a small stand-in, and try its start conditions with made-up readings. One overnight test did not run, and its start rules were fixed and rehearsed only the next day.
 - Give each cloud box several short runs in one batch rather than one run each, now that starts per day are limited, and read the first results before starting the next batch. In one evening about 180 boxes were started, most for a single run that ended within about 10 minutes.
+- Start a branch's full suite on a cloud box only once the findings of its pending review are fixed, since starts per day are limited. Two boxes ran on commits that reviews changed within 20 minutes, and by midday no start was left for a later branch.
+- Size a cloud box's batch to end well inside its time limit, and give pieces known to be slow a box of their own. Eight of 30 boxes in one day ended as failed after about two hours, and their unfinished games had to be sent out again.
+- When some tests are known to fail only on a cloud box, name them in its brief, have it report them apart from the rest, and run those here. Seven boxes in one day ended as failed over about five such tests, so a real failure would have looked the same.
 
 ### Claude followers
 
