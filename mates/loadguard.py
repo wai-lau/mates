@@ -42,6 +42,12 @@ RAM_NEED_MB = 12288  # free RAM a load needs: about 11 GB of the model sits in R
 # Windows' own free memory before a load (2026-12-17: WSL reported 22 GB available while Windows
 # had 1.1 GB free and the desktop lagged); WSL's MemAvailable cannot see that.
 WINDOWS_FREE_MIN_MB = 4096
+# While a big game is open Windows packs much of what Linux uses (Memory Compression). A load
+# touches it, and it unpacks into Windows' free memory: 7.1 GB free, 24 GB of Linux's packed
+# (2027-01-01). A load took at most 10.6 GB from Windows (83 loads, 2026-12-15 to 12-31); this
+# much must stay.
+LOAD_TAKES_MB = 11264
+WINDOWS_LEFT_MIN_MB = 2048
 VRAM_NEED_MIB = 4096  # display-card memory a load needs at least: less means another app holds it
 GPU_BUSY_MAX = 80  # % utilisation of the display card by other work, with no Qwen request in flight
 # Repos whose leads run Qwen whenever they need it, past Claude-first and this guard (owner
@@ -131,11 +137,15 @@ def _cpu_refusal():
     return None
 
 
-def _mem_available_mb():
+def _meminfo_mb(name):
     for line in MEMINFO.read_text().splitlines():
-        if line.startswith("MemAvailable:"):
+        if line.startswith(name + ":"):
             return int(line.split()[1]) // 1024
-    raise ValueError("no MemAvailable")
+    raise ValueError("no " + name)
+
+
+def _mem_available_mb():
+    return _meminfo_mb("MemAvailable")
 
 
 def display_busy_pct(run=None, samples=3):
@@ -167,17 +177,44 @@ $name = (Get-Process -Id $m[1]).ProcessName;
 HOLDER_NAMES = {"vmwp": "programs in WSL", "dwm": "the Windows desktop"}
 
 
-def windows_free_mb(run=subprocess.run):
-    """Windows' available RAM in MB, or None off WSL or when it cannot say (about 2 s: asked only
-    before a load)."""
+MEMORY_PS = ('"$((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory) '
+             '$((Get-Process vmmemWSL -EA SilentlyContinue).WorkingSet64)"')
+
+
+def windows_memory_mb(run=subprocess.run):
+    """(Windows' available RAM, what it holds for Linux) in MB, each None off WSL or when it cannot
+    say (about 2 s: asked only before a load)."""
+    free = held = None
     if not Path(POWERSHELL).exists() and run is subprocess.run:
+        return free, held
+    with contextlib.suppress(OSError, ValueError, IndexError, subprocess.SubprocessError):
+        out = run([POWERSHELL, "-NoProfile", "-Command", MEMORY_PS], capture_output=True,
+                  text=True, timeout=15, stdin=subprocess.DEVNULL).stdout.split()
+        free = int(out[0]) // 1024
+        held = (int(out[1]) >> 20) or None
+    return free, held
+
+
+def windows_free_mb(run=subprocess.run):
+    return windows_memory_mb(run)[0]
+
+
+def windows_short(run=subprocess.run):
+    """Why Windows has no room for a load, or None: too little is free, or too little would be
+    once the load has unpacked what Windows packed of Linux's memory."""
+    free, held = windows_memory_mb(run)
+    if free is None:
         return None
-    with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError):
-        out = run([POWERSHELL, "-NoProfile", "-Command",
-                   "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
-                  capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL).stdout
-        return int(out.strip()) // 1024
-    return None
+    if free < WINDOWS_FREE_MIN_MB:
+        return (f"Windows has only {free} MB of RAM free (at least {WINDOWS_FREE_MIN_MB} MB "
+                "before the model loads, or the desktop lags)")
+    if held is None:
+        return None
+    packed = _meminfo_mb("MemTotal") - _meminfo_mb("MemFree") - held
+    if free - min(LOAD_TAKES_MB, packed) >= WINDOWS_LEFT_MIN_MB:
+        return None
+    return (f"Windows has {free} MB of RAM free but has packed away {packed} MB of Linux's (a big "
+            "game does that), and the model would take it back: the game and the desktop would lag")
 
 
 def card_holders(run=subprocess.run):
@@ -217,10 +254,9 @@ def load_refusal(run=None, http=None, tcp="/proc/net/tcp"):
             if (avail := _mem_available_mb()) < RAM_NEED_MB:
                 return (f"only {avail} MB of RAM is free and the model needs {RAM_NEED_MB} MB to "
                         "load; close an app (qBittorrent, a browser)")
-        win = windows_free_mb(run)
-        if win is not None and win < WINDOWS_FREE_MIN_MB:
-            return (f"Windows has only {win} MB of RAM free (at least {WINDOWS_FREE_MIN_MB} MB "
-                    "before the model loads, or the desktop lags)")
+        with contextlib.suppress(OSError, ValueError):
+            if short := windows_short(run):
+                return short
         free = display_free_mib(run)
         if free is not None and free < VRAM_NEED_MIB:
             return (f"the display card has only {free} MiB free ({card_holders(run)}); the model "

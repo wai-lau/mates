@@ -735,8 +735,11 @@ No Qwen starts without room for it (`mates/loadguard.py:load_refusal`, on the
 resources Qwen4 uses, 2026-12-13):
 
 - before a load, at least 12 GB of free RAM in WSL, 4 GB free in Windows itself
-  (`windows_free_mb`; WSL's figure cannot see Windows run short) and 4 GB free on the display
+  (`windows_short`; WSL's figure cannot see Windows run short) and 4 GB free on the display
   card. A memory refusal names the programs holding the card (`card_holders`);
+- with a big game open, room for what Windows has packed of Linux's memory too (2027-01-01). What
+  Linux uses minus what Windows holds for it (`vmmemWSL`'s working set) is packed or on disk. A load
+  takes it back out of Windows' free memory, up to 11 GB, and 2 GB must stay after that;
 - the display card at most 80% busy with other work while no Qwen request is in flight. One in
   flight with no model listed is Qwen's own load, so memory is not judged then;
 - the CPU not saturated: the `some avg60` figure in `/proc/pressure/cpu` at most 70%, or the
@@ -749,10 +752,13 @@ says the repo may run Qwen at any time: no lead overrode anything); `send` and `
 clock fresh meanwhile. `launch` starts the lead alone: no `qwen warm`, and each pane it would
 have opened stays closed with `closed_load` set, so `mates add` reopens it later.
 
-The 4 GB for Windows was checked against its own readings, one a minute, for the 71 loads from
-2026-12-15 to 12-24: of the 55 that began with 4 GB or more, none took Windows under 3.0 GB; of the
-16 let through below it, 9 took it under 2. So it stays as it is. A second copy of the model beside
-other work is another matter: on 2026-12-29 it took Windows from 7.1 to 1.8 GB in 49 seconds.
+The 4 GB for Windows was checked against its own readings, one a minute, for the 83 loads from
+2026-12-15 to 12-31. Of those that began with 4 GB or more, one took Windows to 0.1 GB within a
+minute (12-18 15:09) and the others left about 3 GB or more; most took under 2 GB, the largest
+10.6 GB. Of the 16 let through below 4 GB up to 12-24, 9 took it under 2. What Windows had packed
+was not recorded then, so its two limits come from those drops and not from a trial. A second copy
+of the model beside other work is another matter: on 2026-12-29 it took Windows from 7.1 to 1.8 GB
+in 49 seconds.
 
 A model already loaded is unloaded between replies once Windows has stayed under 4 GB free for 5
 minutes, then left alone for 30 (`unload_if_windows_short`, a `windows-unload` row). The hold-off
