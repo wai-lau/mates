@@ -73,6 +73,7 @@ def headroom(data, now):
     left = allowed - used
     to_reset = reset - now
     h = {"used": used, "day": day, "allowed": allowed, "left": left, "five_hour": five,
+         "prompt_line": prompt_line(elapsed),
          "endgame": 0 < to_reset <= ENDGAME_S, "to_reset": to_reset, "snoozed_until": _snoozed_until(now)}
     if h["endgame"]:
         h["line"] = endgame_line(to_reset)
@@ -83,6 +84,7 @@ def headroom(data, now):
             pace = 0.0  # no Claude followers on day 1 of the week (owner rule, 2026-11-20)
     room = min(1.0, max(0.0, (FIVE_HOUR_MAX - five) / (FIVE_HOUR_MAX - FIVE_HOUR_EASY)))
     h["aggr"] = pace * room
+    h["window"] = NO_LIMIT if room >= 1.0 else math.floor(room * MAX_FOLLOWERS + 0.5)
     h["followers"] = NO_LIMIT if h["aggr"] >= 1.0 else \
         math.floor(h["aggr"] * MAX_FOLLOWERS + 0.5)  # under 1/8 aggressiveness: none
     h["on"] = h["followers"] > 0
@@ -90,6 +92,15 @@ def headroom(data, now):
     # the endgame, work goes to Claude subagents and none to Qwen; Qwen covers only while followers are off.
     h["claude_first"] = h["on"] and (h["endgame"] or left > DAY_SHARE)
     return h
+
+
+def prompt_line(elapsed):
+    """The line of the owner's own prompts, `elapsed` seconds into the week, as
+    ~/.claude/hooks/pace-cap.py has it: one day's share up, RESERVE at day 6, TOP at the reset."""
+    day6 = 6 * 86400
+    if elapsed <= day6:
+        return DAY_SHARE + RESERVE * elapsed / WEEK
+    return RESERVE + (TOP - RESERVE) * (elapsed - day6) / (WEEK - day6)
 
 
 def endgame_line(to_reset):

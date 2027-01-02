@@ -20,12 +20,12 @@ import gitsafe
 import layout
 import logrec
 import logwarn
+import overline
 import ownwork
 import pie
 import session
 import subagents
 import takeover
-import usage
 from gitsafe import GitError, git_lead
 
 NO_ROOM = "no room for another Qwen pane: widen the window or close a pane"
@@ -273,11 +273,11 @@ def follower_slots(h, now=None, root=None, starting=None):
     across three repos against a max of 4, as each lead counted only its own). For repo `root`,
     while its chat does work it chose itself (`own`, ownwork.py), `kept` names the projects a slot
     is kept for, and `stop` says why that work may not go on at all (pie.py). A follower at work
-    with no start row counts too (subagents.py)."""
+    with no start row counts too (subagents.py), a review over the line apart (overline.py)."""
     now = time.time() if now is None else now
     rows = logrec.open_followers(_records() or [], since=now - FOLLOWER_START_MAX_AGE_S)
-    ids = {}
-    for r in rows:  # the ids, so a lead can close a start whose close was dropped
+    ids, (held, over) = {}, overline.split(rows)
+    for r in held:  # the ids, so a lead can close a start whose close was dropped
         ids.setdefault(Path(r.get("repo") or "?").name, []).append(r.get("task_id") or "?")
     for name, n in subagents.unlogged([r.get("repo") for r in rows], starting).items():
         ids.setdefault(name, []).extend(["no start row"] * n)
@@ -291,24 +291,7 @@ def follower_slots(h, now=None, root=None, starting=None):
         h["followers"] = max(0, h["max"] - sum(map(len, ids.values())) - len(h["kept"]))
         if h["stop"]:
             h["followers"] = 0
-    return h
-
-
-def _refuse_follower_start(model, root):
-    """A follower start is refused, nothing logged, without --model or with no slot free across
-    every repo (follower_slots: off, day 1, a full window, or every slot taken by open starts)."""
-    if not model:
-        cli.die("a follower start needs --model NAME (the follower's model, such as haiku, "
-                "sonnet or opus); nothing logged")
-    slots = follower_slots(usage.read(), root=root, starting=root)
-    why = usage.closed_why(slots)
-    if slots.get("own"):
-        ownwork.asks(os.environ.get("CLAUDE_CODE_SESSION_ID"), why is not None)
-    if why is not None:
-        # only when open starts hold the slots does closing a finished one help
-        stale = followerlog.stale_starts(_records() or []) if slots.get("on") else ""
-        cli.die(f"no Claude follower may start now ({why}); nothing logged. Give this work to "
-                f"Qwen or do it yourself (mates followers).{stale}", 1)
+    return overline.seats(h, over, root)
 
 
 def _close_model(rec, recs, start_id):
@@ -375,7 +358,7 @@ def log_route(args):
                                 usage='mates log-route <route> "<summary>" "<reason>" [--outcome accepted|started|...] '
                                       '[--model NAME] [--worker-tokens N] '
                                       '[--for TASK_ID [--share P]] '
-                                      '[--resumes ID] [--boxes LABEL|ID,...] '
+                                      '[--resumes ID] [--review NAME#PR] [--boxes LABEL|ID,...] '
                                       '[--checked "<the check you ran>"] '
                                       f"[--why {'|'.join(WHY)}]")
     p.add_argument("route", choices=sorted(logrec.ROUTES - {"qwen", "runtime", "pane"}))  # those come from their commands
@@ -393,6 +376,8 @@ def log_route(args):
                    "fixed: the share (0-100) of it Qwen completed, put into its row")
     p.add_argument("--resumes", metavar="ID",
                    help="with --outcome started: the start row of the follower run this resumes")
+    p.add_argument("--review", help="on a follower's start: the pull request it reviews "
+                   "(mates over-line)")
     p.add_argument("--checked", type=str.strip, help="the check you ran yourself before this "
                    "row, on a follower's work (its own report is a claim) or your own")
     p.add_argument("--why", choices=WHY, help="the routing reason, from a short list "
@@ -409,10 +394,11 @@ def log_route(args):
     recs = _records() or []
     mine = [r for r in recs if r.get("repo") == root]
     takeover.check(a, root, mine)
+    over = False
     if a.resumes:
         followerlog.check_resumes(a, mine)
     if a.route == "claude-subagent" and a.outcome == "started":
-        _refuse_follower_start(a.model, root)
+        over = followerlog.refuse_start(a, root)
     if a.resumes:  # after the refusals: it speaks of the row this start writes
         followerlog.warn_unlogged_rework(mine, a.resumes)
     if a.route == "claude-subagent" and a.outcome != "started" and a.for_task:
@@ -442,6 +428,8 @@ def log_route(args):
         rec["for_task"] = a.for_task
     if a.resumes:
         rec["resumes"] = a.resumes
+    if a.review:
+        rec |= {"review": a.review} | ({"over_line": True} if over else {})
     if a.checked:
         rec["checked"] = a.checked
     boxends.note(a, rec, root)

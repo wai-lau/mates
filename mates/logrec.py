@@ -31,6 +31,7 @@ FIELDS = ("ts", "repo", "task_id", "summary", "route", "reason", "check", "check
           "message_chars", "why_qwen",
           "correction",  # what the row got wrong, added later (mates log-correct)
           "resumes",  # a follower start: the start row of the run it resumes (log-route --resumes)
+          "review", "over_line",  # a follower start: the pull request; past the line
           "pieces",  # a chat-result row: the pieces the chat finished (also checked, qwen_share)
           "tokens_why",  # a follower close with no token count: why there is none
           "panes_in_use", "cut_off",  # an unload's row: the panes it met; a reply cut off

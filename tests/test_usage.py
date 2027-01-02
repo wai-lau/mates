@@ -170,3 +170,8 @@ def test_full_room_has_no_follower_limit():
     h = usage.headroom(_data(20, 80), NOW)
     assert h["followers"] == usage.NO_LIMIT and "no limit" in usage.report(h)
     assert usage.headroom(_data(71, 23.7), NOW)["followers"] == 3  # partial room keeps its cap
+
+
+@pytest.mark.parametrize("days, line", [(0, 95 / 7), (3.5, 95 / 7 + 47.5), (6, 95), (7, 99.5)])
+def test_the_line_of_her_own_prompts(days, line):
+    assert usage.prompt_line(days * 86400) == pytest.approx(line)

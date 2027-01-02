@@ -4,7 +4,7 @@ import pytest
 
 import cli  # noqa: F401  (cli first: panes and cli import each other)
 import loadguard
-import panes
+import usage
 from cli_harness import Mates, _env  # noqa: F401  (_env is an autouse fixture)
 
 FIRST = {"on": True, "day": 7, "followers": 99, "claude_first": True, "endgame": True}
@@ -16,7 +16,7 @@ def m(tmp_path, monkeypatch, capsys, private_dir):
 
 
 def _usage(monkeypatch, h):
-    monkeypatch.setattr(panes.usage, "read", lambda *a, **k: dict(h))
+    monkeypatch.setattr(usage, "read", lambda *a, **k: dict(h))
 
 
 def _never(monkeypatch, tmp_path, *repos):

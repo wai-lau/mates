@@ -286,7 +286,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Retro's questions | `mates/openitems.py`, `leadwake.py` | its questions and offers in `OPEN-QUESTIONS.md`; the line that wakes the mates lead |
 | Followers switch | `mates/usage.py` | whether Claude subagents may run now |
 | Followers at work | `mates/subagents.py` | reads from the subagents' transcripts which run now; one without a start row takes a slot too |
-| Audit log | `mates/logrec.py`, `followerlog.py`, `logwarn.py`, `logremind.py` | JSON lines; follower starts and closes; warnings; the reminder to log |
+| Audit log | `mates/logrec.py`, `followerlog.py`, `overline.py`, `logwarn.py`, `logremind.py` | JSON lines; follower starts and closes; warnings |
 | Special log rows | `mates/takeover.py`, `boots.py`, `feedback.py` | fixes to Qwen's work, restarts of the machine, where mates got in a lead's way |
 | Private folders | `mates/fsutil.py` | folders only Wai can write |
 | Qwen launcher | `bin/qwen` | the sandbox and the private Ollama server |
@@ -404,6 +404,7 @@ Code session) is set (`_is_lead`). Wai's shell and Qwen's OpenCode set neither.
 | `restart N` | no | put an idle pane on the current `qwen` code, its chat kept (exit 3 when busy) | `restarts.py:restart_cmd` |
 | `requests` | no | show, or with `--clear` clear, what hand-launched Qwens asked of the lead | `leadrequests.py:requests_cmd` |
 | `followers` | yes | whether Claude subagents may run now | `launch.py:followers` |
+| `over-line` | no | show, save (with Wai's words) or `--end` the reviews that may go over the pace line | `overline.py:command` |
 | `feedback` | no | say where mates got in the way; the retro reads it, with every refusal of a lead command | `feedback.py:feedback_cmd` |
 | `retro` | yes | the daily retro | `retro.py:main` |
 | `worktrees` | no | finished git worktrees in `~/src`, removed with `--remove` | `worktrees.py:command` |
@@ -1380,6 +1381,7 @@ Each finished Qwen attempt is one line (`tasklog.py:log_attempt`):
 | `worker_tokens`, `compactions` | summed over every OpenCode session in the worktree since the attempt began (`session.py:opencode_usage`) |
 | `worker_tokens` (follower close) | a `claude-subagent` row closing a `started` one: the follower's number, or `"unmeasured"` |
 | `tokens_before` (follower close) | on a resumed run: the number at the close before it; the difference is what the run added |
+| `review`, `over_line` (follower) | a start's `--review NAME#PR`; true when it went over the pace line (`overline.py`) |
 | `model` (follower) | a `claude-subagent` start's `--model` (required); its close's `--model`, or the start's when none is given |
 | `answered_by` | the sorted, distinct `modelID` of the attempt's assistant messages (`session.py:opencode_models`); null when the database cannot be read |
 | `lead_input`, `lead_cache_write`, `lead_output`, `lead_tokens`, `lead_cache_read` | the lead's tokens on assistant messages whose tool call ran `mates <command> N`, from the same transcript reading (`session.py:lead_usage`); `lead_tokens` is the sum of the first three, `lead_cache_read` is counted apart. The window starts when this attempt was sent (`send`, or `answer --sendback`, sets the pane's `lead_since`), not at the pane's previous log line. Rough by design; all null with no transcript |
@@ -1409,7 +1411,7 @@ accepted row that says its work was dropped or a check is pending (`warn_unfinis
 owner-rule` in a repo not marked as using no Qwen (`explain_owner_rule`); new work of the lead's
 own while Claude comes first and follower slots are free, unless its reason speaks of followers
 (`warn_kept_from_followers`). A follower's start is refused, with nothing logged, when no slot is
-free (`panes.py:_refuse_follower_start`: `usage.py:closed_why` of `follower_slots`, so followers
+free (`followerlog.py:refuse_start`: `usage.py:closed_why` of `follower_slots`, so followers
 off, day 1, a full window, or every slot taken by open starts in any repo; for work the chat chose
 itself also a slot kept for a chat that comes first: [The Envoy](#the-envoy)); the message names
 why and says to give the work to Qwen or do it itself. Every log-route line adds the lead's cost
@@ -1557,6 +1559,15 @@ the line opens with "Qwen followers: always on, no pace, except while Claude com
 each state names Claude followers; while they are off, Qwen takes what a Claude follower would have
 had, whenever a red check proves it done. A bare "followers off" read as Qwen off
 too: both leads sent Qwen nothing from 11-19 13:20 to 11-20 01:30.
+
+Wai can let one chat's reviews go over the pace line (`overline.py`; owner rule, 2027-01-02):
+`mates over-line --repo DIR --of PROJECT --until "..." --words "..."` saves it once `wai_said.py`
+finds her words, for 7 days at most, and `--end` ends it sooner. That chat then starts a review with
+`log-route ... --review PROJECT#NUMBER`, up to 4 followers of its own at once. Such a row has
+`over_line` and holds no slot of the switch, so the other chats and the chat's other followers are
+let in as before. The 5-hour window counts all of them. Reviews stop 3% of the week under the line
+of Wai's own prompts (`usage.py:prompt_line`, as in `pace-cap.py`), so they never block her typing.
+`mates followers` says all this in every repo.
 
 In the endgame, the last 3 hours before the weekly reset, `mates followers`
 says "endgame". There is no pace line then: what is left of the week is spent at

@@ -6,6 +6,7 @@ import pytest
 
 import cli  # noqa: F401  (cli first: panes and cli import each other)
 import panes
+import usage
 from cli_harness import Mates, _env, _lead_transcript  # noqa: F401  (_env is an autouse fixture)
 
 
@@ -15,7 +16,8 @@ def m(tmp_path, monkeypatch, capsys, private_dir):
 
 
 def _followers(monkeypatch, on):
-    monkeypatch.setattr(panes.usage, "read", lambda *a, **k: {"on": on, "day": 3, "followers": 2 if on else 0})
+    monkeypatch.setattr(usage, "read", lambda *a, **k: {
+        "on": on, "day": 3, "followers": 2 if on else 0})
 
 
 def test_started_follower_with_followers_off_is_refused(m, monkeypatch):

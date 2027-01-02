@@ -1,6 +1,7 @@
 """Follower rows in the audit log, beyond one start and one close: a token count added to a close
 already logged, a resumed run's own start row, closes that do not fit their start, and starts that
 have probably finished (all from the retro for 2026-12-22)."""
+import os
 import re
 import sys
 import time
@@ -8,6 +9,8 @@ from pathlib import Path
 
 import cli
 import logrec
+import overline
+import ownwork
 import usage
 
 STALE_START_S = 3 * 3600  # an open start older than this has probably finished
@@ -56,6 +59,28 @@ def switch_now(root):
     if "why" in h:
         rec["why"] = h["why"]
     return rec
+
+
+def refuse_start(a, root):
+    """A follower start is refused, nothing logged, without --model or with no slot free across
+    every repo (panes.follower_slots: off, day 1, a full window, or every slot taken by open
+    starts). True when it is a review that goes over the pace line (overline.py)."""
+    import panes  # lazy: panes imports this module
+    if not a.model:
+        cli.die("a follower start needs --model NAME (the follower's model, such as haiku, "
+                "sonnet or opus); nothing logged")
+    slots = panes.follower_slots(usage.read(), root=root, starting=root)
+    if overline.start(a, slots):
+        return True
+    why = usage.closed_why(slots)
+    if slots.get("own"):
+        ownwork.asks(os.environ.get("CLAUDE_CODE_SESSION_ID"), why is not None)
+    if why is not None:
+        # only when open starts hold the slots does closing a finished one help
+        stale = stale_starts(panes._records() or []) if slots.get("on") else ""
+        cli.die(f"no Claude follower may start now ({why}); nothing logged. Give this work to "
+                f"Qwen or do it yourself (mates followers).{stale}", 1)
+    return False
 
 
 def start_row(recs, task_id):
