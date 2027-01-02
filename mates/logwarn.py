@@ -34,7 +34,7 @@ def _close_tokens(rec, tokens, why=None, start=None):
 
 FUTURE_CHECK = re.compile(
     r"\b(?:will (?:run|check|verify|test|confirm|review|read)|going to|yet to|still to"
-    r"|plan(?:s|ned)? to|to be (?:run|checked|done|verified|tested))\b", re.I)
+    r"|plan(?:s|ned)? to|to be (?:run|checked|done|verified|tested|confirmed))\b", re.I)
 
 
 def _warn_own_unchecked(a):
@@ -43,6 +43,9 @@ def _warn_own_unchecked(a):
     if a.outcome == "accepted" and not a.checked and a.why != "look-only":
         print('mates: this row names no check; next time add --checked "<the check you ran>", or '
               '"none: <why nothing could be checked>"', file=sys.stderr)
+    elif a.outcome == "accepted" and (hit := FUTURE_CHECK.search(a.checked or "")):
+        print(f'mates: --checked says "{hit[0]}": a check still to come is not one you ran; log '
+              "the row once it has", file=sys.stderr)
 
 
 def _warn_unchecked(a):
@@ -87,16 +90,19 @@ DROPPED = re.compile(r"\b(?:dropped (?:on|before|after)|reverted (?:on|before|af
                      r"|withdrawn|abandoned|gave up|given up)\b", re.I)
 PENDING = re.compile(r"(?<!\bno )(?<!\bnone )(?<!\bnothing )(?<!\b0 )\b(?:still )?pending\b",
                      re.I)
+# "suites running", "box session_... running": not a game or a number that runs
+AT_WORK = re.compile(r"\b(?:suites?|tests?|runs?|box(?:es)?(?: session_\w+)?|checks?|retakes?) "
+                     r"(?:(?:is|are|still) )*(?:running|in progress)\b(?! number)", re.I)
 
 
 def warn_unfinished(a, task_id):
     """One line when an accepted row says that its work was dropped or that a check is still out
-    (on 2026-12-29 one of each was logged accepted)."""
+    (on 2026-12-29 one of each was logged accepted), or that one still runs (7 on 2027-01-01)."""
     if a.outcome != "accepted" or a.route not in ("claude-self", "claude-subagent"):
         return
     said = f"{a.summary}\n{a.checked or ''}"
     fix = f'mates log-correct {task_id} "<what became of it>"'
-    if hit := PENDING.search(said):
+    if hit := PENDING.search(said) or AT_WORK.search(said):
         print(f'mates: this accepted row says "{hit[0]}": log work once its checks have finished, '
               f"or only the part already proved. When the rest is in: {fix}", file=sys.stderr)
     if hit := DROPPED.search(said):

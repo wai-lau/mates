@@ -113,3 +113,25 @@ def test_it_is_not_asked_when_the_reason_says_or_no_follower_could(m, monkeypatc
     assert "no follower did" not in _own(m, "e")
     _usage(monkeypatch, {**FIRST, "followers": 0})
     assert "no follower did" not in _own(m, "f")
+
+
+# --- checks that still run (the retro for 2027-01-01) ---------------------------------------
+
+@pytest.mark.parametrize("checked", [
+    "guards red; full downloads+jobs run in progress", "8 guards red; cloud suites running",
+    "0 differences; box session_01AbC running", "suites running locally", "tests are still running",
+    "19 lines read by hand; retakes running"])
+def test_a_check_that_still_runs_is_told(m, checked):
+    assert "checks have finished" in _own(m, checked=checked)
+
+
+@pytest.mark.parametrize("said", [
+    "running number before a name; suites pass", "turn 47, read from the running game",
+    "writes not tested (game running)", "a test running number 4 first"])
+def test_other_things_that_run_are_not(m, said):
+    assert "checks have finished" not in _own(m, checked=said)
+
+
+def test_a_check_still_to_come_is_told_on_the_leads_own_row(m):
+    assert "still to come" in _own(m, checked="52 pass; the live turn to be confirmed")
+    assert "still to come" not in _own(m, checked="52 pass; the live turn was seen")

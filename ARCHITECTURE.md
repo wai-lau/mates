@@ -1412,7 +1412,8 @@ the lead ran itself, recorded as `checked`), or any close of that route without 
 says "claims" or "claimed", warns on stderr and is still logged. So does an accepted `claude-self`
 row without `--checked`, unless its `--why` is `look-only`; `--checked "none: <why>"` says nothing
 could be checked. Three more lines on stderr, the row logged all the same (`logwarn.py`): an
-accepted row that says its work was dropped or a check is pending (`warn_unfinished`); `--why
+accepted row that says its work was dropped or a check is pending or running
+(`warn_unfinished`); `--why
 owner-rule` in a repo not marked as using no Qwen (`explain_owner_rule`); new work of the lead's
 own while Claude comes first and follower slots are free, unless its reason speaks of followers
 (`warn_kept_from_followers`). A follower's start is refused, with nothing logged, when no slot is
