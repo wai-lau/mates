@@ -148,3 +148,9 @@ def test_a_start_without_a_model_or_with_a_bare_number_is_refused(m, week):
     args = ["log-route", "claude-subagent", "r", "w", "--outcome", "started", "--review"]
     assert "--model" in m.run(*args, "App#1")[2]
     assert "NAME#NUMBER" in m.run(*args, "12", "--model", "opus")[2] and m.log() == []
+
+
+def test_the_envoy_may_run_it(m, week, monkeypatch, tmp_path):
+    monkeypatch.setattr(cli.ceo, "is_root", lambda folder: True)
+    assert _allow(m)[0] == 0 and m.run("over-line", "--end")[0] == 0
+    assert m.run("log-correct", "x", "y")[0] == 2

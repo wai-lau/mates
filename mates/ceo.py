@@ -27,7 +27,7 @@ BOOT = ("[mates] The computer has restarted, and this chat with it. Do what your
 BOOT_S = 900  # a start this soon after the computer's belongs to it
 # the rest work on a repo
 COMMANDS = {"launch", "chats", "open", "watch", "priority", "followers", "feedback",
-            "cloud", "wall-say", "autoclose", "stay"}
+            "cloud", "wall-say", "autoclose", "stay", "over-line"}
 
 
 def is_root(folder):
