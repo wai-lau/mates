@@ -437,7 +437,7 @@ def log_route(args):
         rec["worker_tokens"] = a.worker_tokens
     if a.route == "claude-subagent" and a.outcome != "started" and a.for_task and any(
             r.get("task_id") == a.for_task and r.get("outcome") == "started" for r in recs):
-        _close_tokens(rec, a.worker_tokens, a.tokens_why)
+        _close_tokens(rec, a.worker_tokens, a.tokens_why, followerlog.start_row(recs, a.for_task))
         followerlog.mark_resumed(rec, recs, a.for_task)
         _close_model(rec, recs, a.for_task)
     elif a.tokens_why:

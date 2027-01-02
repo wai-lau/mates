@@ -3,12 +3,20 @@ with no check or no token count, a row logged right after another."""
 import re
 import sys
 
+import reviewtokens
 
-def _close_tokens(rec, tokens, why=None):
+
+def _close_tokens(rec, tokens, why=None, start=None):
     """A follower's close always carries worker_tokens: the number, or "unmeasured" when none was
     given, or 0 for accepted work, which must have used some (the retros for 12-07 and 12-15). A
-    follower that failed or was withdrawn may never have run, so its 0 stands."""
+    follower that failed or was withdrawn may never have run, so its 0 stands. A review that ran
+    as a process of its own is counted from its transcript (reviewtokens.py)."""
     zero = tokens == 0 and rec["outcome"].startswith("accepted")
+    if (tokens is None or zero) and (found := reviewtokens.count(start or {}, rec)):
+        rec["worker_tokens"], rec["worker_wall_s"] = found
+        print(f"mates: {found[0]} worker tokens, read from the review's own transcript",
+              file=sys.stderr)
+        return
     if why and not (tokens is None or zero):
         print("mates: --tokens-why goes with a close that has no --worker-tokens; not logged",
               file=sys.stderr)

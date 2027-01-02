@@ -1402,7 +1402,9 @@ finishes, or the `started` row this one closes) when given. A follower's close (
 row whose `--for` names a `started` row) always carries `worker_tokens`: without `--worker-tokens`
 it is logged as `"unmeasured"` with a stderr line asking for the number from the follower's
 completion notice, and so is `--worker-tokens 0` on accepted work (a follower that failed or was
-withdrawn may never have run: its 0 stands). `--tokens-why` says why there is no count, kept as
+withdrawn may never have run: its 0 stands). A review that ran as a process of its own gives no
+notice: its count, and `worker_wall_s`, come from its transcript, found by the pull request and the
+commit that the rows name (`reviewtokens.py`). `--tokens-why` says why there is no count, kept as
 `tokens_why`, in place of the warning. A follower's start must give `--model`, recorded as `model`;
 its close without `--model` copies the start's, and one whose `--model` differs from the start's
 warns on stderr, naming both. An accepted `claude-subagent` close without `--checked` (the check
