@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 import cli  # noqa: F401  (before place: the modules import each other)
+import loadguard
 import place
 
 MODEL = "qwen-x:latest"
@@ -264,3 +265,8 @@ def test_the_command_never_fails_a_request(tmp_path):
                            env={**os.environ, "XDG_STATE_HOME": str(tmp_path)},
                            capture_output=True, text=True)
         assert r.returncode == 0 and "Traceback" not in r.stderr and r.stdout == ""
+
+
+def test_tests_leave_the_real_place_alone():
+    """Tests of an unload threw away the place that the real Qwen had saved (2027-01-01)."""
+    assert place.FOLDER != loadguard.QWEN_STATE / "slot-saves"

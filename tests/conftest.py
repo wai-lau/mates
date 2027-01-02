@@ -112,9 +112,10 @@ def pytest_configure(config):
 @pytest.fixture(autouse=True)
 def _quiet_machine(tmp_path, monkeypatch):
     """No test reads the host's CPU pressure, RAM or GPUs, or finds Wai's real Ollama: the load
-    guard sees an idle machine (PSI, loadavg and meminfo are fake files, no nvidia-smi) and no
-    model server to unload."""
+    guard sees an idle machine (PSI, loadavg and meminfo are fake files, no nvidia-smi), no model
+    server to unload and no saved place of Qwen's."""
     import loadguard
+    import place
     psi = tmp_path / "psi-cpu"
     psi.write_text("some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
     loadavg = tmp_path / "loadavg"
@@ -126,6 +127,7 @@ def _quiet_machine(tmp_path, monkeypatch):
     monkeypatch.setattr(loadguard, "PROC", empty_proc)
     monkeypatch.setattr(loadguard, "POWERSHELL", str(tmp_path / "no-powershell"))  # Windows' memory
     monkeypatch.setattr(loadguard, "UNLOADED", tmp_path / "no-windows-unload.json")  # the real one
+    monkeypatch.setattr(place, "FOLDER", tmp_path / "no-slot-saves")  # a failed save empties it
     # plenty of free RAM; no nvidia-smi reading (the GPU checks skip)
     meminfo = tmp_path / "meminfo"
     meminfo.write_text("MemTotal: 37748736 kB\nMemAvailable: 33554432 kB\n")
