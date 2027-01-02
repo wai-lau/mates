@@ -188,6 +188,7 @@ def test_a_commit_that_only_the_fork_holds_is_cloned_from_the_fork(public, capsy
     code, out, err = _run(capsys, "cloud", "start", "--label", "t", "run it")
     assert code == 0 and "clones wai/game itself" in out, err
     assert public.got()[0] == str(cloud.MATES) and "github.com/wai/game.git" in public.got()[-1]
+    assert cloud.boxes()[0]["push"] is False
 
 
 def test_a_box_that_answers_late_is_listed_all_the_same(box, capsys, monkeypatch):

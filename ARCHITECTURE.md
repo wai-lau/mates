@@ -273,7 +273,7 @@ more. They are listed in [`docs/audit-2026-11-13.md`](docs/audit-2026-11-13.md).
 | Room for Qwen | `mates/loadguard.py`, `mates/roomguard.py` | whether a load fits now, `--despite-load`, `--wait-room`, unloading the model |
 | Files sent with a task | `mates/include.py` | `--include` and `--copy-back` |
 | Hand-launched Qwen | `mates/hand.py`, `mates/leadrequests.py` | its worktree (entry 0), and what it asked of the lead |
-| Cloud boxes | `mates/cloud.py`, `mates/boxcap.py`, `mates/boxends.py` | starts (8 at once, 40 a day) and lists them; how each ended, its log row |
+| Cloud boxes | `mates/cloud.py`, `boxcap.py`, `boxends.py`, `boxwait.py` | starts (8 at once, 40 a day) and lists them; how each ended, its log row |
 | Finished worktrees | `mates/worktrees.py` | `mates worktrees`: names them, or removes them |
 | The Envoy | `mates/ceo.py`, `chats.py`, `watch.py`, `jobs.py`, `priority.py`, `pie.py`, `room.py`, `ownwork.py`, `resumed.py`; `ceo.md` | who goes first |
 | Idle chats | `mates/shrink.py`, `autoclose.py` | shortening a big one, closing its tab after some hours |
@@ -517,6 +517,9 @@ there (`ceo.py:refuse`).
   `stopped` (at the time limit) or `failed` (it could not run), and the chat's own transcript
   holds what `list_events` showed of it. `mates log-route --boxes` names the boxes a row rests on,
   by id, label or a part that only one label has; it warns when one of them has no end on hand.
+  `mates cloud wait <label>...` (`boxwait.py`) fetches the boxes' branches once a minute and returns
+  when each has pushed its last commit, or after 130 minutes with exit 1. It refuses a box that
+  pushes nothing, as no script can read what a box says; the chat looks with `list_events`.
   The rule is in `lead.md`, and `mates followers` names the command, so that chats started earlier
   hear of it too. Measured 2026-12-27: mates' own suite took 68 s there.
 - **A chat's own turns, CPU, memory, long runs**: by message only: The Envoy asks

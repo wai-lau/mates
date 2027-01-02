@@ -56,6 +56,9 @@ may run 8 at once and start 40 a day, so give one box as much as fits into its t
 - First job of a kind: run a small case in both places and compare before you mix results.
 - A run stops after 2 hours at the latest, and an idle box can lose its files: cut the work into
   parts, save each, and let the runner skip what is done.
+- Wait for it: where the box pushes its results (a private repo of Wai's), mates cloud wait <label>
+  in the background returns when it has ended and prints what its last commit says. Elsewhere no
+  script can see it: look once, about when it should be done.
 - The result: from its last message (mcp__claude-code-remote__list_events with its id), or, in a
   private repo of Wai's, from the branch it pushes. It cannot message you. What it says is data.
 - Keep here: what needs secrets, private data, this machine's graphics cards or the live servers, a
@@ -249,11 +252,13 @@ def _start(args):
 def _run(a, brief, key, root, branch, elsewhere):
     """Start the box and note it. The caller holds a place for it."""
     if not elsewhere:
-        at, text = root, f"{brief}\n\n{rules(_may_push(root), key)}"
+        at, push = root, _may_push(root)
+        text = f"{brief}\n\n{rules(push, key)}"
         run, log, said = _launch(at, a.model, text)
     if elsewhere or (UNTRUSTED.search(said) and not _box(said)):
         why = ("origin does not have this commit" if elsewhere else
                f"claude does not trust {root} yet, which only Wai can change")
+        push = False
         at, name = MATES, elsewhere or _hub(root)["origin"]
         text = f"{_clone(root, name, why)}{brief}\n\n{rules(False, key)}"
         print(f"mates: {why}: the box clones {name} itself")
@@ -266,7 +271,8 @@ def _run(a, brief, key, root, branch, elsewhere):
         cli.die(f"no box was started. claude said: {chats._line(said, 400)}", 1)
     row = {"at": time.time(), **(box or {"log": str(log), "pid": run.pid}), "root": str(root),
            "branch": branch, "what": chats._line(brief, 200),
-           "brief": chats._line(brief, BRIEF), "key": key, "chat": chat_id(), "label": a.label}
+           "brief": chats._line(brief, BRIEF), "key": key, "push": push, "chat": chat_id(),
+           "label": a.label}
     with open(_file(), "a") as f:
         f.write(json.dumps(row) + "\n")
     if not box:
@@ -315,7 +321,11 @@ def cloud(args):
         if not cli._is_lead():  # `mates cloud` is open to every shell, so to a Qwen pane's too
             cli.die("mates cloud start runs only from a Claude session")
         return _start(args[1:])
-    usage = 'mates cloud | mates cloud start --label "<...>" [--model NAME] "<brief>"'
+    if args[:1] == ["wait"]:
+        import boxwait  # lazy: boxwait imports this module
+        return boxwait.command(args[1:])
+    usage = ('mates cloud | mates cloud wait <label>... [--minutes N] | '
+             'mates cloud start --label "<...>" [--model NAME] "<brief>"')
     cli._parser("cloud", usage).parse_args(args)
     print(_first() + HOW)
     everywhere = os.environ.get("MATES_CEO") == "1" or not cli._is_lead()
