@@ -35,6 +35,10 @@ WAKE_SHOWN = 0.10  # dollars: below this, what a message costs is not worth a li
 OPEN_WAIT_S = 90   # claude updates itself before it starts
 NAME_SETTLE_S = 10  # a resumed chat starts under a passing name and takes its own seconds later
 DIALOG_S = 3    # a resumed chat draws its dialog up to this long after its record says waiting
+# A prompt that Claude Code answers itself, with no, after two minutes: its words, and how long
+# after the prompt came up they still count. One that stands longer waits for the owner.
+REFUSED = re.compile(r"will automatically block this request in (\d+:\d\d)")
+REFUSED_S = 180
 PRESSED_S = 15  # still asking this long after the dialog was answered: another question came
 # The claude() wrapper in ~/.zshrc: mates in a repo, the owner's own launcher for some folders.
 CHAT_CMD = "exec zsh -ic claude"
@@ -223,9 +227,31 @@ def _ago(seconds):
     return f"{m} min" if m < 120 else f"{m // 60} h" if m < 2880 else f"{m // 1440} days"
 
 
+def refused_in(rec, now):
+    """How long ("1:24") until Claude Code itself refuses what the chat asks in its pane, or None:
+    then the owner has to answer. The chat goes on by itself after that. A private folder's screen
+    is never read."""
+    import leadwake  # lazy, both: they import this module
+    import shrink
+    if rec.get("status") != "waiting" or now - rec.get("statusUpdatedAt", 0) / 1000 >= REFUSED_S \
+            or private(rec["cwd"]):
+        return None
+    try:
+        pane = shrink.pane_of(rec)
+        screen = cli._tmux_out("capture-pane", "-e", "-p", "-t", pane) if pane else ""
+    except (RuntimeError, OSError):
+        return None  # the pane is gone
+    words = " ".join(" ".join(leadwake.plain(screen)).replace("\u2502", " ").split())
+    return (REFUSED.findall(words) or [None])[-1]
+
+
 def _state(rec, now):
     s = rec.get("status")
-    if s == "waiting":
+    left = refused_in(rec, now)
+    if left:
+        word = (f"at a prompt that Claude Code refuses by itself in {left}, and then it goes on: "
+                "nothing for Wai")
+    elif s == "waiting":
         what = _line(str(rec.get("waitingFor") or "a prompt"), 60)
         word = f"WAITING FOR WAI in its pane ({what})"
     else:

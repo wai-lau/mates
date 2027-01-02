@@ -440,7 +440,9 @@ there (`ceo.py:refuse`).
   (Offers): ...`, so Wai
   can answer with it; a plain `3.` or a `NEW` one shows too.
 - **News**: `watch.py` looks every 10 s and exits on news. A chat that has waited for Wai in its
-  pane for 60 s, or has been gone for 120 s, is news at once; finished turns, new items, a local
+  pane for 60 s, or has been gone for 120 s, is news at once. A prompt that Claude Code says it
+  refuses by itself waits for nobody, and is news only when it stands for 3 minutes
+  (`chats.py:refused_in` reads that on the chat's screen). Finished turns, new items, a local
   command that Wai ran after a chat's last reply (`chats.py:last_local`: it starts no turn, so the
   chat would wait on), long silent turns, an idle chat that has only waited in a sleep loop for over
   an hour (with the loop's text; none when it has a time limit, counts, or watches a live job;

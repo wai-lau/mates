@@ -26,7 +26,8 @@ import session
 
 POLL_S = 10
 SETTLE_S = 30        # a finished turn counts once the chat has been idle this long
-WAITING_S = 60       # a question on screen counts once the owner has not answered it for this long
+WAITING_S = 60       # a question on screen counts once the owner has not answered it for this long,
+#                      one that Claude Code is about to refuse by itself only when it outlives that
 QUIET_S = 45 * 60    # working with nothing written for this long: perhaps stuck
 LOOPS_S = 300        # how often the background jobs of an idle chat are looked at
 SHARES_S = 600       # how often the shares of the usage are worked out (it takes a second)
@@ -64,7 +65,7 @@ def _look(rec, now, cache):
            "pid": rec["pid"], "started": int(rec.get("startedAt", 0) / 1000),
            "said": None, "text": None, "at": 0, "quiet": None, "items": [],
            "waiting": None, "loop": None, "local": None}
-    if status == "waiting" and since >= WAITING_S:
+    if status == "waiting" and since >= WAITING_S and not chats.refused_in(rec, now):
         out["waiting"] = rec.get("statusUpdatedAt")
     if chats.private(rec["cwd"]):
         return out
